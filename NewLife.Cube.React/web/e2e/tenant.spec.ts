@@ -26,15 +26,16 @@ test.describe('多租户切换', () => {
 
     // 当前租户标题（租户名或系统管理后台）
     await expect(page.getByText(/^当前租户：/)).toBeVisible();
-    // 系统管理员：显示"系统管理后台"入口
-    await expect(page.getByText('系统管理后台')).toBeVisible();
+    // 系统管理员：显示"系统管理后台"切换入口（exact 避免同时命中"当前租户：系统管理后台"标签）
+    await expect(page.getByText('系统管理后台', { exact: true })).toBeVisible();
     // 下拉已打开（租户区可见即可，安全中心等常规项与侧边栏同名，不做严格匹配）
   });
 
   test('切换到系统管理后台成功（系统管理员）', async ({ page }) => {
     await page.goto('/');
     await page.locator('.cube-user-trigger').click();
-    await page.getByText('系统管理后台').click();
+    // 点击切换入口（exact 排除"当前租户：系统管理后台"标签）
+    await page.getByText('系统管理后台', { exact: true }).click();
 
     // 切换成功：页面刷新，重新打开下拉后当前租户变为"系统管理后台"
     await page.waitForLoadState('load');

@@ -116,7 +116,8 @@ test.describe('验证码按 LoginConfig 开关请求', () => {
 
     await page.goto('/login');
     await expect(page.getByText('图形验证码')).toBeVisible({ timeout: 8000 });
-    expect(captchaRequests).toBeGreaterThan(0);
+    // 标签随 LoginConfig 立即渲染，验证码请求由 useEffect 稍后发出；轮询等待请求真正到达，避免时序抖动
+    await expect.poll(() => captchaRequests, { timeout: 8000 }).toBeGreaterThan(0);
   });
 });
 

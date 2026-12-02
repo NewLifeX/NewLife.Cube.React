@@ -16,7 +16,12 @@ test.describe('AI 助手（CMP-8）', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/Admin/User');
     await page.waitForSelector('.ant-table-tbody tr.ant-table-row', { timeout: 20000 });
-    const hasFab = (await page.locator('.cube-ai-fab').count()) > 0;
+    // AI 配置异步加载（/Cube/GetAiConfig 返回后才渲染悬浮球），需等待而非立即 count，否则误判为未开启
+    const hasFab = await page
+      .locator('.cube-ai-fab')
+      .waitFor({ state: 'attached', timeout: 5000 })
+      .then(() => true)
+      .catch(() => false);
     test.skip(!hasFab, '环境未开启 AI（AISwitch）');
   });
 
