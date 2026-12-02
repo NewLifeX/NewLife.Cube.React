@@ -6,13 +6,14 @@
  * - 数据库页 `/Admin/Db`
  * - 工作台部件 `/Cube/Widget`
  * - 视图解析诊断 `/Cube/ViewTrace`
+ * - 值集管理 `/Admin/Lov`（`/meta` 被 LovController.Meta(lovCode) 服务接口占用）
  *
  * 路由层（DefaultEntityPage）与列表分发层（DefaultListPage）都必须用同一份清单，
  * 否则会在其中一层发起多余的 meta 探测，产生 404 控制台噪音并拖慢首屏。
  */
 
 /** 特殊页路径后缀（小写匹配） */
-const SPECIAL_SUFFIXES = ['/index/main', '/db', '/cube/widget', '/widget', '/cube/viewtrace', '/viewtrace'];
+const SPECIAL_SUFFIXES = ['/index/main', '/db', '/cube/widget', '/widget', '/cube/viewtrace', '/viewtrace', '/admin/lov'];
 
 /**
  * 是否已知特殊页（不走实体 meta 探测，直接按路径分发）

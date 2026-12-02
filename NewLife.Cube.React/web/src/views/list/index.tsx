@@ -23,6 +23,7 @@ import WidgetPage from '@/views/widget/WidgetPage';
 import AreaPage from '@/views/area/AreaPage';
 import ViewTracePage from '@/views/viewtrace/ViewTracePage';
 import ServerInfoPage from '@/views/serverinfo/ServerInfoPage';
+import LovPage from '@/views/lov/LovPage';
 
 /** 页面种类：探测中 / 实体页 / 非实体页（配置或特殊页） */
 type PageKind = 'probe' | 'entity' | 'special';
@@ -72,6 +73,9 @@ export default function DefaultListPage() {
     }
     if (type.toLowerCase().endsWith('/index/main')) {
       return <ServerInfoPage />;
+    }
+    if (type.toLowerCase().endsWith('/admin/lov')) {
+      return <LovPage type={type} />;
     }
     return <ConfigPage type={type} />;
   }

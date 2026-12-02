@@ -11,7 +11,6 @@
  * - /Cube/OrderManager（指令管理）：Cube 6.17 已无 OrderManagerController，菜单为历史数据
  * - /Admin/Index、/Admin/NotificationSend、/Admin/File：隐藏菜单，后端无对应 ConfigController
  * - /Cube/ViewTrace：后端未部署 ViewTraceController（viewtrace.spec 同款能力探测跳过）
- * - /Admin/Lov：/Admin/Lov/meta 被 LovController.Meta(lovCode) 服务接口占用，实体页取不到字段元数据
  */
 import { expect, test } from '@playwright/test';
 
@@ -51,6 +50,7 @@ const ROUTES: Array<{ path: string; kind: 'list' | 'config' }> = [
   { path: '/Admin/Role', kind: 'list' },
   { path: '/Admin/Department', kind: 'list' },
   { path: '/Admin/User', kind: 'list' },
+  { path: '/Admin/Lov', kind: 'list' },
   // 教务系统
   { path: '/School/Class', kind: 'list' },
   { path: '/School/Student', kind: 'list' },
@@ -72,19 +72,28 @@ test.describe('全站页面冒烟（菜单全部页面）', () => {
       });
 
       await page.goto(path);
-      await expect(page.locator('.cube-shell-page-container')).toBeVisible({ timeout: 15000 });
+      await expect(page.locator('.cube-shell-page-container')).toBeVisible({
+        timeout: 15000,
+      });
 
       if (kind === 'list') {
-        await expect(page.locator('.ant-table')).toBeVisible({ timeout: 15000 });
+        await expect(page.locator('.ant-table')).toBeVisible({
+          timeout: 15000,
+        });
       } else {
-        await expect(page.locator('.ant-card').first()).toBeVisible({ timeout: 15000 });
+        await expect(page.locator('.ant-card').first()).toBeVisible({
+          timeout: 15000,
+        });
       }
 
       // 不得落到 404 页面
       await expect(page.locator('.ant-result-404')).toHaveCount(0);
       await expect(page.getByText('抱歉，您访问的页面不存在')).toHaveCount(0);
 
-      expect(errors.filter((e) => !e.includes('favicon')), `控制台/页面错误: ${errors.join('; ')}`).toEqual([]);
+      expect(
+        errors.filter((e) => !e.includes('favicon')),
+        `控制台/页面错误: ${errors.join('; ')}`,
+      ).toEqual([]);
     });
   }
 });

@@ -10,6 +10,8 @@ import { defineConfig, devices } from '@playwright/test';
  *   $env:E2E_BASE_URL="http://localhost:7081"; pnpm test:e2e
  */
 const baseURL = process.env.E2E_BASE_URL || 'http://localhost:5050';
+/** 会话缓存文件：多套 E2E 并行（或使用不同账号）时用环境变量隔离，避免互相覆盖 */
+const authFile = process.env.E2E_AUTH_FILE || '.auth/admin.json';
 
 export default defineConfig({
   testDir: './e2e',
@@ -36,7 +38,7 @@ export default defineConfig({
     },
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'], storageState: '.auth/admin.json' },
+      use: { ...devices['Desktop Chrome'], storageState: authFile },
       dependencies: ['setup'],
     },
   ],

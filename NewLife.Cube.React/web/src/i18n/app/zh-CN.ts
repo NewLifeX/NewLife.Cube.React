@@ -3,6 +3,8 @@
  *
  * 约定：以中文原文为键，缺译文时回退中文（见 i18n/index.ts 的 t()）。
  */
+import { lovTranslations } from '@/i18n/lov';
+
 export default {
   保存: '保存',
   取消: '取消',
@@ -577,4 +579,5 @@ export default {
   '在线时长': '在线时长',
   '租户成员': '租户成员',
   '个人资料': '个人资料',
+  ...lovTranslations['zh-CN'],
 };

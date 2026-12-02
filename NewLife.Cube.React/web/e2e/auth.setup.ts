@@ -31,5 +31,5 @@ setup('登录并保存会话', async ({ page }) => {
   // 断言无 JS 错误
   expect(errors.filter((e) => !e.includes('favicon')), `控制台错误: ${errors.join('; ')}`).toEqual([]);
 
-  await page.context().storageState({ path: '.auth/admin.json' });
+  await page.context().storageState({ path: process.env.E2E_AUTH_FILE || '.auth/admin.json' });
 });

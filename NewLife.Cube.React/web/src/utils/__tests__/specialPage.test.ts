@@ -12,6 +12,7 @@ describe('isSpecialApiPath', () => {
     expect(isSpecialApiPath('/Widget')).toBe(true);
     expect(isSpecialApiPath('/Cube/ViewTrace')).toBe(true);
     expect(isSpecialApiPath('/ViewTrace')).toBe(true);
+    expect(isSpecialApiPath('/Admin/Lov')).toBe(true);
   });
 
   it('大小写不敏感', () => {

@@ -96,6 +96,8 @@ pnpm test:e2e
 
 **并发说明（已自动串行）**：`config` / `react-setting` / `user-area`（账号级 `ReactSetting`）与 `home` / `widget`（账号级工作台布局 `Parameter`）这五条 spec 会读写同一份账号状态，并行 worker 会互相覆盖。它们已从 `e2e/utils/accountLock.ts` 导入 `test`，**用例级跨 worker 文件锁自动串行**，无需再手动 `--workers=1`；其余 spec 仍按 `workers: 4` 并行。
 
+**多套 E2E 并行**：同一账号不能并发登录（单会话策略会互相吊销令牌）。并行跑多套链路时，用 `$env:E2E_AUTH_FILE` 指定各自的会话缓存文件（如 `.auth/mine.json`），并给每套配置独立管理员账号，避免共享 `.auth/admin.json` 与令牌互踢。
+
 **副账号必配**：未设置 `$env:E2E_ALT_USER` / `$env:E2E_ALT_PASS` 时副账号回退主账号，重新登录/登出用例会吊销共享令牌，全量并行随机 401（`e2e/utils/env.ts` 会打印告警）。
 
 **数据隔离提醒（实测）**：「导入 CSV 新增用户并落库」走实体合并导入（Merge）。CSV **不带主键列**时可能命中并改写已有行（实测把环境管理员账号改写成了 `e2e-import-*`），因此该用例已在 CSV 首列显式给定不冲突的高位主键（`Id`），只新增不改写。自己手动验证导入时请同样带 `Id` 列；另外仍建议跑全量前备份 `Bin/Data/Membership.db`（`list.spec` 会创建/删除测试用户）。

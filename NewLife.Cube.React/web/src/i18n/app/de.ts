@@ -1,4 +1,6 @@
 /* 业务界面文案（以中文原文为键，缺失时回退中文） */
+import { lovTranslations } from '@/i18n/lov';
+
 export default {
   '保存': 'Speichern',
   '取消': 'Abbrechen',
@@ -573,4 +575,5 @@ export default {
   '在线时长': 'Online-Zeit',
   '租户成员': 'Tenant-Mitglieder',
   '个人资料': 'Profil',
+  ...lovTranslations['de-DE'],
 };
