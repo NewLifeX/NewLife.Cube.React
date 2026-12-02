@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/api';
 import { t } from '@/i18n';
+import { caseInsensitive } from '@/utils/caseInsensitive';
 import type { CaptchaResult, LoginConfig, OAuthProvider } from '@newlifex/cube';
 
 /**
@@ -19,11 +20,11 @@ import type { CaptchaResult, LoginConfig, OAuthProvider } from '@newlifex/cube';
  * @returns 归一化后的 LoginConfig
  */
 function normalizeLoginConfig(data: LoginConfig): LoginConfig {
-  // 浅拷贝，避免修改原始对象
-  const result: LoginConfig = { ...data };
+  // 浅拷贝后用大小写不敏感代理读取：后端字段大小写变化（如 Login/OAuth）也能命中
+  const result = caseInsensitive({ ...data }) as LoginConfig;
 
   // 用 Record 类型访问非标准字段名
-  const raw = data as unknown as Record<string, unknown>;
+  const raw = result as unknown as Record<string, unknown>;
 
   // 标准 oauth 为空时，尝试从 oAuth（后端 camelCase 变体）/ providers（v1 旧字段）补充
   if (!result.oauth || result.oauth.length === 0) {

@@ -6,6 +6,7 @@
  * 不再硬编码语言列表。接口不可用时回退前端内置清单。
  */
 import { getConfig } from '@/configure';
+import { caseInsensitive } from '@/utils/caseInsensitive';
 import {
   fullyTranslatedLanguages,
   getCurrentLanguage,
@@ -90,7 +91,8 @@ export async function fetchServerLanguages(): Promise<ServerLanguageInfo | null>
     });
     if (!res.ok) return null;
 
-    const json = (await res.json()) as { data?: ServerLanguageInfo };
+    // 原生 fetch 不经过 API 客户端响应钩子，这里同样按大小写不敏感读取
+    const json = caseInsensitive((await res.json()) as { data?: ServerLanguageInfo });
     return json?.data && Array.isArray(json.data.languages) ? json.data : null;
   } catch {
     return null;

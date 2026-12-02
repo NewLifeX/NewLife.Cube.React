@@ -27,6 +27,7 @@ import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import { api } from '@/api';
 import { t } from '@/i18n';
+import { caseInsensitive } from '@/utils/caseInsensitive';
 import { renderMermaidBlocks } from './mermaidRenderer';
 
 interface ChatMsg {
@@ -262,11 +263,13 @@ export default function AiAssistant() {
     // fill_form 完成 → 派发事件，宿主表单页监听后填充
     if (status === 'done' && name === 'fill_form' && json.result) {
       try {
-        const data = JSON.parse(String(json.result)) as {
-          kind?: string;
-          values?: Record<string, unknown>;
-          skipped?: string[];
-        };
+        const data = caseInsensitive(
+          JSON.parse(String(json.result)) as {
+            kind?: string;
+            values?: Record<string, unknown>;
+            skipped?: string[];
+          },
+        );
         if (data?.kind === 'fill_form' && data.values) {
           window.dispatchEvent(
             new CustomEvent('cube:ai-fill-form', { detail: { values: data.values, skipped: data.skipped ?? [] } }),
@@ -321,7 +324,7 @@ export default function AiAssistant() {
         let msg = `HTTP ${resp.status}`;
         if (body) {
           try {
-            const data = JSON.parse(body) as { message?: string };
+            const data = caseInsensitive(JSON.parse(body) as { message?: string });
             if (data?.message) msg = data.message;
           } catch {
             // 非 JSON 响应体，保留 HTTP 状态码
@@ -338,7 +341,7 @@ export default function AiAssistant() {
         let msg = t('AI 请求失败');
         if (body) {
           try {
-            const data = JSON.parse(body) as { message?: string };
+            const data = caseInsensitive(JSON.parse(body) as { message?: string });
             if (data?.message) msg = data.message;
           } catch {
             // 非 JSON 响应体，保留通用错误
@@ -361,7 +364,7 @@ export default function AiAssistant() {
           if (!lineText.startsWith('data: ')) continue;
           let json: Record<string, unknown>;
           try {
-            json = JSON.parse(lineText.substring(6)) as Record<string, unknown>;
+            json = caseInsensitive(JSON.parse(lineText.substring(6)) as Record<string, unknown>);
           } catch {
             continue;
           }

@@ -14,6 +14,7 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
 import { api } from '@/api';
+import { getValueByKey } from '@/utils/url';
 
 /** React 皮肤设置 */
 export interface ReactSetting {
@@ -51,9 +52,18 @@ export const useReactSettingStore = create<ReactSettingState>((set, get) => ({
     try {
       // ConfigController GET {type} 返回配置对象（{ code, data: {...} }，兼容解包/不解包）
       const res = await api.client.get('/Admin/React');
-      const body = res.data as { data?: Partial<ReactSetting> };
-      const data = body?.data ?? (res.data as Partial<ReactSetting> | undefined) ?? {};
-      const setting = { ...DEFAULT_REACT_SETTING, ...data };
+      const body = res.data as Record<string, unknown> | null | undefined;
+      const data = (getValueByKey(body, 'data') ?? body ?? {}) as Record<string, unknown>;
+      // 配置项键名大小写可能变化（如 FormStyle），逐项大小写不敏感读取后映射到标准字段
+      const setting: ReactSetting = {
+        formStyle:
+          (getValueByKey(data, 'formStyle') as ReactSetting['formStyle']) ?? DEFAULT_REACT_SETTING.formStyle,
+        descMode: Number(getValueByKey(data, 'descMode') ?? DEFAULT_REACT_SETTING.descMode),
+        inputClear: Boolean(getValueByKey(data, 'inputClear') ?? DEFAULT_REACT_SETTING.inputClear),
+        areaPickerStyle:
+          (getValueByKey(data, 'areaPickerStyle') as ReactSetting['areaPickerStyle']) ??
+          DEFAULT_REACT_SETTING.areaPickerStyle,
+      };
       set({ setting, loaded: true });
       return setting;
     } catch {
