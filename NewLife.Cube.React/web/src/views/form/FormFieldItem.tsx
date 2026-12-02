@@ -28,11 +28,27 @@ export interface FormFieldItemProps {
   required?: boolean;
 }
 
+/**
+ * 是否应在表单上强制填写
+ *
+ * 后端 meta 的 required 对非空值类型（数值/布尔/枚举/日期）同样为 true，
+ * 但它表示数据库列不可空，而非用户必须输入：省略时服务端取 CLR 默认值（与 MVC 表单一致）。
+ * 只有非空引用类型（String）缺失会触发 ApiController 隐式必填 400，才需要前端拦截。
+ *
+ * @param meta 字段元数据
+ * @param required preset.requiredWhen 的显式覆盖
+ * @returns 是否需要必填校验
+ */
+function needsRequiredRule(meta: FieldMeta, required?: boolean): boolean {
+  if (required !== undefined) return required;
+  return meta.required === true && meta.typeName === 'String';
+}
+
 /** 构建字段校验规则（必填 + 邮箱/手机格式） */
 function buildRules(meta: FieldMeta, required?: boolean): RuleObject[] {
   const rules: RuleObject[] = [];
   const label = meta.displayName || meta.name;
-  if (required ?? meta.required) {
+  if (needsRequiredRule(meta, required)) {
     rules.push({ required: true, message: t('请输入{{name}}', { name: label }) });
   }
   if (meta.itemType === 'mail') {

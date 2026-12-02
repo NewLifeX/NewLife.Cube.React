@@ -9,6 +9,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { App } from 'antd';
 import FormDialog from '../FormDialog';
 import type { DataField, FieldMapping } from '@newlifex/cube';
 
@@ -146,6 +147,51 @@ describe('FormDialog 表单弹窗', () => {
     await waitFor(() => {
       expect(submitted).toEqual({ Name: '李四' });
     });
+  });
+
+  it('非字符串必填字段（数值/枚举）不拦截提交，服务端取默认值', async () => {
+    let submitted: Record<string, unknown> | null = null;
+    const { unmount } = render(
+      <FormDialog
+        open
+        mode="add"
+        fields={[
+          mapping('Name', { required: true }),
+          mapping('Logins', { required: true, typeName: 'Int32' }),
+          mapping('Sex', { required: true, typeName: 'SexKinds', dataSource: { 0: '未知', 1: '男' } }),
+        ]}
+        onSubmit={async (data) => {
+          submitted = data;
+        }}
+      />,
+    );
+    fireEvent.change(screen.getAllByRole('textbox')[0], { target: { value: 'u1' } });
+    fireEvent.click(screen.getByRole('button', { name: /保\s*存/ }));
+    await waitFor(() => {
+      expect(submitted).not.toBeNull();
+    });
+    expect(submitted!.Name).toBe('u1');
+    unmount();
+  });
+
+  it('字符串必填字段为空时拦截提交', async () => {
+    let submitted: Record<string, unknown> | null = null;
+    const { unmount } = render(
+      <App>
+        <FormDialog
+          open
+          mode="add"
+          fields={[mapping('Name', { required: true, displayName: '名称' })]}
+          onSubmit={async (data) => {
+            submitted = data;
+          }}
+        />
+      </App>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /保\s*存/ }));
+    expect((await screen.findAllByText('请输入名称')).length).toBeGreaterThan(0);
+    expect(submitted).toBeNull();
+    unmount();
   });
 
   it('字段带 Description → 同排展示裁剪后的描述', () => {
