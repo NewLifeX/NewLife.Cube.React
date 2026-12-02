@@ -7,7 +7,7 @@
     <Description>React front-end skin for NewLife.Cube, built with React 19 + Ant Design 6, providing an out-of-the-box admin console. Supports dynamic menus, metadata-driven lists and forms, CRUD, OAuth sign-in and runtime localization.</Description>
     <Company>新生命开发团队</Company>
     <Copyright>©2002-2026 NewLife</Copyright>
-    <VersionPrefix>1.0</VersionPrefix>
+    <VersionPrefix>1.1</VersionPrefix>
     <VersionSuffix>$([System.DateTime]::Now.ToString(`yyyy.MMdd`))</VersionSuffix>
     <Version>$(VersionPrefix).$(VersionSuffix)</Version>
     <FileVersion>$(Version)</FileVersion>
@@ -32,7 +32,7 @@
     <RepositoryUrl>https://github.com/NewLifeX/NewLife.Cube</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageTags>新生命团队;X组件;NewLife;$(AssemblyName);React;AntDesign</PackageTags>
-    <PackageReleaseNotes>魔方React皮肤独立NuGet包，基于React19+Ant Design6+Zustand+Vite；字段元数据驱动通用列表/表单/搜索/详情，零前端开发；工作台仪表盘对齐MVC，KPI卡片拖拽排序即时保存；列表列自定义显隐顺序、双击编辑、导出携带查询条件；角色权限弹窗树形勾选；省市区级联选择与地区地图模式；日志TraceId星尘超链接</PackageReleaseNotes>
+    <PackageReleaseNotes>新增用户详情页与关联维度 Tab，关联数据直接嵌入原列表并支持深链；新增值集管理页，维护枚举名值对与外部列表数据源；字段读取兼容服务端大小写变化，同义键并存时精确匹配优先；ItemType 全量对齐（映射字段/时长/TimeSpan/GMK/percent 精度）；列表支持主键降序、行内跳转与内嵌模式；菜单搜索支持拼音首字母与多关键字；语言链路消费站点白名单与锁定，站点名称/Logo 同步标题与图标；修复主键降序、?userId 误判表单页、空日期显示与地区级联首屏失败；依赖升级到 NewLife.Cube 6.17.2026.1202 等最新正式版</PackageReleaseNotes>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
@@ -58,7 +58,7 @@
   </ItemGroup>
 
   <ItemGroup Condition="'$(GITHUB_ACTIONS)' == 'true'">
-    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.403">
+    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="11.0.100">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
