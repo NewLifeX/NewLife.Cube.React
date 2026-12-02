@@ -12,8 +12,8 @@ importers:
         specifier: ^6.3.4
         version: 6.3.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@newlifex/cube':
-        specifier: 0.1.0-beta.20261122102703
-        version: 0.1.0-beta.20261122102703(zustand@5.1.0(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1))
+        specifier: 0.2.0
+        version: 0.2.0(zustand@5.1.0(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1))
       '@wangeditor/editor':
         specifier: ^5.1.23
         version: 5.1.23
@@ -515,8 +515,8 @@ packages:
       '@emnapi/core': ^1.7.1 || 2.0.0-beta.2
       '@emnapi/runtime': ^1.7.1 || 2.0.0-beta.2
 
-  '@newlifex/cube@0.1.0-beta.20261122102703':
-    resolution: {integrity: sha512-4ckbKuZpbk0wyi/7K9y1JjqLzVxxmqthkzxT+aUEKYzEosOofBLz0vEmfaOZFP4G1caR+hpZBuMVBjztDcUj0Q==}
+  '@newlifex/cube@0.2.0':
+    resolution: {integrity: sha512-5TPNP7EN6dYBa3Z9rbBwRX+MLeN4GINBE5rqWbhMyycrDDsuR1TutMc4tIRCxALicJxzG4ZgWYXweqPCiGUEQg==}
     peerDependencies:
       pinia: '>=2.0.0'
       vue: '>=3.0.0'
@@ -2701,7 +2701,7 @@ snapshots:
       '@tybys/wasm-util': 0.10.5
     optional: true
 
-  '@newlifex/cube@0.1.0-beta.20261122102703(zustand@5.1.0(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1))':
+  '@newlifex/cube@0.2.0(zustand@5.1.0(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1))':
     dependencies:
       axios: 1.21.1
       qs: 6.17.1

@@ -31,7 +31,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="NewLife.MySql" Version="1.5.2026.1122-beta0740" />
+    <PackageReference Include="NewLife.MySql" Version="1.7.2026.1201" />
   </ItemGroup>
 
 </Project>
