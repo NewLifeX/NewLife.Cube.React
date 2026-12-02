@@ -28,7 +28,8 @@ Referenziere `NewLife.Cube` und `NewLife.Cube.React`, führe `dotnet run` aus un
 - **Ein Theme × hell/dunkel**: natives Erscheinungsbild über antd-Token, Umschalten zwischen hell und dunkel mit einem Klick
 - **KI-Assistent**: SSE-Streaming-Chat + Schnellbefehle + intelligentes Formularausfüllen + Systemdiagnose, integrierte mermaid-Darstellung
 - **Mehrsprachige Lokalisierung**: 11 vollständig übersetzte UI-Sprachen (Backend-Liste ∩ vollständige Frontend-Sprachen; 32 Ressourcen-Locales; gleiche Kette wie NewLife.Core/Cube, erfordert NewLife.Cube ≥ 6.15.2026.1022), Systemsprache oder erzwungene Sprache; Servermenüs, Feldmetadaten und Laufzeitmeldungen werden beim Sprachwechsel neu geladen
-- **Gut getestet**: 473 Unit-Tests + 133 E2E-Tests, alle bestanden, mit Wiederverwendung der Playwright-Login-Sitzung
+- **Benutzerdetail und Wertemengen**: die Benutzerliste öffnet eine Detailseite mit Registerkarten, die die ursprünglichen Listen einbetten (Token, Sitzungen, Audit-Logs, OAuth-Logs, Benachrichtigungen, Tenant-Mitglieder) und per Deep-Link erreichbar sind; eine Wertemengen-Seite pflegt Enum-Namens-Wert-Paare und externe Listen-Datenquellen für Formular-LOVs
+- **Gut getestet**: 532 Unit-Tests + 178 E2E-Tests, alle bestanden, mit Wiederverwendung der Playwright-Login-Sitzung
 
 ## Ökosystem-Karte
 
@@ -121,8 +122,8 @@ pnpm dev
 cd NewLife.Cube.React/web
 pnpm build        # schreibt nach ../wwwroot (für das Einbetten in .NET)
 pnpm type-check   # tsc-Typprüfung
-pnpm test:unit    # Vitest-Unit-Tests (473)
-pnpm test:e2e     # Playwright-E2E (133; standardmäßig Port 5050, überschreibbar mit $env:E2E_BASE_URL)
+pnpm test:unit    # Vitest-Unit-Tests (532)
+pnpm test:e2e     # Playwright-E2E (178; standardmäßig Port 5050, überschreibbar mit $env:E2E_BASE_URL)
 
 # .NET-Build (bettet wwwroot in die DLL ein)
 dotnet build 魔方React.slnx -c Release
@@ -132,8 +133,8 @@ dotnet build 魔方React.slnx -c Release
 
 ## Tests
 
-- **Unit-Tests**: Vitest + React Testing Library + jsdom, 473 Fälle, alle bestanden
-- **E2E-Tests**: 133 Playwright-Fälle (Anmeldung/Registrierung/Aktivierung/Passwort vergessen/Sicherheitszentrum/Listen-CRUD/Import-Export/Layout/Upload/KI), Wiederverwendung der Login-Sitzung
+- **Unit-Tests**: Vitest + React Testing Library + jsdom, 532 Fälle, alle bestanden
+- **E2E-Tests**: 178 Playwright-Fälle (Anmeldung/Registrierung/Aktivierung/Passwort vergessen/Sicherheitszentrum/Listen-CRUD/Import-Export/Layout/Upload/KI), Wiederverwendung der Login-Sitzung
 - **.NET-Integration**: CubeDemo + `UseReact` End-to-End-Ablauf (Anmeldung → Menüs → CRUD → Export → Aktualisieren ohne 404)
 
 ## Veröffentlichung
