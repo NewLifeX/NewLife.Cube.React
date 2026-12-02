@@ -29,7 +29,9 @@ async function acquire(): Promise<void> {
       await mkdir(LOCK_DIR);
       return;
     } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+      // Windows 下与并发 rm 竞争时 mkdir 可能返回 EPERM 而非 EEXIST，一并按“锁被占用”重试
+      const code = (e as NodeJS.ErrnoException).code;
+      if (code !== 'EEXIST' && code !== 'EPERM') throw e;
       try {
         const info = await stat(LOCK_DIR);
         if (Date.now() - info.mtimeMs > STALE_MS) await rm(LOCK_DIR, { recursive: true, force: true });
