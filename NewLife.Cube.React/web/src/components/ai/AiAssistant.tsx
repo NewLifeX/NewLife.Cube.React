@@ -43,12 +43,15 @@ interface ToolCard {
 
 /** AI 助手配置（/Cube/GetAiConfig 返回，FastJson camelCase） */
 interface AiConfigPayload {
-  /** AI 总开关（兼容 PascalCase 旧键） */
+  /** AI 总开关（后端返回 aiSwitch；兼容历史大小写键） */
+  aiSwitch?: boolean;
   aISwitch?: boolean;
   AISwitch?: boolean;
   /** 主色 */
+  aiPrimaryColor?: string;
   aIPrimaryColor?: string;
   /** 辅色 */
+  aiSecondaryColor?: string;
   aISecondaryColor?: string;
   /** Mermaid 图表库 CDN 地址 */
   mermaidUrl?: string;
@@ -154,7 +157,7 @@ export default function AiAssistant() {
     let cancelled = false;
     void loadAiConfig().then((cfg) => {
       if (cancelled) return;
-      setEnabled(!!(cfg.aISwitch ?? cfg.AISwitch));
+      setEnabled(!!(cfg.aiSwitch ?? cfg.aISwitch ?? cfg.AISwitch));
       mermaidUrlRef.current = cfg.mermaidUrl ?? '';
     });
     return () => {
