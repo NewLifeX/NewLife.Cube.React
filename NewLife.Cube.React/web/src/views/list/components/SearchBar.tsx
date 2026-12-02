@@ -325,14 +325,15 @@ export default function SearchBar({ fields, onSearch, onReset, initialValues, ex
     // 清理空值；区间项拆成 name/end 两参（如 dtStart/dtEnd），其余按控件类型归一
     const params: Record<string, unknown> = {};
     for (const c of cells) {
-      const name = c.fm.field.name;
+      const meta = toFieldMeta(c.fm.field);
+      const name = meta.name;
       const v = formData[name];
 
       if (c.range) {
         if (!Array.isArray(v)) continue;
         const [start, end] = v as unknown[];
         if (start !== null && start !== undefined && start !== '') params[name] = start;
-        const endKey = c.fm.field.end || `${name}End`;
+        const endKey = meta.end || `${name}End`;
         if (end !== null && end !== undefined && end !== '') params[endKey] = end;
         continue;
       }
@@ -341,7 +342,7 @@ export default function SearchBar({ fields, onSearch, onReset, initialValues, ex
         const nonNull = (v as unknown[]).filter((x) => x !== null && x !== undefined);
         if (!nonNull.length) continue;
         // lovMulti 多选（角色/部门等）：逗号分隔字符串，如 roleId=1,2；范围类保持数组
-        const control = resolveSearchControl(toFieldMeta(c.fm.field));
+        const control = resolveSearchControl(meta);
         params[name] = control === 'lovMulti' ? nonNull.join(',') : nonNull;
         continue;
       }

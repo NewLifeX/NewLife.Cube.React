@@ -1,6 +1,7 @@
 /**
  * URL 与取值工具（对齐 Vue 皮肤 core/utils/url.ts）
  */
+import { getFieldValue, setFieldValue } from './caseInsensitive';
 
 /** 字符串转 PascalCase */
 export function toPascalCase(str: string): string {
@@ -38,43 +39,32 @@ export function routeToApiPrefix(path: string): string {
 }
 
 /**
- * 从数据对象中取值，大小写不敏感。
+ * 从数据对象中取值：精确匹配优先，未命中再按大小写不敏感匹配。
  *
  * 后端实体 JSON 为 camelCase（name/displayName），字段元数据为 PascalCase（Name/DisplayName），
  * 且注入的扩展字段（IExtend.Items）保持原键大小写（如 AvatarImage），
- * 故统一按小写比对，避免 meta / 数据接口字段名大小写不一致导致取不到值。
- * 后端约定同一表不会出现仅大小写不同的字段，此匹配安全。
+ * 故统一按「精确 → 大小写不敏感」两级匹配，避免 meta / 数据接口字段名大小写不一致导致取不到值。
+ * 服务端保证同一响应中不同大小写的同名字段含义相同（甚至同时返回 userid/userId/userID），
+ * 因此精确命中优先、兜底任取一个同名字段都是安全的。
+ *
+ * @param data 数据对象
+ * @param key 字段名（可任意大小写）
+ * @returns 字段值；未命中返回 undefined
  */
-export function getValueByKey(data: Record<string, unknown>, key: string): unknown {
-  if (key in data) return data[key];
-  const lowerKey = key.toLowerCase();
-  // 行数据为普通 JSON 对象，for...in 仅遍历自身可枚举键
-  for (const k in data) {
-    if (k.toLowerCase() === lowerKey) return data[k];
-  }
-  return undefined;
+export function getValueByKey(data: Record<string, unknown> | null | undefined, key: string): unknown {
+  return getFieldValue(data, key);
 }
 
 /**
- * 按大小写不敏感键名写入数据对象。已存在同键（忽略大小写）则覆盖原键，否则新增。
+ * 按「精确优先、大小写不敏感兜底」写入数据对象。
+ * 已存在同键（忽略大小写）则覆盖原键，否则新增。
  *
  * @param data 目标对象
  * @param key 键名（可任意大小写）
  * @param value 值
  */
 export function setValueByKey(data: Record<string, unknown>, key: string, value: unknown): void {
-  if (key in data) {
-    data[key] = value;
-    return;
-  }
-  const lowerKey = key.toLowerCase();
-  for (const k in data) {
-    if (k.toLowerCase() === lowerKey) {
-      data[k] = value;
-      return;
-    }
-  }
-  data[key] = value;
+  setFieldValue(data, key, value);
 }
 
 /**

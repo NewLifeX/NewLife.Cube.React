@@ -62,6 +62,12 @@ describe('getValueByKey 大小写不敏感', () => {
   it('不存在返回 undefined', () => {
     expect(getValueByKey(row, 'Nope')).toBeUndefined();
   });
+
+  it('多个同义键共存时精确键优先（服务端保证同义键取值一致）', () => {
+    const multi = { userid: 1, userId: 2, userID: 3 };
+    expect(getValueByKey(multi, 'userId')).toBe(2);
+    expect(getValueByKey(multi, 'USERID')).toBe(1);
+  });
 });
 
 describe('setValueByKey 大小写不敏感写入', () => {

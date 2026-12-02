@@ -6,6 +6,7 @@
  * 新字段（未参与过配置）沿用 `/meta` 的 `visible` 默认值，避免升级后列凭空消失。
  */
 import type { FieldMapping } from '@newlifex/cube';
+import { toFieldMeta } from '@/types/field';
 
 /** 列偏好：列序与隐藏列（字段名，大小写不敏感） */
 export interface ColumnPrefs {
@@ -89,9 +90,14 @@ export function clearColumnPrefs(type: string): void {
   }
 }
 
+/** 字段名（元数据可能来自服务端或被克隆，按大小写不敏感读取） */
+function fieldName(field: FieldMapping): string {
+  return toFieldMeta(field.field).name;
+}
+
 /** 克隆字段并覆盖可见性（保持 FieldMapping 其它属性不变） */
 function withVisible(field: FieldMapping, visible: boolean): FieldMapping {
-  if (field.field.visible === visible) return field;
+  if (toFieldMeta(field.field).visible === visible) return field;
   return { ...field, field: { ...field.field, visible } };
 }
 
@@ -113,7 +119,7 @@ export function applyColumnPrefs(fields: FieldMapping[], prefs: ColumnPrefs | nu
   const hidden = new Set(prefs.hidden.map(lower));
   const order = prefs.order.map(lower);
   const known = new Set(order);
-  const byName = new Map(fields.map((f) => [lower(f.field.name), f]));
+  const byName = new Map(fields.map((f) => [lower(fieldName(f)), f]));
   const ordered: FieldMapping[] = [];
 
   for (const name of order) {
@@ -124,11 +130,11 @@ export function applyColumnPrefs(fields: FieldMapping[], prefs: ColumnPrefs | nu
     }
   }
   for (const field of fields) {
-    if (byName.has(lower(field.field.name))) ordered.push(field);
+    if (byName.has(lower(fieldName(field)))) ordered.push(field);
   }
 
   return ordered.map((field) => {
-    const name = lower(field.field.name);
+    const name = lower(fieldName(field));
     if (hidden.has(name)) return withVisible(field, false);
     if (known.has(name)) return withVisible(field, true);
     return field;

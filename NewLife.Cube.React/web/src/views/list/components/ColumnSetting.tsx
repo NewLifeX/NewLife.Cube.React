@@ -26,7 +26,7 @@ export interface ColumnSettingProps {
 
 /** 过滤可见字段：visible !== false 的字段参与渲染（已应用用户列偏好） */
 export function filterVisibleFields(fields: FieldMapping[]): FieldMapping[] {
-  return fields.filter((f) => f.field.visible !== false);
+  return fields.filter((f) => toFieldMeta(f.field).visible !== false);
 }
 
 export default function ColumnSetting({ type, allFields, visibleFields, onChanged }: ColumnSettingProps) {
@@ -38,16 +38,17 @@ export default function ColumnSetting({ type, allFields, visibleFields, onChange
   // 打开面板时初始化本地状态：顺序 = 全量字段顺序；隐藏 = 全量 - 当前可见
   useEffect(() => {
     if (open) {
-      setOrder(allFields.map((f) => f.field.name));
+      const names = allFields.map((f) => toFieldMeta(f.field).name);
+      setOrder(names);
       const vis = new Set(visibleFields);
-      setHidden(allFields.map((f) => f.field.name).filter((n) => !vis.has(n)));
+      setHidden(names.filter((n) => !vis.has(n)));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const list = order
     .map((name) => {
-      const m = allFields.find((f) => f.field.name === name);
+      const m = allFields.find((f) => toFieldMeta(f.field).name === name);
       return { name, meta: m ? toFieldMeta(m.field) : null };
     })
     .filter((x) => x.meta !== null);

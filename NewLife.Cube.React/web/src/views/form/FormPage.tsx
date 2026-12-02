@@ -136,7 +136,7 @@ export default function FormPage({ title }: FormPageProps) {
       // 编辑模式：主键字段未渲染为 Form.Item（metas 已过滤主键），validateFields 不一定返回主键；
       // 从路由 ?id= 显式合并到 body，api-core 据此拼出 PUT {type}/{id}（后端以路径主键为准）
       if (isEdit) {
-        const pk = fields.find((f) => f.field.primaryKey)?.field.name;
+        const pk = fields.map((f) => toFieldMeta(f.field)).find((f) => f.primaryKey)?.name;
         if (pk && getValueByKey(model, pk) === undefined) setValueByKey(model, pk, params.get('id') ?? '');
       }
       setSubmitting(true);

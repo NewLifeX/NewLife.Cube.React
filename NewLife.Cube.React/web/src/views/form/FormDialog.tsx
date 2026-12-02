@@ -62,6 +62,8 @@ export default function FormDialog({
         .filter((f) => !f.primaryKey && !f.readOnly),
     [fields],
   );
+  // 主键字段名（元数据大小写可能变化，统一按 FieldMeta 读取）
+  const pkName = useMemo(() => fields.map((f) => toFieldMeta(f.field)).find((f) => f.primaryKey)?.name, [fields]);
 
   // 表单布局：preset 覆盖优先，否则按 auto 规则（≤1 分类平铺；2~3 分类且 ≤24 字段分区；否则 Tabs）
   const layout = useMemo(() => resolveFormLayout(metas, formPreset), [metas, formPreset]);
@@ -110,10 +112,9 @@ export default function FormDialog({
       // 编辑模式：主键字段未渲染为 Form.Item（metas 已过滤主键），validateFields 不一定返回主键；
       // 从行数据按主键字段名显式合并到 body，api-core 据此拼出 PUT {type}/{id}
       if (mode === 'edit' && row) {
-        const pk = fields.find((f) => f.field.primaryKey)?.field.name;
-        if (pk && getValueByKey(model, pk) === undefined) {
-          const id = getValueByKey(row, pk);
-          if (id !== undefined) setValueByKey(model, pk, id);
+        if (pkName && getValueByKey(model, pkName) === undefined) {
+          const id = getValueByKey(row, pkName);
+          if (id !== undefined) setValueByKey(model, pkName, id);
         }
       }
       await onSubmit?.(model);
@@ -126,7 +127,7 @@ export default function FormDialog({
   // 上传关联的主记录主键（编辑模式从行数据按主键字段名取值，避免假设主键是行对象首字段）
   const recordId =
     mode === 'edit' && row
-      ? (getValueByKey(row, fields.find((f) => f.field.primaryKey)?.field.name ?? 'id') as number | string | undefined)
+      ? (getValueByKey(row, pkName ?? 'id') as number | string | undefined)
       : undefined;
 
   /** 渲染一组字段栅格（分组内 / 平铺共用，label|控件|description 同排） */

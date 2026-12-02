@@ -116,16 +116,19 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
   // 渲染列：先应用用户列序与显隐，再过滤默认隐藏列（新字段沿用 meta.visible）
   const orderedFields = useMemo(() => applyColumnPrefs(listFields, columnPrefs), [listFields, columnPrefs]);
   const displayFields = useMemo(() => filterVisibleFields(orderedFields), [orderedFields]);
-  const visibleFieldNames = useMemo(() => displayFields.map((f) => f.field.name), [displayFields]);
+  const visibleFieldNames = useMemo(
+    () => displayFields.map((f) => toFieldMeta(f.field).name),
+    [displayFields],
+  );
 
   // 软删除字段：列表字段含 Deleted/IsDelete/IsDeleted 布尔字段时启用「恢复」（规范 §7.9）
-  const softDeleteField = useMemo(
-    () =>
-      listFields.find(
-        (f) => /^(deleted|isdelete|isdeleted)$/i.test(f.field.name) && f.field.typeName === 'Boolean',
-      )?.field.name,
-    [listFields],
-  );
+  const softDeleteField = useMemo(() => {
+    const hit = listFields.find((f) => {
+      const meta = toFieldMeta(f.field);
+      return /^(deleted|isdelete|isdeleted)$/i.test(meta.name) && meta.typeName === 'Boolean';
+    });
+    return hit ? toFieldMeta(hit.field).name : undefined;
+  }, [listFields]);
 
   // 树形列表父字段（LIST-17）：preset.treeBy 显式指定（false 关闭），否则按 ParentId 等命名自动识别
   const treeField = useMemo(() => {

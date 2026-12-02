@@ -5,6 +5,7 @@
  * 由 `utils/fieldControl.ts` 统一解析为控件类型，驱动列表渲染 / 动态搜索 / 表单编辑三处视图。
  */
 import type { DataField } from '@newlifex/cube';
+import { caseInsensitive } from '@/utils/caseInsensitive';
 
 /** 表单 / 编辑控件类型（全项目唯一枚举，对齐 Vue ControlType） */
 export type ControlType =
@@ -157,48 +158,52 @@ export interface FieldMeta {
 /**
  * 后端 DataField → 前端 FieldMeta（透传字段）
  *
+ * 字段元数据可能来自服务端（大小写可能变化），也可能被 preset/列偏好克隆为普通对象，
+ * 统一走大小写不敏感读取：精确匹配优先，未命中再按大小写兜底。
+ *
  * @param field 后端字段元数据
  * @returns 前端统一字段元数据
  */
 export function toFieldMeta(field: DataField): FieldMeta {
+  const f = caseInsensitive(field);
   return {
-    name: field.name,
-    displayName: field.displayName,
-    category: field.category,
-    typeName: field.typeName ?? 'String',
-    itemType: field.itemType,
-    length: field.length,
-    precision: field.precision,
-    scale: field.scale,
-    nullable: field.nullable,
-    required: field.required,
-    primaryKey: field.primaryKey,
-    readOnly: field.readOnly,
-    description: field.description,
-    lovCode: field.lovCode,
-    multiple: field.multiple,
-    dataSource: field.dataSource,
+    name: f.name,
+    displayName: f.displayName,
+    category: f.category,
+    typeName: f.typeName ?? 'String',
+    itemType: f.itemType,
+    length: f.length,
+    precision: f.precision,
+    scale: f.scale,
+    nullable: f.nullable,
+    required: f.required,
+    primaryKey: f.primaryKey,
+    readOnly: f.readOnly,
+    description: f.description,
+    lovCode: f.lovCode,
+    multiple: f.multiple,
+    dataSource: f.dataSource,
     // 映射字段（RoleName→RoleId）：当前发布版 @newlifex/cube 的 DataField 类型未必带 mapTypeName，按结构读取
-    mapField: field.mapField,
-    mapTypeName: (field as DataField & { mapTypeName?: string }).mapTypeName,
-    url: field.url,
-    target: field.target,
-    text: field.text,
-    valueField: field.valueField,
-    visible: field.visible,
-    header: field.header,
-    headerTitle: field.headerTitle,
-    title: field.title,
-    dataAction: field.dataAction,
-    textAlign: field.textAlign,
-    maxWidth: field.maxWidth,
-    class: field.class,
-    virtual: field.virtual,
-    view: field.view,
-    props: field.props,
-    kind: field.kind,
-    end: field.end,
-    field: field.field,
-    parentField: field.parentField,
+    mapField: f.mapField,
+    mapTypeName: (f as DataField & { mapTypeName?: string }).mapTypeName,
+    url: f.url,
+    target: f.target,
+    text: f.text,
+    valueField: f.valueField,
+    visible: f.visible,
+    header: f.header,
+    headerTitle: f.headerTitle,
+    title: f.title,
+    dataAction: f.dataAction,
+    textAlign: f.textAlign,
+    maxWidth: f.maxWidth,
+    class: f.class,
+    virtual: f.virtual,
+    view: f.view,
+    props: f.props,
+    kind: f.kind,
+    end: f.end,
+    field: f.field,
+    parentField: f.parentField,
   };
 }

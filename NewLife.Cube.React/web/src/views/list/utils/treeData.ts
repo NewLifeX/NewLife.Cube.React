@@ -6,6 +6,7 @@
  * `children` 机制渲染缩进与展开/收起。
  */
 import type { FieldMapping } from '@newlifex/cube';
+import { toFieldMeta } from '@/types/field';
 import { getValueByKey } from '@/utils/url';
 
 /** 归一化键值：null/undefined 视为空串，其余转字符串（后端可能下数字或字符串） */
@@ -72,13 +73,13 @@ const TREE_PARENT_NAMES = ['parentid', 'parent', 'parentkey', 'pid'];
 export function detectTreeField(fields: FieldMapping[], keyField: string): string | undefined {
   const key = keyField.toLowerCase();
   for (const name of TREE_PARENT_NAMES) {
-    const hit = fields.find((f) => f.field.name.toLowerCase() === name);
+    const hit = fields.find((f) => toFieldMeta(f.field).name.toLowerCase() === name);
     if (!hit) continue;
-    const meta = hit.field;
+    const meta = toFieldMeta(hit.field);
     if (meta.parentField) continue;
-    if (hit.field.name.toLowerCase() === key) continue;
+    if (meta.name.toLowerCase() === key) continue;
     const typeName = meta.typeName ?? '';
-    if (/^(Int32|Int64|String|Guid)$/i.test(typeName) || typeName === '') return hit.field.name;
+    if (/^(Int32|Int64|String|Guid)$/i.test(typeName) || typeName === '') return meta.name;
   }
   return undefined;
 }
