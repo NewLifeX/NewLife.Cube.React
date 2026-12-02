@@ -129,7 +129,10 @@ test.describe('用户编辑保存（Id 命名兼容）', () => {
 
     try {
       await page.goto(`/Admin/User/Edit?id=${id}`);
-      await page.getByRole('textbox', { name: '昵称' }).fill('编辑后');
+      // 详情异步回填会覆盖表单值：先等昵称回填为初始值，再编辑，避免输入被晚到的 setFieldsValue 冲掉
+      const nickInput = page.getByRole('textbox', { name: '昵称' });
+      await expect(nickInput).toHaveValue('编辑前', { timeout: 10000 });
+      await nickInput.fill('编辑后');
       await page.locator('.ant-tabs-tab', { hasText: '登录信息' }).click();
 
       // 表单内下拉顺序：性别、地区、主角色、角色组、部门
@@ -148,8 +151,22 @@ test.describe('用户编辑保存（Id 命名兼容）', () => {
         return { status: res.status, body: await res.json() };
       }, id);
       expect(detail.status).toBe(200);
-      expect(detail.body.data.displayName).toBe('编辑后');
-      expect(detail.body.data.roleId).toBe(3);
+      // 保存成功后立即回读，可能命中后端实体缓存中的旧值（并发列表查询回填缓存的竞态），轮询等待写入可见
+      await expect
+        .poll(
+          async () => {
+            const current = await page.evaluate(async (userId) => {
+              const token = localStorage.getItem('token');
+              const res = await fetch(`/api/Admin/User/${userId}`, {
+                headers: { Authorization: `Bearer ${token}` },
+              });
+              return (await res.json()).data as { displayName?: string; roleId?: number };
+            }, id);
+            return { displayName: current?.displayName, roleId: current?.roleId };
+          },
+          { timeout: 10000, intervals: [250, 500, 1000] },
+        )
+        .toEqual({ displayName: '编辑后', roleId: 3 });
     } finally {
       await page.evaluate(async (userId) => {
         const token = localStorage.getItem('token');
