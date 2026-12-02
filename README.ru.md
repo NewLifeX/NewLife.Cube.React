@@ -128,7 +128,7 @@ pnpm test:e2e     # Playwright E2E (133; по умолчанию 5050, пере�
 dotnet build 魔方React.slnx -c Release
 ```
 
-**Изменение общих пакетов**: общая логика публикуется как npm-пакет `@newlifex/cube`. Для локальной разработки соберите его в `../NewLife.Cube` (`pnpm --filter @newlifex/cube build`) и выполните в `web` команду `pnpm link ../NewLife.Cube/packages/cube`; после проверки удалите ссылку, чтобы вернуться к опубликованной beta.
+**Изменение общих пакетов**: общая логика публикуется как npm-пакет `@newlifex/cube`. Для локальной разработки соберите его в `../NewLife.Cube` (`pnpm --filter @newlifex/cube build`) и выполните в `web` команду `pnpm link ../NewLife.Cube/packages/cube`; после проверки удалите ссылку, чтобы вернуться к опубликованной версии.
 
 ## Тестирование
 

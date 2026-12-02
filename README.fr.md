@@ -128,7 +128,7 @@ pnpm test:e2e     # Playwright E2E (133 ; port 5050 par défaut, remplacer avec 
 dotnet build 魔方React.slnx -c Release
 ```
 
-**Modifier les packages partagés** : la logique partagée est publiée sous forme de package npm `@newlifex/cube`. Pour développer en local, compilez-le dans `../NewLife.Cube` (`pnpm --filter @newlifex/cube build`) puis exécutez `pnpm link ../NewLife.Cube/packages/cube` dans `web` ; retirez le lien ensuite pour revenir à la beta publiée.
+**Modifier les packages partagés** : la logique partagée est publiée sous forme de package npm `@newlifex/cube`. Pour développer en local, compilez-le dans `../NewLife.Cube` (`pnpm --filter @newlifex/cube build`) puis exécutez `pnpm link ../NewLife.Cube/packages/cube` dans `web` ; retirez le lien ensuite pour revenir à la version publiée.
 
 ## Tests
 

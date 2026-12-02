@@ -128,7 +128,7 @@ pnpm test:e2e     # Playwright E2E (133개; 기본 5050, $env:E2E_BASE_URL로 �
 dotnet build 魔方React.slnx -c Release
 ```
 
-**공용 패키지 수정**: 공용 로직은 npm 패키지 `@newlifex/cube`로 배포됩니다. 로컬 공동 개발 시 `../NewLife.Cube`에서 빌드(`pnpm --filter @newlifex/cube build`)한 뒤 `web`에서 `pnpm link ../NewLife.Cube/packages/cube`를 실행하세요. 작업 후 링크를 제거하면 게시된 베타로 돌아갑니다.
+**공용 패키지 수정**: 공용 로직은 npm 패키지 `@newlifex/cube`로 배포됩니다. 로컬 공동 개발 시 `../NewLife.Cube`에서 빌드(`pnpm --filter @newlifex/cube build`)한 뒤 `web`에서 `pnpm link ../NewLife.Cube/packages/cube`를 실행하세요. 작업 후 링크를 제거하면 게시된 정식 버전으로 돌아갑니다.
 
 ## 테스트
 

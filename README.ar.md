@@ -128,7 +128,7 @@ pnpm test:e2e     # Playwright E2E (133؛ افتراضيًا 5050، ويمكن �
 dotnet build 魔方React.slnx -c Release
 ```
 
-**تعديل الحزم المشتركة**: يُنشر المنطق المشترك كحزمة npm `@newlifex/cube`. للتطوير المحلي، ابنِها في `../NewLife.Cube` (`pnpm --filter @newlifex/cube build`) ثم نفّذ في `web` الأمر `pnpm link ../NewLife.Cube/packages/cube`؛ وبعد الانتهاء أزل الرابط للعودة إلى إصدار beta المنشور.
+**تعديل الحزم المشتركة**: يُنشر المنطق المشترك كحزمة npm `@newlifex/cube`. للتطوير المحلي، ابنِها في `../NewLife.Cube` (`pnpm --filter @newlifex/cube build`) ثم نفّذ في `web` الأمر `pnpm link ../NewLife.Cube/packages/cube`؛ وبعد الانتهاء أزل الرابط للعودة إلى الإصدار المنشور.
 
 ## الاختبارات
 

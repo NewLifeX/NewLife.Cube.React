@@ -128,7 +128,7 @@ pnpm test:e2e     # Playwright E2E（133件、既定 5050、$env:E2E_BASE_URL �
 dotnet build 魔方React.slnx -c Release
 ```
 
-**共有パッケージの変更**：共有ロジックは npm パッケージ `@newlifex/cube` として公開されています。ローカルで共同開発する場合は `../NewLife.Cube` でビルド（`pnpm --filter @newlifex/cube build`）し、`web` で `pnpm link ../NewLife.Cube/packages/cube` を実行してください。終了後はリンクを解除すると公開ベータに戻ります。
+**共有パッケージの変更**：共有ロジックは npm パッケージ `@newlifex/cube` として公開されています。ローカルで共同開発する場合は `../NewLife.Cube` でビルド（`pnpm --filter @newlifex/cube build`）し、`web` で `pnpm link ../NewLife.Cube/packages/cube` を実行してください。終了後はリンクを解除すると公開版に戻ります。
 
 ## テスト
 

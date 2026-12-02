@@ -128,7 +128,7 @@ pnpm test:e2e     # Playwright E2E（133 個；預設 5050，可用 $env:E2E_BAS
 dotnet build 魔方React.slnx -c Release
 ```
 
-**修改公共套件**：公共邏輯發佈為 npm 套件 `@newlifex/cube`。需要本機聯調時，先在 `../NewLife.Cube` 建置（`pnpm --filter @newlifex/cube build`），再在 `web` 執行 `pnpm link ../NewLife.Cube/packages/cube`；聯調結束移除連結即回到發佈的 beta 版本。
+**修改公共套件**：公共邏輯發佈為 npm 套件 `@newlifex/cube`。需要本機聯調時，先在 `../NewLife.Cube` 建置（`pnpm --filter @newlifex/cube build`），再在 `web` 執行 `pnpm link ../NewLife.Cube/packages/cube`；聯調結束移除連結即回到發佈的正式版。
 
 ## 測試
 
