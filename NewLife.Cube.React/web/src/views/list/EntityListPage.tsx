@@ -28,6 +28,7 @@ import { applyColumnPrefs, loadColumnPrefs, type ColumnPrefs } from './utils/col
 import { resolveInitialSort } from './utils/sort';
 import { detectTreeField } from './utils/treeData';
 import { getPageExtension } from '@/rendering/pageExtensions';
+import { clearAiListQuery, setAiListQuery } from '@/components/ai/aiContext';
 import ListPagination from './components/ListPagination';
 import ChartView from './components/ChartView';
 import FormDialog from '@/views/form/FormDialog';
@@ -197,6 +198,14 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
     setSearchParams(Object.keys(urlQuery).length ? { ...urlQuery } : {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [urlSearch]);
+
+  // AI 助手数据上下文：把当前筛选条件登记给全局助手（搜索条件在本地状态中，不在 URL）
+  useEffect(() => {
+    if (!embedded) setAiListQuery(type, searchParams);
+    return () => {
+      if (!embedded) clearAiListQuery(type);
+    };
+  }, [embedded, type, searchParams]);
 
   // 加载完成后回报总数（嵌入模式：父页面 Tab 标题显示条数）
   const prevLoadingRef = useRef(loading);

@@ -12,7 +12,7 @@
  * - think 深度推理开关 + 最大化/清空会话
  * - 流式渲染 Markdown；结束后渲染 Mermaid 图表（CDN 懒加载）
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Button, Checkbox, Input, Space, Tooltip } from 'antd';
 import {
   CloseOutlined,
@@ -26,8 +26,10 @@ import { useLocation } from 'react-router-dom';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import { api } from '@/api';
-import { t } from '@/i18n';
+import { getConfig } from '@/configure';
+import { getCurrentLanguage, t } from '@/i18n';
 import { caseInsensitive } from '@/utils/caseInsensitive';
+import { encodeAiQuery, getAiListQuery, resolveAiTarget, resolvePageKind, resolveRecordId, type AiPageKind } from './aiContext';
 import { renderMermaidBlocks } from './mermaidRenderer';
 
 interface ChatMsg {
@@ -97,16 +99,38 @@ function serializeResult(v: unknown): string {
   return JSON.stringify(v);
 }
 
-/** 是否表单类路径（含 ?id= 或 /Edit /Add /New /Detail 后缀，与 DefaultEntityPage 一致） */
-function isFormPath(pathname: string, search: string): boolean {
-  if (search.includes('id=')) return true;
-  return /\/+(edit|add|new|detail)$/i.test(pathname);
-}
+/** 是否表单类路径由 utils/route 的 isFormPath 统一判定，避免 `?userId=` 被误判为表单页 */
 
 /** 页面是否含表单（antd Form 渲染 <form class="ant-form">，字段控件无 name 属性，按容器判定）。
- * 覆盖配置页（ConfigPage/魔方设置）、表单页（FormPage）与列表弹窗表单（FormDialog） */
+ * 列表页本身没有 Form（搜索栏不是 Form），但弹窗表单打开时会存在；
+ * 因此列表页检测到表格时不再按 DOM 表单判定，避免误把列表页当表单页。 */
 function hasFormControls(): boolean {
   return !!document.querySelector('form.ant-form, .ant-form');
+}
+
+/** 列表页是否已渲染表格 */
+function hasTable(): boolean {
+  return !!document.querySelector('.ant-table');
+}
+
+/** 服务端点地址：跨域部署（baseUrl 为完整地址）时拼接 origin，剥离末尾 /api 前缀；同源部署保持根路径 */
+function serviceUrl(path: string): string {
+  const base = (getConfig().request.baseUrl ?? '').replace(/\/+$/, '');
+  if (/^https?:\/\//i.test(base)) return `${base.replace(/\/api$/i, '')}${path}`;
+  return path;
+}
+
+/** AI 端点请求头：令牌 + 当前语言 + 站点附加头（多租户 X-Tenant 等），与统一请求库同口径 */
+function buildAiHeaders(json = false): Record<string, string> {
+  const extra = getConfig().request.additionalRequestHeaders;
+  const headers: Record<string, string> = {
+    'Accept-Language': getCurrentLanguage(),
+    ...(!extra ? {} : typeof extra === 'function' ? extra() : extra),
+  };
+  const token = api.tokenManager.getToken();
+  if (token) headers.Authorization = `${getConfig().request.tokenHeaderPrefix ?? 'Bearer '}${token}`;
+  if (json) headers['Content-Type'] = 'application/json';
+  return headers;
 }
 
 /** 从 /Cube/GetAiConfig 加载 AI 配置：开关门控 + 配色 + Mermaid CDN 地址 */
@@ -129,6 +153,9 @@ export default function AiAssistant() {
   const [think, setThink] = useState(false);
   /** AI 总开关：AISwitch 关闭时不渲染悬浮球（对齐 Vue） */
   const [enabled, setEnabled] = useState(false);
+  /** AI 配色（/Cube/GetAiConfig，空值回退皮肤设计令牌） */
+  const [aiPrimary, setAiPrimary] = useState('');
+  const [aiSecondary, setAiSecondary] = useState('');
   /** 最大化状态，localStorage 持久化，重开面板自动恢复 */
   const [maximized, setMaximized] = useState(() => localStorage.getItem('cube-ai-maximized') === '1');
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -138,10 +165,23 @@ export default function AiAssistant() {
   /** 页面会话键（路由切换时更新，驱动会话切换） */
   const [pageKey, setPageKey] = useState(() => pageKeyOf(location.pathname));
 
-  // 页面类型上下文：list / form，及编辑态与记录编号
-  const [pageKind, setPageKind] = useState<'list' | 'form'>('list');
-  const [isEdit, setIsEdit] = useState(false);
-  const [recordId, setRecordId] = useState(0);
+  // 页面类型上下文：list / form / detail，及编辑态与记录编号
+  const [pageKind, setPageKind] = useState<AiPageKind>(() => resolvePageKind(location.pathname, location.search));
+  const [recordId, setRecordId] = useState(() => resolveRecordId(location.pathname, location.search));
+  const isEdit = recordId > 0 || pageKind === 'detail';
+
+  // 目标页面标识：剔除 Edit/Add/New/Detail 动作段，kebab 路由也归一化为控制器名
+  const target = useMemo(() => resolveAiTarget(location.pathname), [location.pathname]);
+
+  /** 根元素 CSS 变量：后端配置的 AI 主/辅色驱动悬浮球、面板头与用户气泡 */
+  const aiStyle = useMemo(
+    () =>
+      ({
+        '--ai-primary': aiPrimary || undefined,
+        '--ai-secondary': aiSecondary || undefined,
+      }) as CSSProperties,
+    [aiPrimary, aiSecondary],
+  );
 
   // 路由切换 → 切换会话键（组件常驻不重挂载）
   useEffect(() => {
@@ -153,35 +193,31 @@ export default function AiAssistant() {
     sessionIdRef.current = loadSessionId(pageKey);
   }, [pageKey]);
 
-  // 加载 AI 配置（开关门控 + Mermaid CDN）
+  // 加载 AI 配置（开关门控 + 配色 + Mermaid CDN）
   useEffect(() => {
     let cancelled = false;
-    void loadAiConfig().then((cfg) => {
+    void loadAiConfig().then((raw) => {
       if (cancelled) return;
-      setEnabled(!!(cfg.aiSwitch ?? cfg.aISwitch ?? cfg.AISwitch));
-      mermaidUrlRef.current = cfg.mermaidUrl ?? '';
+      // 服务端字段大小写可能变化（aiSwitch/AISwitch），统一按大小写不敏感读取
+      const cfg = caseInsensitive(raw);
+      setEnabled(!!cfg.aiSwitch);
+      setAiPrimary(String(cfg.aiPrimaryColor ?? ''));
+      setAiSecondary(String(cfg.aiSecondaryColor ?? ''));
+      mermaidUrlRef.current = String(cfg.mermaidUrl ?? '');
     });
     return () => {
       cancelled = true;
     };
   }, []);
 
-  // 页面上下文：URL + DOM 表单控件探测 → page/mode/id
+  // 页面上下文：URL 判定为主，配置页等无实体表单页用 DOM 探测兜底
   useEffect(() => {
-    const form = isFormPath(location.pathname, location.search) || hasFormControls();
-    setPageKind(form ? 'form' : 'list');
-    const id = Number(new URLSearchParams(location.search).get('id') ?? 0) || 0;
-    // 兼容 /Detail/{id} 路径
-    const m = location.pathname.match(/\/Detail\/(\d+)/i);
-    const rid = id || (m ? Number(m[1]) : 0);
-    setRecordId(rid);
-    setIsEdit(rid > 0 || /\/+(edit|detail)$/i.test(location.pathname));
+    const routeKind = resolvePageKind(location.pathname, location.search);
+    // 列表页带表格时不按 DOM 表单判定，避免打开新增/编辑弹窗后误判为表单页
+    const kind = routeKind === 'list' && !hasTable() && hasFormControls() ? 'form' : routeKind;
+    setPageKind(kind);
+    setRecordId(resolveRecordId(location.pathname, location.search));
   }, [location.pathname, location.search, open]);
-
-  // 目标页面标识：/Admin/User → area=Admin, controller=User
-  const urlParts = location.pathname.replace(/^\//, '').split('/');
-  const targetController = urlParts[urlParts.length - 1] || '';
-  const targetArea = urlParts.length > 1 ? urlParts.slice(0, -1).join('/') : '';
 
   const scrollBottom = () => {
     requestAnimationFrame(() => {
@@ -190,8 +226,14 @@ export default function AiAssistant() {
   };
 
   const renderMarkdown = (text: string): string => {
-    const html = marked.parse(text, { breaks: true, gfm: true }) as string;
-    return DOMPurify.sanitize(html);
+    if (!text) return '';
+    try {
+      const html = marked.parse(text, { breaks: true, gfm: true }) as string;
+      return DOMPurify.sanitize(html);
+    } catch {
+      // 渲染异常降级纯文本，不能把 Markdown 错误显示成 AI 调用失败
+      return escapeHtml(text).replace(/\r?\n/g, '<br/>');
+    }
   };
 
   /** 切换最大化，状态持久化，重开面板自动恢复 */
@@ -216,13 +258,9 @@ export default function AiAssistant() {
   /** 回传浏览器操作结果到全局 AI 控制器，完成等待中的工具调用 */
   const postOperationResult = async (checkpointId: string, result: string) => {
     try {
-      const token = api.tokenManager.getToken();
-      await fetch('/Ai/OperationResult', {
+      await fetch(serviceUrl('/Ai/OperationResult'), {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
+        headers: buildAiHeaders(true),
         body: JSON.stringify({ checkpointId, result }),
       });
     } catch {
@@ -236,8 +274,17 @@ export default function AiAssistant() {
     const script = String(json.script ?? '');
     let result: string;
     try {
-      const fn = new Function(script);
-      const v = fn();
+      // 模型可能下发表达式（document.title）或多语句/显式 return 脚本：
+      // 先按表达式求值，语法不合法再按语句块执行；仅语法错误时回退，避免副作用脚本被执行两次
+      let v: unknown;
+      try {
+        const fn = new Function(`return (${script})`);
+        v = fn();
+      } catch (e) {
+        if (!(e instanceof SyntaxError)) throw e;
+        const fn = new Function(script);
+        v = fn();
+      }
       result = JSON.stringify({ ok: true, value: serializeResult(v) });
     } catch (e) {
       result = JSON.stringify({ ok: false, error: (e as Error)?.message || String(e) });
@@ -298,22 +345,19 @@ export default function AiAssistant() {
     };
 
     try {
-      const token = api.tokenManager.getToken();
-      const resp = await fetch('/Ai/AiChat', {
+      const resp = await fetch(serviceUrl('/Ai/AiChat'), {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
+        headers: buildAiHeaders(true),
         body: JSON.stringify({
           sessionId: sessionIdRef.current,
           message: text,
           page: pageKind,
           mode: isEdit ? 'edit' : 'add',
           id: recordId,
-          query: '',
-          area: targetArea,
-          controller: targetController,
+          // 列表页当前筛选条件（Base64），AI 数据工具据此分析筛选后的数据
+          query: encodeAiQuery(getAiListQuery(location.pathname)),
+          area: target.area,
+          controller: target.controller,
           url: location.pathname,
           think,
         }),
@@ -324,7 +368,7 @@ export default function AiAssistant() {
         let msg = `HTTP ${resp.status}`;
         if (body) {
           try {
-            const data = caseInsensitive(JSON.parse(body) as { message?: string });
+            const data = caseInsensitive(JSON.parse(body) as { message?: string; data?: unknown });
             if (data?.message) msg = data.message;
           } catch {
             // 非 JSON 响应体，保留 HTTP 状态码
@@ -341,16 +385,18 @@ export default function AiAssistant() {
         let msg = t('AI 请求失败');
         if (body) {
           try {
-            const data = caseInsensitive(JSON.parse(body) as { message?: string });
+            const data = caseInsensitive(JSON.parse(body) as { message?: string; data?: unknown });
             if (data?.message) msg = data.message;
+            else if (typeof data?.data === 'string' && data.data) msg = data.data;
           } catch {
             // 非 JSON 响应体，保留通用错误
           }
         }
         throw new Error(msg);
       }
+      if (!resp.body) throw new Error(t('AI 请求失败'));
 
-      const reader = resp.body!.getReader();
+      const reader = resp.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
       for (;;) {
@@ -361,10 +407,10 @@ export default function AiAssistant() {
         buffer = lines.pop() || '';
         for (const line of lines) {
           const lineText = line.trim();
-          if (!lineText.startsWith('data: ')) continue;
+          if (!lineText.startsWith('data:')) continue;
           let json: Record<string, unknown>;
           try {
-            json = caseInsensitive(JSON.parse(lineText.substring(6)) as Record<string, unknown>);
+            json = caseInsensitive(JSON.parse(lineText.substring(5).trim()) as Record<string, unknown>);
           } catch {
             continue;
           }
@@ -390,7 +436,7 @@ export default function AiAssistant() {
       }
     } catch (err) {
       updateAssist(
-        `<span style="color:var(--cube-danger)">⚠️ ${(err as Error)?.message || t('请求失败')}</span><br/><small>{t('请确认 AI 服务已启用（系统设置中开启 AISwitch）')}</small>`,
+        `<span style="color:var(--cube-danger)">⚠️ ${(err as Error)?.message || t('请求失败')}</span><br/><small>${t('请确认 AI 服务已启用（系统设置中开启 AISwitch）')}</small>`,
       );
     } finally {
       setTools((prev) => prev.map((tool) => (tool.status === 'start' ? { ...tool, status: 'error', name: tool.name + t('（中断）') } : tool)));
@@ -404,17 +450,18 @@ export default function AiAssistant() {
 
   /** 快捷指令：按页面类型一键任务 */
   const quickActions = useCallback((): { label: string; prompt: string }[] => {
+    const diagnose = { label: t('🩺 系统诊断'), prompt: t('检查系统运行状态') };
+    if (pageKind === 'detail') {
+      return [{ label: t('🔍 分析当前记录'), prompt: t('分析当前记录') }, diagnose];
+    }
     if (pageKind === 'form') {
       return [
         { label: t('📝 帮我填表'), prompt: t('帮我填写当前表单') },
         ...(isEdit ? [{ label: t('🔍 分析当前记录'), prompt: t('分析当前记录') }] : []),
-        { label: t('🩺 系统诊断'), prompt: t('检查系统运行状态') },
+        diagnose,
       ];
     }
-    return [
-      { label: t('📊 分析当前数据'), prompt: t('分析当前列表数据') },
-      { label: t('🩺 系统诊断'), prompt: t('检查系统运行状态') },
-    ];
+    return [{ label: t('📊 分析当前数据'), prompt: t('分析当前列表数据') }, diagnose];
   }, [pageKind, isEdit]);
 
   // AISwitch 关闭时不渲染（对齐 Vue v-if="enabled"）；hook 已全部在顶部，早退安全
@@ -430,6 +477,7 @@ export default function AiAssistant() {
             className="cube-ai-fab"
             shape="circle"
             icon={<RobotOutlined />}
+            style={aiStyle}
             onClick={() => setOpen(true)}
           />
         </Tooltip>
@@ -437,7 +485,7 @@ export default function AiAssistant() {
 
       {/* 对话面板 */}
       {open && (
-        <div className={`cube-ai-panel${maximized ? ' maximized' : ''}`}>
+        <div className={`cube-ai-panel${maximized ? ' maximized' : ''}`} style={aiStyle}>
           {/* 头部 */}
           <div className="cube-ai-header">
             <span className="cube-ai-header-title">
