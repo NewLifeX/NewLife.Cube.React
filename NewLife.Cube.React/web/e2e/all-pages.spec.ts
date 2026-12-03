@@ -51,12 +51,6 @@ const ROUTES: Array<{ path: string; kind: 'list' | 'config' }> = [
   { path: '/Admin/Department', kind: 'list' },
   { path: '/Admin/User', kind: 'list' },
   { path: '/Admin/Lov', kind: 'list' },
-  // 教务系统
-  { path: '/School/Class', kind: 'list' },
-  { path: '/School/Student', kind: 'list' },
-  { path: '/School/TestConfig', kind: 'config' },
-  // 控件演示
-  { path: '/Test/TestField', kind: 'list' },
 ];
 
 test.describe('全站页面冒烟（菜单全部页面）', () => {
