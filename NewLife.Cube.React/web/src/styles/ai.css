@@ -7,8 +7,25 @@
   width: 52px;
   height: 52px;
   border-radius: 12px;
+  border: 0;
+  color: #fff;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
   font-size: 20px;
+  /* 后端 AIPrimaryColor/AISecondaryColor 经 CSS 变量注入，未配置时回退皮肤主色 */
+  background: linear-gradient(
+    135deg,
+    var(--ai-primary, var(--cube-primary)),
+    var(--ai-secondary, var(--cube-primary-strong))
+  );
+}
+
+.cube-ai-fab.ant-btn:hover {
+  background: linear-gradient(
+    135deg,
+    var(--ai-primary, var(--cube-primary)),
+    var(--ai-secondary, var(--cube-primary-strong))
+  );
+  filter: brightness(1.08);
 }
 
 .cube-ai-panel {
@@ -30,7 +47,11 @@
 
 .cube-ai-header {
   padding: 14px 16px;
-  background: var(--cube-hero-bg);
+  background: linear-gradient(
+    135deg,
+    var(--ai-primary, var(--cube-primary)),
+    var(--ai-secondary, var(--cube-primary-strong))
+  );
   color: #fff;
   display: flex;
   justify-content: space-between;
@@ -95,7 +116,11 @@
 }
 
 .cube-ai-bubble.user {
-  background: linear-gradient(135deg, var(--cube-primary), var(--cube-primary-strong));
+  background: linear-gradient(
+    135deg,
+    var(--ai-primary, var(--cube-primary)),
+    var(--ai-secondary, var(--cube-primary-strong))
+  );
   color: #fff;
   border-top-right-radius: 6px;
 }
