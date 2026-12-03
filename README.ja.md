@@ -4,6 +4,8 @@
 ![GitHub License](https://img.shields.io/github/license/NewLifeX/NewLife.Cube.React?logo=github)
 ![Nuget](https://img.shields.io/nuget/v/newlife.cube.react?logo=nuget)
 ![Nuget (with prereleases)](https://img.shields.io/nuget/vpre/newlife.cube.react?label=dev%20nuget&logo=nuget)
+![Nuget Downloads](https://img.shields.io/nuget/dt/newlife.cube.react?logo=nuget)
+[![test](https://github.com/NewLifeX/NewLife.Cube.React/actions/workflows/test.yml/badge.svg?branch=master)](https://github.com/NewLifeX/NewLife.Cube.React/actions/workflows/test.yml)
 
 <!-- lang:start -->
 🌐 [English](README.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [Español](README.es.md) | [Deutsch](README.de.md) | [Français](README.fr.md) | [Português](README.pt.md) | [Русский](README.ru.md) | [한국어](README.ko.md) | [العربية](README.ar.md)
@@ -146,10 +148,17 @@ dotnet build 魔方React.slnx -c Release
 
 | リポジトリ | 説明 |
 |------------|------|
-| [NewLife.Cube](https://github.com/NewLifeX/NewLife.Cube) | 魔方コア（WebAPI／権限／メニュー／フィールドメタデータ）+ フロントエンド共有 npm パッケージ `@newlifex/cube` |
-| [魔方スキン設計仕様](https://github.com/NewLifeX/NewLife.Cube/blob/master/Doc/UI设计/皮肤设计规范.md) | すべての魔方スキンが従う統一設計仕様。React スキンはこれに準拠 |
-| NewLife.Cube.Vue | Vue 系フロントエンドスキン（Vue3 + Element Plus） |
-| [NewLife.Cube.React](https://github.com/NewLifeX/NewLife.Cube.React) | 本リポジトリ（React 系フロントエンドスキン） |
+| [NewLife.Cube](https://github.com/NewLifeX/NewLife.Cube) | Cube core · official Vue skin · `@newlifex/cube` · skin design spec |
+| [NewLife.Cube.React](https://github.com/NewLifeX/NewLife.Cube.React) | React 19 + Ant Design 6 |
+| [NewLife.Cube.ArcoVue](https://github.com/NewLifeX/NewLife.Cube.ArcoVue) | Vue 3 + Arco Design Vue |
+| [NewLife.Cube.Soybean](https://github.com/NewLifeX/NewLife.Cube.Soybean) | Vue 3 + Soybean Admin |
+| [NewLife.Cube.NaiveUI](https://github.com/NewLifeX/NewLife.Cube.NaiveUI) | Vue 3 + Naive UI |
+| [NewLife.Cube.Vuetify](https://github.com/NewLifeX/NewLife.Cube.Vuetify) | Vue 3 + Vuetify 3 |
+| [NewLife.Cube.TDesign](https://github.com/NewLifeX/NewLife.Cube.TDesign) | Vue 3 + TDesign |
+| [NewLife.Cube.MUI](https://github.com/NewLifeX/NewLife.Cube.MUI) | React 19 + MUI 6 |
+| [NewLife.Cube.Shadcn](https://github.com/NewLifeX/NewLife.Cube.Shadcn) | React 19 + Radix UI + Tailwind CSS 4 |
+| [NewLife.Cube.Angular](https://github.com/NewLifeX/NewLife.Cube.Angular) | Angular 19 + NG-ZORRO |
+| [NewLife.Cube.Svelte](https://github.com/NewLifeX/NewLife.Cube.Svelte) | SvelteKit 2 + Svelte 5 + Tailwind CSS 4 |
 
 ## 新生命開発チーム
 

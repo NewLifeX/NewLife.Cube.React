@@ -4,6 +4,8 @@
 ![GitHub License](https://img.shields.io/github/license/NewLifeX/NewLife.Cube.React?logo=github)
 ![Nuget](https://img.shields.io/nuget/v/newlife.cube.react?logo=nuget)
 ![Nuget (with prereleases)](https://img.shields.io/nuget/vpre/newlife.cube.react?label=dev%20nuget&logo=nuget)
+![Nuget Downloads](https://img.shields.io/nuget/dt/newlife.cube.react?logo=nuget)
+[![test](https://github.com/NewLifeX/NewLife.Cube.React/actions/workflows/test.yml/badge.svg?branch=master)](https://github.com/NewLifeX/NewLife.Cube.React/actions/workflows/test.yml)
 
 <!-- lang:start -->
 🌐 [English](README.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [Español](README.es.md) | [日本語](README.ja.md) | [Français](README.fr.md) | [Português](README.pt.md) | [Русский](README.ru.md) | [한국어](README.ko.md) | [العربية](README.ar.md)
