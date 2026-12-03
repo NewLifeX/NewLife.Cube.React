@@ -569,13 +569,16 @@ export default function HomePage() {
   const renderSysInfoBody = (data?: Record<string, unknown>): ReactNode => {
     if (!data) return null;
     const entries = Object.entries(data);
-    const more = entries.find(([k]) => k === t('更多信息'));
+    // 「更多信息」的键随后端语言变化（如 More information 与前端词条 More info 不一致），
+    // 同时按链接值识别，避免漏判后把 <a> 标签源码当普通文本渲染
+    const isMore = ([k, v]: [string, unknown]) => k === t('更多信息') || k === '更多信息' || !!parseHtmlLink(String(v ?? ''));
+    const more = entries.find(isMore);
     const link = more ? parseHtmlLink(String(more[1] ?? '')) : null;
     return (
       <>
         <div className="cube-home-info-list">
           {entries
-            .filter(([k]) => k !== t('更多信息'))
+            .filter((e) => !isMore(e))
             .map(([k, v]) => (
               <div key={k} className="cube-home-info-item" title={String(v ?? '')}>
                 <span className="cube-home-info-key">{k}</span>

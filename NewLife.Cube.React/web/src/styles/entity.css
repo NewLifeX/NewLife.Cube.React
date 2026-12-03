@@ -180,6 +180,8 @@
   border: 1px solid transparent;
   background: transparent;
   transition: all 0.15s ease;
+  /* 按钮文字不换行，避免英文 Edit/Delete 在多操作列里上下堆叠 */
+  white-space: nowrap;
   /* antd 按钮由 CSS-in-JS 注入内联类样式，尺寸类关键属性用 !important 保证覆盖 */
   height: 24px !important;
   padding: 0 10px !important;

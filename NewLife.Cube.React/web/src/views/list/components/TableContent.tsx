@@ -449,7 +449,7 @@ export default function TableContent({
   const canMove = !!treeField && !!canEdit && (!!onMoveUp || !!onMoveDown);
   const hasOpsColumn = canView || canEdit || canDelete || hasRowActions || canMove;
   if (hasOpsColumn) {
-    // 操作列宽度按可用操作数自适应：每胶囊按钮约 52px + 单元格 16px 内边距，
+    // 操作列宽度按可用操作数自适应：每个胶囊按钮约 60px（英文 Edit/Delete 比中文更宽）+ 单元格 16px 内边距，
     // 仅「查看」时收窄避免大块留白，多操作时撑开容纳按钮
     const opsCount =
       (canView ? 1 : 0) +
@@ -460,7 +460,7 @@ export default function TableContent({
     columns.push({
       title: t('操作'),
       key: '__ops',
-      width: 16 + 52 * opsCount,
+      width: 16 + 60 * opsCount,
       fixed: 'right',
       render: (_, row) => (
         <span>
