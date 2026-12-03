@@ -41,7 +41,7 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       port: 5188,
-      // 前端 API 请求经 Vite 代理转发到本地 CubeDemo 后端（:5050）。
+      // 前端 API 请求经 Vite 代理转发到本地 UserCenter 后端（:5050）。
       // .env.development 中 VITE_API_URL=/api，所有请求带 /api 前缀，
       // 这里剥离 /api 后转发到 :5050（:5050 自身无 /api 前缀路由）。
       proxy: {

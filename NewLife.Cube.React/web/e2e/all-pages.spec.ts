@@ -55,7 +55,7 @@ const ROUTES: Array<{ path: string; kind: 'list' | 'config' }> = [
   { path: '/School/Class', kind: 'list' },
   { path: '/School/Student', kind: 'list' },
   { path: '/School/TestConfig', kind: 'config' },
-  // 测试中心
+  // 控件演示
   { path: '/Test/TestField', kind: 'list' },
 ];
 

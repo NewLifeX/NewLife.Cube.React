@@ -1,7 +1,7 @@
 /**
  * ItemType 呈现能力 E2E（ITYPE-10）
  *
- * 验收对象：CubeDemo `/Test/TestField`（「字段类型测试」实体，25 字段覆盖全部 ItemType）。
+ * 验收对象：UserCenter `/Test/TestField`（「字段类型测试」实体，25 字段覆盖全部 ItemType）。
  * - 列表：`image` 缩略图、`color` 色块、布尔标签、值集翻译按 ItemType 呈现；
  * - 表单：`image`/`file` 上传、`color` 取色器、`json`/`markdown` 文本域、`html` 富文本、
  *   值集（singleSelect/multipleSelect/lovTable/lovTableMulti/icon）下拉，且无 `area` 字段时不误判级联。
