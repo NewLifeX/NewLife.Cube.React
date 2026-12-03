@@ -106,8 +106,8 @@ NewLife は、独立したバージョン管理を行うオープンソースプ
 前提：Node.js 24 + pnpm 9（共有フロントエンドロジックは npm パッケージ `@newlifex/cube` から取得するため、ローカル monorepo は不要です）。
 
 ```bash
-# 1. バックエンド API を起動（CubeDemo、既定 http://localhost:5050、SQLite で外部依存なし）
-dotnet run --project CubeDemo/CubeDemo.csproj
+# 1. バックエンド API を起動（UserCenter、既定 http://localhost:5050、SQLite で外部依存なし）
+dotnet run --project UserCenter/UserCenter.csproj
 
 # 2. フロントエンド dev を起動（ポート 5188）
 cd NewLife.Cube.React/web
@@ -137,28 +137,52 @@ dotnet build 魔方React.slnx -c Release
 
 - **単体テスト**：Vitest + React Testing Library + jsdom、532件すべて成功
 - **E2E テスト**：Playwright 178件（ログイン／登録／アクティベーション／パスワード忘れ／セキュリティセンター／リスト CRUD／インポート・エクスポート／レイアウト／アップロード／AI）、ログインセッションを再利用
-- **.NET 統合**：CubeDemo + `UseReact` の全フロー（ログイン→メニュー→CRUD→エクスポート→更新しても404にならない）
+- **.NET 統合**：UserCenter + `UseReact` の全フロー（ログイン→メニュー→CRUD→エクスポート→更新しても404にならない）
 
 ## リリース
 
 - **NuGet パッケージ**：`NewLife.Cube.React`（バージョン `1.0.{yyyy.MMdd}`、snupkg シンボルパッケージ付き）
 - **CI 自動化**：⏸ 計画中 — 共有パッケージの npm 公開準備が整い次第 `.github/workflows/` を改修（web 事前ビルド → `dotnet pack` → nuget.org + GitHub Packages へ公開）。[機能一覧](Doc/功能清单.md) §4 を参照
 
-## 関連リポジトリ
+## NewLife ユーザーセンター
 
-| リポジトリ | 説明 |
-|------------|------|
-| [NewLife.Cube](https://github.com/NewLifeX/NewLife.Cube) | Cube core · official Vue skin · `@newlifex/cube` · skin design spec |
-| [NewLife.Cube.React](https://github.com/NewLifeX/NewLife.Cube.React) | React 19 + Ant Design 6 |
-| [NewLife.Cube.ArcoVue](https://github.com/NewLifeX/NewLife.Cube.ArcoVue) | Vue 3 + Arco Design Vue |
-| [NewLife.Cube.Soybean](https://github.com/NewLifeX/NewLife.Cube.Soybean) | Vue 3 + Soybean Admin |
-| [NewLife.Cube.NaiveUI](https://github.com/NewLifeX/NewLife.Cube.NaiveUI) | Vue 3 + Naive UI |
-| [NewLife.Cube.Vuetify](https://github.com/NewLifeX/NewLife.Cube.Vuetify) | Vue 3 + Vuetify 3 |
-| [NewLife.Cube.TDesign](https://github.com/NewLifeX/NewLife.Cube.TDesign) | Vue 3 + TDesign |
-| [NewLife.Cube.MUI](https://github.com/NewLifeX/NewLife.Cube.MUI) | React 19 + MUI 6 |
-| [NewLife.Cube.Shadcn](https://github.com/NewLifeX/NewLife.Cube.Shadcn) | React 19 + Radix UI + Tailwind CSS 4 |
-| [NewLife.Cube.Angular](https://github.com/NewLifeX/NewLife.Cube.Angular) | Angular 19 + NG-ZORRO |
-| [NewLife.Cube.Svelte](https://github.com/NewLifeX/NewLife.Cube.Svelte) | SvelteKit 2 + Svelte 5 + Tailwind CSS 4 |
+`UserCenter/` は第 3 世代で作られたデプロイ可能なユーザーセンターです。ユーザー、ロール、メニュー、権限、OAuth/SSO、マルチテナント、セキュリティ監査といったアイデンティティとプラットフォーム機能に加え、小さな学校サンプルとコントロールショーケースを含みます。
+
+第 3 世代の各スキンリポジトリには、そのスキンに接続した同じ `UserCenter` プロジェクトが入っています。外観を変えたいときは、そのリポジトリの `UserCenter` を公開するだけです。データベース、権限、データは変わりません。これにより、データ移行なしで 1 つのユーザーセンターが 10 のスキンをローテーションできます。
+
+```bash
+dotnet run --project UserCenter/UserCenter.csproj
+```
+
+既定のログイン: `admin/admin`。最初のユーザーが管理者になります。
+
+## スキンマトリクス
+
+### 第 2 世代（MVC）: 常用的なのは ACE と Layui
+
+| スキン | スタック | 場所 | 状態 |
+| --- | --- | --- | --- |
+| **ACE** (default) | Razor + Bootstrap | `NewLife.CubeNC/Views/ACE` | Maintained |
+| **Layui** | Razor + Layui | `NewLife.CubeNC/Views/layui` | Maintained |
+| AdminLTE, ElementUI, LayuiAdmin, Metronic, Metronic8, Tabler, Blazor | Razor | NewLife.Cube repository, separate NuGet packages | Frozen: compiles only, no new features |
+
+### 第 3 世代（API）: 公式 Vue + 10 個の独立スキン
+
+| スキン | スタック | リポジトリ |
+| --- | --- | --- |
+| **Vue** (official) | Vue 3 + Element Plus | `NewLife.Cube.Vue` in the NewLife.Cube repository |
+| React | React 19 + Ant Design 6 | [NewLife.Cube.React](https://github.com/NewLifeX/NewLife.Cube.React) |
+| ArcoVue | Vue 3 + Arco Design Vue | [NewLife.Cube.ArcoVue](https://github.com/NewLifeX/NewLife.Cube.ArcoVue) |
+| Soybean | Vue 3 + Soybean Admin + Element Plus | [NewLife.Cube.Soybean](https://github.com/NewLifeX/NewLife.Cube.Soybean) |
+| NaiveUI | Vue 3 + Naive UI | [NewLife.Cube.NaiveUI](https://github.com/NewLifeX/NewLife.Cube.NaiveUI) |
+| Vuetify | Vue 3 + Vuetify 3 | [NewLife.Cube.Vuetify](https://github.com/NewLifeX/NewLife.Cube.Vuetify) |
+| TDesign | Vue 3 + TDesign | [NewLife.Cube.TDesign](https://github.com/NewLifeX/NewLife.Cube.TDesign) |
+| MUI | React 19 + MUI 6 | [NewLife.Cube.MUI](https://github.com/NewLifeX/NewLife.Cube.MUI) |
+| Shadcn | React 19 + Radix UI + Tailwind CSS 4 | [NewLife.Cube.Shadcn](https://github.com/NewLifeX/NewLife.Cube.Shadcn) |
+| Angular | Angular 19 + NG-ZORRO | [NewLife.Cube.Angular](https://github.com/NewLifeX/NewLife.Cube.Angular) |
+| Svelte | SvelteKit 2 + Svelte 5 + Tailwind CSS 4 | [NewLife.Cube.Svelte](https://github.com/NewLifeX/NewLife.Cube.Svelte) |
+
+> 第 3 世代のスキンはすべて同じバックエンドメタデータと共有 npm パッケージ `@newlifex/cube` を利用します。スキンパッケージ（またはプロジェクト）を参照すると Cube が自動検出し、`SpaSkin` 設定で有効なスキンを選べます。`NewLife.Cube.Vue`、`NewLife.Cube.React`、`NewLife.Cube.ArcoVue`、`NewLife.Cube.Soybean` は NuGet 公開済み、その他は各リポジトリでビルドします。
 
 ## 新生命開発チーム
 

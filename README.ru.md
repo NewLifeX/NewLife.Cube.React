@@ -106,8 +106,8 @@ NewLife — это многоуровневая экосистема незав�
 Предварительное условие: Node.js 24 + pnpm 9 (общая фронтенд-логика берётся из npm-пакета `@newlifex/cube`, локальный monorepo не требуется).
 
 ```bash
-# 1. Запустить API бэкенда (CubeDemo, по умолчанию http://localhost:5050, SQLite без внешних зависимостей)
-dotnet run --project CubeDemo/CubeDemo.csproj
+# 1. Запустить API бэкенда (UserCenter, по умолчанию http://localhost:5050, SQLite без внешних зависимостей)
+dotnet run --project UserCenter/UserCenter.csproj
 
 # 2. Запустить dev-сервер фронтенда (порт 5188)
 cd NewLife.Cube.React/web
@@ -137,28 +137,52 @@ dotnet build 魔方React.slnx -c Release
 
 - **Модульные тесты**: Vitest + React Testing Library + jsdom, все 532 случаев проходят
 - **E2E-тесты**: 178 случаев Playwright (вход/регистрация/активация/забыли пароль/центр безопасности/CRUD списков/импорт-экспорт/макет/загрузка файлов/AI), с переиспользованием сессии входа
-- **Интеграция .NET**: сквозной сценарий CubeDemo + `UseReact` (вход → меню → CRUD → экспорт → обновление без 404)
+- **Интеграция .NET**: сквозной сценарий UserCenter + `UseReact` (вход → меню → CRUD → экспорт → обновление без 404)
 
 ## Публикация
 
 - **NuGet-пакет**: `NewLife.Cube.React` (версия `1.0.{yyyy.MMdd}`, с пакетом символов snupkg)
 - **Автоматизация CI**: ⏸ запланирована — будет реализована в `.github/workflows/` после публикации общих пакетов в npm (предварительная сборка фронтенда → `dotnet pack` → публикация в nuget.org + GitHub Packages); см. [список функций](Doc/功能清单.md) §4
 
-## Связанные репозитории
+## Центр пользователей NewLife
 
-| Репозиторий | Описание |
-|-------------|----------|
-| [NewLife.Cube](https://github.com/NewLifeX/NewLife.Cube) | Cube core · official Vue skin · `@newlifex/cube` · skin design spec |
-| [NewLife.Cube.React](https://github.com/NewLifeX/NewLife.Cube.React) | React 19 + Ant Design 6 |
-| [NewLife.Cube.ArcoVue](https://github.com/NewLifeX/NewLife.Cube.ArcoVue) | Vue 3 + Arco Design Vue |
-| [NewLife.Cube.Soybean](https://github.com/NewLifeX/NewLife.Cube.Soybean) | Vue 3 + Soybean Admin |
-| [NewLife.Cube.NaiveUI](https://github.com/NewLifeX/NewLife.Cube.NaiveUI) | Vue 3 + Naive UI |
-| [NewLife.Cube.Vuetify](https://github.com/NewLifeX/NewLife.Cube.Vuetify) | Vue 3 + Vuetify 3 |
-| [NewLife.Cube.TDesign](https://github.com/NewLifeX/NewLife.Cube.TDesign) | Vue 3 + TDesign |
-| [NewLife.Cube.MUI](https://github.com/NewLifeX/NewLife.Cube.MUI) | React 19 + MUI 6 |
-| [NewLife.Cube.Shadcn](https://github.com/NewLifeX/NewLife.Cube.Shadcn) | React 19 + Radix UI + Tailwind CSS 4 |
-| [NewLife.Cube.Angular](https://github.com/NewLifeX/NewLife.Cube.Angular) | Angular 19 + NG-ZORRO |
-| [NewLife.Cube.Svelte](https://github.com/NewLifeX/NewLife.Cube.Svelte) | SvelteKit 2 + Svelte 5 + Tailwind CSS 4 |
+`UserCenter/` — развёртываемый центр пользователей на третьем поколении. Он сосредоточен на идентичности и платформе: пользователи, роли, меню, права, OAuth/SSO, мультитенантность и аудит безопасности, плюс небольшой школьный пример и витрина элементов управления.
+
+В каждом репозитории скина третьего поколения есть тот же проект `UserCenter`, подключённый к этому скину. Чтобы изменить внешний вид центра, опубликуйте `UserCenter` из нужного репозитория; база данных, права и данные не меняются. Так один центр пользователей может менять 10 скинов без миграции данных.
+
+```bash
+dotnet run --project UserCenter/UserCenter.csproj
+```
+
+Вход по умолчанию: `admin/admin`; первый пользователь становится администратором.
+
+## Матрица скинов
+
+### Поколение 2 (MVC): обычно используют ACE и Layui
+
+| Скин | Стек | Расположение | Статус |
+| --- | --- | --- | --- |
+| **ACE** (default) | Razor + Bootstrap | `NewLife.CubeNC/Views/ACE` | Maintained |
+| **Layui** | Razor + Layui | `NewLife.CubeNC/Views/layui` | Maintained |
+| AdminLTE, ElementUI, LayuiAdmin, Metronic, Metronic8, Tabler, Blazor | Razor | NewLife.Cube repository, separate NuGet packages | Frozen: compiles only, no new features |
+
+### Поколение 3 (API): официальный Vue + 10 независимых скинов
+
+| Скин | Стек | Репозиторий |
+| --- | --- | --- |
+| **Vue** (official) | Vue 3 + Element Plus | `NewLife.Cube.Vue` in the NewLife.Cube repository |
+| React | React 19 + Ant Design 6 | [NewLife.Cube.React](https://github.com/NewLifeX/NewLife.Cube.React) |
+| ArcoVue | Vue 3 + Arco Design Vue | [NewLife.Cube.ArcoVue](https://github.com/NewLifeX/NewLife.Cube.ArcoVue) |
+| Soybean | Vue 3 + Soybean Admin + Element Plus | [NewLife.Cube.Soybean](https://github.com/NewLifeX/NewLife.Cube.Soybean) |
+| NaiveUI | Vue 3 + Naive UI | [NewLife.Cube.NaiveUI](https://github.com/NewLifeX/NewLife.Cube.NaiveUI) |
+| Vuetify | Vue 3 + Vuetify 3 | [NewLife.Cube.Vuetify](https://github.com/NewLifeX/NewLife.Cube.Vuetify) |
+| TDesign | Vue 3 + TDesign | [NewLife.Cube.TDesign](https://github.com/NewLifeX/NewLife.Cube.TDesign) |
+| MUI | React 19 + MUI 6 | [NewLife.Cube.MUI](https://github.com/NewLifeX/NewLife.Cube.MUI) |
+| Shadcn | React 19 + Radix UI + Tailwind CSS 4 | [NewLife.Cube.Shadcn](https://github.com/NewLifeX/NewLife.Cube.Shadcn) |
+| Angular | Angular 19 + NG-ZORRO | [NewLife.Cube.Angular](https://github.com/NewLifeX/NewLife.Cube.Angular) |
+| Svelte | SvelteKit 2 + Svelte 5 + Tailwind CSS 4 | [NewLife.Cube.Svelte](https://github.com/NewLifeX/NewLife.Cube.Svelte) |
+
+> Все скины третьего поколения используют одни метаданные бэкенда и общий npm-пакет `@newlifex/cube`. Добавьте ссылку на пакет (или проект) скина — Cube найдёт его сам; активный скин выбирается настройкой `SpaSkin`. `NewLife.Cube.Vue`, `NewLife.Cube.React`, `NewLife.Cube.ArcoVue` и `NewLife.Cube.Soybean` уже в NuGet; остальные собираются в своих репозиториях.
 
 ## Команда
 

@@ -106,8 +106,8 @@ NewLife 生态按依赖分层，各项目独立版本、独立发版。下面的
 前置：Node.js 24 + pnpm 9（共享前端逻辑来自 npm 包 `@newlifex/cube`，无需本地检出 monorepo）。
 
 ```bash
-# 1. 启动后端 API（CubeDemo，默认 http://localhost:5050，SQLite 免外部依赖）
-dotnet run --project CubeDemo/CubeDemo.csproj
+# 1. 启动后端 API（UserCenter，默认 http://localhost:5050，SQLite 免外部依赖）
+dotnet run --project UserCenter/UserCenter.csproj
 
 # 2. 启动前端 dev（端口 5188）
 cd NewLife.Cube.React/web
@@ -137,28 +137,52 @@ dotnet build 魔方React.slnx -c Release
 
 - **单元测试**：Vitest + React Testing Library + jsdom，532 个用例全过
 - **E2E 测试**：Playwright 178 个用例（登录/注册/激活/忘记密码/安全中心/列表增删改/导入导出/布局/上传/AI），登录会话复用
-- **.NET 集成**：CubeDemo + `UseReact` 全流程端到端（登录→菜单→CRUD→导出→刷新不 404）
+- **.NET 集成**：UserCenter + `UseReact` 全流程端到端（登录→菜单→CRUD→导出→刷新不 404）
 
 ## 发布
 
 - **NuGet 包**：`NewLife.Cube.React`（版本 `1.0.{yyyy.MMdd}`，含 snupkg 符号包）
 - **CI 自动化**：⏸ 规划中——待公共包 npm 发布就绪后改造 `.github/workflows/`（web 前置构建 → `dotnet pack` → 发布 nuget.org + GitHub Packages），见[功能清单](Doc/功能清单.md) §4
 
-## 相关仓库
+## 新生命用户中心
 
-| 仓库 | 说明 |
-|------|------|
-| [NewLife.Cube](https://github.com/NewLifeX/NewLife.Cube) | Cube core · official Vue skin · `@newlifex/cube` · skin design spec |
-| [NewLife.Cube.React](https://github.com/NewLifeX/NewLife.Cube.React) | React 19 + Ant Design 6 |
-| [NewLife.Cube.ArcoVue](https://github.com/NewLifeX/NewLife.Cube.ArcoVue) | Vue 3 + Arco Design Vue |
-| [NewLife.Cube.Soybean](https://github.com/NewLifeX/NewLife.Cube.Soybean) | Vue 3 + Soybean Admin |
-| [NewLife.Cube.NaiveUI](https://github.com/NewLifeX/NewLife.Cube.NaiveUI) | Vue 3 + Naive UI |
-| [NewLife.Cube.Vuetify](https://github.com/NewLifeX/NewLife.Cube.Vuetify) | Vue 3 + Vuetify 3 |
-| [NewLife.Cube.TDesign](https://github.com/NewLifeX/NewLife.Cube.TDesign) | Vue 3 + TDesign |
-| [NewLife.Cube.MUI](https://github.com/NewLifeX/NewLife.Cube.MUI) | React 19 + MUI 6 |
-| [NewLife.Cube.Shadcn](https://github.com/NewLifeX/NewLife.Cube.Shadcn) | React 19 + Radix UI + Tailwind CSS 4 |
-| [NewLife.Cube.Angular](https://github.com/NewLifeX/NewLife.Cube.Angular) | Angular 19 + NG-ZORRO |
-| [NewLife.Cube.Svelte](https://github.com/NewLifeX/NewLife.Cube.Svelte) | SvelteKit 2 + Svelte 5 + Tailwind CSS 4 |
+`UserCenter/` 是基于三代魔方的可部署用户中心，专注身份与平台能力：用户、角色、菜单、权限、OAuth/SSO、多租户、安全审计，另带一个小型学校示例和控件演示。
+
+每个三代皮肤仓库都带一份同样的 `UserCenter` 项目，只把皮肤换成自己。想换用户中心的外观，就发布对应仓库的 `UserCenter`；数据库、权限和数据都不变。这样一套用户中心可以按月轮换 10 套皮肤，不需要数据迁移。
+
+```bash
+dotnet run --project UserCenter/UserCenter.csproj
+```
+
+默认账号 `admin/admin`；首个用户成为管理员。
+
+## 皮肤矩阵
+
+### 二代（MVC）：常用 ACE 和 Layui
+
+| 皮肤 | 技术栈 | 位置 | 状态 |
+| --- | --- | --- | --- |
+| **ACE**（默认） | Razor + Bootstrap | `NewLife.CubeNC/Views/ACE` | 维护中 |
+| **Layui** | Razor + Layui | `NewLife.CubeNC/Views/layui` | 维护中 |
+| AdminLTE、ElementUI、LayuiAdmin、Metronic、Metronic8、Tabler、Blazor | Razor | NewLife.Cube 仓库，独立 NuGet 包 | 冻结：只保证编译，不再加功能 |
+
+### 三代（API）：官方 Vue + 10 套独立皮肤
+
+| 皮肤 | 技术栈 | 仓库 |
+| --- | --- | --- |
+| **Vue**（官方） | Vue 3 + Element Plus | NewLife.Cube 仓库 `NewLife.Cube.Vue` |
+| React | React 19 + Ant Design 6 | [NewLife.Cube.React](https://github.com/NewLifeX/NewLife.Cube.React) |
+| ArcoVue | Vue 3 + Arco Design Vue | [NewLife.Cube.ArcoVue](https://github.com/NewLifeX/NewLife.Cube.ArcoVue) |
+| Soybean | Vue 3 + Soybean Admin + Element Plus | [NewLife.Cube.Soybean](https://github.com/NewLifeX/NewLife.Cube.Soybean) |
+| NaiveUI | Vue 3 + Naive UI | [NewLife.Cube.NaiveUI](https://github.com/NewLifeX/NewLife.Cube.NaiveUI) |
+| Vuetify | Vue 3 + Vuetify 3 | [NewLife.Cube.Vuetify](https://github.com/NewLifeX/NewLife.Cube.Vuetify) |
+| TDesign | Vue 3 + TDesign | [NewLife.Cube.TDesign](https://github.com/NewLifeX/NewLife.Cube.TDesign) |
+| MUI | React 19 + MUI 6 | [NewLife.Cube.MUI](https://github.com/NewLifeX/NewLife.Cube.MUI) |
+| Shadcn | React 19 + Radix UI + Tailwind CSS 4 | [NewLife.Cube.Shadcn](https://github.com/NewLifeX/NewLife.Cube.Shadcn) |
+| Angular | Angular 19 + NG-ZORRO | [NewLife.Cube.Angular](https://github.com/NewLifeX/NewLife.Cube.Angular) |
+| Svelte | SvelteKit 2 + Svelte 5 + Tailwind CSS 4 | [NewLife.Cube.Svelte](https://github.com/NewLifeX/NewLife.Cube.Svelte) |
+
+> 三代皮肤都消费同一份后端元数据和共享 npm 包 `@newlifex/cube`。引用皮肤包（或项目）后魔方自动发现，用 `SpaSkin` 配置切换当前皮肤。`NewLife.Cube.Vue`、`NewLife.Cube.React`、`NewLife.Cube.ArcoVue`、`NewLife.Cube.Soybean` 已发布 NuGet，其余皮肤在各自仓库构建。
 
 ## 新生命开发团队
 

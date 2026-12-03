@@ -106,8 +106,8 @@ NewLife منظومة متعدّدة الطبقات من مشاريع مفتوح�
 المتطلب المسبق: Node.js 24 + pnpm 9 (تُستهلك منطق الواجهة الأمامية المشترك من حزمة npm `@newlifex/cube`، دون الحاجة إلى monorepo محلي).
 
 ```bash
-# 1. تشغيل API الخلفي (CubeDemo، افتراضيًا http://localhost:5050، وSQLite دون تبعيات خارجية)
-dotnet run --project CubeDemo/CubeDemo.csproj
+# 1. تشغيل API الخلفي (UserCenter، افتراضيًا http://localhost:5050، وSQLite دون تبعيات خارجية)
+dotnet run --project UserCenter/UserCenter.csproj
 
 # 2. تشغيل خادم تطوير الواجهة الأمامية (المنفذ 5188)
 cd NewLife.Cube.React/web
@@ -137,28 +137,52 @@ dotnet build 魔方React.slnx -c Release
 
 - **اختبارات الوحدة**: Vitest + React Testing Library + jsdom، و532 حالة ناجحة
 - **اختبارات E2E**: 178 حالة Playwright (تسجيل الدخول/التسجيل/التنشيط/نسيان كلمة المرور/مركز الأمان/إنشاء وتعديل وحذف القوائم/الاستيراد والتصدير/التخطيط/الرفع/الذكاء الاصطناعي)، مع إعادة استخدام جلسة تسجيل الدخول
-- **تكامل .NET**: تدفق شامل باستخدام CubeDemo + `UseReact` (تسجيل الدخول → القوائم → CRUD → التصدير → التحديث دون 404)
+- **تكامل .NET**: تدفق شامل باستخدام UserCenter + `UseReact` (تسجيل الدخول → القوائم → CRUD → التصدير → التحديث دون 404)
 
 ## الإصدار
 
 - **حزمة NuGet**: `NewLife.Cube.React` (الإصدار `1.0.{yyyy.MMdd}`، مع حزمة رموز snupkg)
 - **أتمتة CI**: ⏸ مخطط لها — ستُنفَّذ في `.github/workflows/` بعد جاهزية نشر الحزم المشتركة على npm (بناء مسبق للواجهة الأمامية → `dotnet pack` → النشر إلى nuget.org + GitHub Packages)؛ راجع [قائمة الميزات](Doc/功能清单.md) §4
 
-## المستودعات ذات الصلة
+## مركز مستخدمي NewLife
 
-| المستودع | الوصف |
-|----------|-------|
-| [NewLife.Cube](https://github.com/NewLifeX/NewLife.Cube) | Cube core · official Vue skin · `@newlifex/cube` · skin design spec |
-| [NewLife.Cube.React](https://github.com/NewLifeX/NewLife.Cube.React) | React 19 + Ant Design 6 |
-| [NewLife.Cube.ArcoVue](https://github.com/NewLifeX/NewLife.Cube.ArcoVue) | Vue 3 + Arco Design Vue |
-| [NewLife.Cube.Soybean](https://github.com/NewLifeX/NewLife.Cube.Soybean) | Vue 3 + Soybean Admin |
-| [NewLife.Cube.NaiveUI](https://github.com/NewLifeX/NewLife.Cube.NaiveUI) | Vue 3 + Naive UI |
-| [NewLife.Cube.Vuetify](https://github.com/NewLifeX/NewLife.Cube.Vuetify) | Vue 3 + Vuetify 3 |
-| [NewLife.Cube.TDesign](https://github.com/NewLifeX/NewLife.Cube.TDesign) | Vue 3 + TDesign |
-| [NewLife.Cube.MUI](https://github.com/NewLifeX/NewLife.Cube.MUI) | React 19 + MUI 6 |
-| [NewLife.Cube.Shadcn](https://github.com/NewLifeX/NewLife.Cube.Shadcn) | React 19 + Radix UI + Tailwind CSS 4 |
-| [NewLife.Cube.Angular](https://github.com/NewLifeX/NewLife.Cube.Angular) | Angular 19 + NG-ZORRO |
-| [NewLife.Cube.Svelte](https://github.com/NewLifeX/NewLife.Cube.Svelte) | SvelteKit 2 + Svelte 5 + Tailwind CSS 4 |
+`UserCenter/` مركز مستخدمين قابل للنشر مبني على الجيل الثالث. يركز على الهوية والمنصة: المستخدمون والأدوار والقوائم والصلاحيات وOAuth/SSO وتعدد المستأجرين وتدقيق الأمان، مع مثال مدرسي صغير ومعرض لعناصر التحكم.
+
+يحتوي كل مستودع واجهة من الجيل الثالث على مشروع `UserCenter` نفسه موصولاً بواجهته. لتغيير مظهر مركز المستخدمين، انشر `UserCenter` من ذلك المستودع؛ تبقى قاعدة البيانات والصلاحيات والبيانات كما هي. بهذه الطريقة يمكن لمركز مستخدمين واحد تدوير 10 واجهات دون ترحيل بيانات.
+
+```bash
+dotnet run --project UserCenter/UserCenter.csproj
+```
+
+تسجيل الدخول الافتراضي: `admin/admin`؛ أول مستخدم يصبح مسؤولاً.
+
+## مصفوفة الواجهات
+
+### الجيل الثاني (MVC): ACE وLayui هما الخياران الشائعان
+
+| الواجهة | التقنية | الموقع | الحالة |
+| --- | --- | --- | --- |
+| **ACE** (default) | Razor + Bootstrap | `NewLife.CubeNC/Views/ACE` | Maintained |
+| **Layui** | Razor + Layui | `NewLife.CubeNC/Views/layui` | Maintained |
+| AdminLTE, ElementUI, LayuiAdmin, Metronic, Metronic8, Tabler, Blazor | Razor | NewLife.Cube repository, separate NuGet packages | Frozen: compiles only, no new features |
+
+### الجيل الثالث (API): Vue الرسمية + 10 واجهات مستقلة
+
+| الواجهة | التقنية | المستودع |
+| --- | --- | --- |
+| **Vue** (official) | Vue 3 + Element Plus | `NewLife.Cube.Vue` in the NewLife.Cube repository |
+| React | React 19 + Ant Design 6 | [NewLife.Cube.React](https://github.com/NewLifeX/NewLife.Cube.React) |
+| ArcoVue | Vue 3 + Arco Design Vue | [NewLife.Cube.ArcoVue](https://github.com/NewLifeX/NewLife.Cube.ArcoVue) |
+| Soybean | Vue 3 + Soybean Admin + Element Plus | [NewLife.Cube.Soybean](https://github.com/NewLifeX/NewLife.Cube.Soybean) |
+| NaiveUI | Vue 3 + Naive UI | [NewLife.Cube.NaiveUI](https://github.com/NewLifeX/NewLife.Cube.NaiveUI) |
+| Vuetify | Vue 3 + Vuetify 3 | [NewLife.Cube.Vuetify](https://github.com/NewLifeX/NewLife.Cube.Vuetify) |
+| TDesign | Vue 3 + TDesign | [NewLife.Cube.TDesign](https://github.com/NewLifeX/NewLife.Cube.TDesign) |
+| MUI | React 19 + MUI 6 | [NewLife.Cube.MUI](https://github.com/NewLifeX/NewLife.Cube.MUI) |
+| Shadcn | React 19 + Radix UI + Tailwind CSS 4 | [NewLife.Cube.Shadcn](https://github.com/NewLifeX/NewLife.Cube.Shadcn) |
+| Angular | Angular 19 + NG-ZORRO | [NewLife.Cube.Angular](https://github.com/NewLifeX/NewLife.Cube.Angular) |
+| Svelte | SvelteKit 2 + Svelte 5 + Tailwind CSS 4 | [NewLife.Cube.Svelte](https://github.com/NewLifeX/NewLife.Cube.Svelte) |
+
+> تستهلك جميع واجهات الجيل الثالث بيانات الخادم الوصفية نفسها وحزمة npm المشتركة `@newlifex/cube`. أضف مرجع حزمة (أو مشروع) الواجهة وسيكتشفها Cube تلقائياً؛ اختر الواجهة النشطة بإعداد `SpaSkin`. حزم `NewLife.Cube.Vue` و`NewLife.Cube.React` و`NewLife.Cube.ArcoVue` و`NewLife.Cube.Soybean` منشورة على NuGet، والبقية تُبنى من مستودعاتها.
 
 ## الفريق
 
