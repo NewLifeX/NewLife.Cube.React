@@ -33,6 +33,30 @@
 - **用户详情与值集管理**：用户列表可进入详情页，第三方授权/令牌/在线会话/日志等维度直接嵌入原列表并支持深链；值集管理页维护枚举名值对与外部列表数据源，供表单 LOV 直接消费
 - **测试完备**：单测 532 个 + E2E 178 个全过，Playwright 登录会话复用
 
+## 界面预览
+
+<p align="center">
+  <a href="Doc/screenshots/zh-CN/workbench.png"><img src="Doc/screenshots/zh-CN/workbench.png" width="900" alt="Workbench"></a>
+</p>
+
+<table>
+  <tr>
+    <td align="center"><a href="Doc/screenshots/zh-CN/login.png"><img src="Doc/screenshots/zh-CN/login.png" width="420" alt="登录"></a><br><sub>登录 · 验证码 / OAuth / 多租户</sub></td>
+    <td align="center"><a href="Doc/screenshots/zh-CN/list.png"><img src="Doc/screenshots/zh-CN/list.png" width="480" alt="列表页"></a><br><sub>列表页 · 搜索 / 列设置 / 图表切换</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="Doc/screenshots/zh-CN/form.png"><img src="Doc/screenshots/zh-CN/form.png" width="480" alt="表单页"></a><br><sub>表单页 · 元数据驱动控件</sub></td>
+    <td align="center"><a href="Doc/screenshots/zh-CN/user-center.png"><img src="Doc/screenshots/zh-CN/user-center.png" width="480" alt="用户中心"></a><br><sub>用户中心 · 资料与安全</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="Doc/screenshots/zh-CN/ai-assistant.png"><img src="Doc/screenshots/zh-CN/ai-assistant.png" width="480" alt="AI 助手"></a><br><sub>AI 助手 · 流式对话与表单填充</sub></td>
+    <td align="center"><a href="Doc/screenshots/zh-CN/dark.png"><img src="Doc/screenshots/zh-CN/dark.png" width="480" alt="暗色主题"></a><br><sub>暗色主题</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><a href="Doc/screenshots/zh-CN/mobile.png"><img src="Doc/screenshots/zh-CN/mobile.png" width="220" alt="移动端"></a><br><sub>移动端适配</sub></td>
+  </tr>
+</table>
+
 ## 文档索引
 
 - 📋 [需求文档](Doc/需求文档.md) — 愿景、核心目标、功能需求、不做什么
@@ -201,6 +225,6 @@ NewLife 生态按依赖分层，各项目独立版本、独立发版。下面的
 
 </details>
 
-## License
+## 许可证
 
 [MIT](LICENSE) © 2002-2026 新生命开发团队

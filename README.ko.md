@@ -33,6 +33,30 @@ Cube(NewLife.Cube) 3세대 WebAPI 프런트엔드의 **React 스킨**으로, 독
 - **사용자 상세 및 값 집합 관리**: 사용자 목록에서 상세 페이지를 열고 토큰/세션/감사 로그/OAuth 로그/알림/테넌트 구성원 등의 탭에 원래 목록을 그대로 포함하며 딥링크를 지원합니다. 값 집합 관리 페이지에서는 열거형 이름-값 쌍과 외부 목록 데이터 원본을 유지하여 양식 LOV에서 바로 사용할 수 있습니다
 - **테스트 완비**: 단위 테스트 532개 + E2E 178개 모두 통과, Playwright 로그인 세션 재사용
 
+## 스크린샷
+
+<p align="center">
+  <a href="Doc/screenshots/en-US/workbench.png"><img src="Doc/screenshots/en-US/workbench.png" width="900" alt="Workbench"></a>
+</p>
+
+<table>
+  <tr>
+    <td align="center"><a href="Doc/screenshots/en-US/login.png"><img src="Doc/screenshots/en-US/login.png" width="420" alt="로그인"></a><br><sub>로그인 · 캡차 / OAuth / 멀티테넌트</sub></td>
+    <td align="center"><a href="Doc/screenshots/en-US/list.png"><img src="Doc/screenshots/en-US/list.png" width="480" alt="목록"></a><br><sub>목록 · 검색 / 열 설정 / 차트 보기</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="Doc/screenshots/en-US/form.png"><img src="Doc/screenshots/en-US/form.png" width="480" alt="폼"></a><br><sub>폼 · 메타데이터 기반 컨트롤</sub></td>
+    <td align="center"><a href="Doc/screenshots/en-US/user-center.png"><img src="Doc/screenshots/en-US/user-center.png" width="480" alt="계정 센터"></a><br><sub>계정 센터 · 프로필 및 보안</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="Doc/screenshots/en-US/ai-assistant.png"><img src="Doc/screenshots/en-US/ai-assistant.png" width="480" alt="AI 어시스턴트"></a><br><sub>AI 어시스턴트 · 스트리밍 대화와 폼 채우기</sub></td>
+    <td align="center"><a href="Doc/screenshots/en-US/dark.png"><img src="Doc/screenshots/en-US/dark.png" width="480" alt="다크 테마"></a><br><sub>다크 테마</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><a href="Doc/screenshots/en-US/mobile.png"><img src="Doc/screenshots/en-US/mobile.png" width="220" alt="모바일"></a><br><sub>모바일 레이아웃</sub></td>
+  </tr>
+</table>
+
 ## 문서
 
 - 📋 [요구사항 문서](Doc/需求文档.md) — 비전, 핵심 목표, 기능 요구사항, 비목표

@@ -33,6 +33,30 @@ Adicione referências a `NewLife.Cube` e `NewLife.Cube.React`, execute `dotnet r
 - **Detalhe do usuário e conjuntos de valores**: a lista de usuários abre uma página de detalhe com abas que incorporam as listas originais (tokens, sessões, auditoria, OAuth, avisos, membros do inquilino), com links profundos; uma página de conjuntos de valores mantém pares nome-valor de enumeração e fontes de listas externas para os LOVs dos formulários
 - **Bem testado**: 532 testes unitários + 178 testes E2E, todos aprovados, com reutilização de sessão de login no Playwright
 
+## Capturas de tela
+
+<p align="center">
+  <a href="Doc/screenshots/en-US/workbench.png"><img src="Doc/screenshots/en-US/workbench.png" width="900" alt="Workbench"></a>
+</p>
+
+<table>
+  <tr>
+    <td align="center"><a href="Doc/screenshots/en-US/login.png"><img src="Doc/screenshots/en-US/login.png" width="420" alt="Login"></a><br><sub>Login · captcha / OAuth / multi-inquilino</sub></td>
+    <td align="center"><a href="Doc/screenshots/en-US/list.png"><img src="Doc/screenshots/en-US/list.png" width="480" alt="Lista"></a><br><sub>Lista · busca / colunas / visão de gráfico</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="Doc/screenshots/en-US/form.png"><img src="Doc/screenshots/en-US/form.png" width="480" alt="Formulário"></a><br><sub>Formulário · controles por metadados</sub></td>
+    <td align="center"><a href="Doc/screenshots/en-US/user-center.png"><img src="Doc/screenshots/en-US/user-center.png" width="480" alt="Central da conta"></a><br><sub>Central da conta · perfil e segurança</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="Doc/screenshots/en-US/ai-assistant.png"><img src="Doc/screenshots/en-US/ai-assistant.png" width="480" alt="Assistente de IA"></a><br><sub>Assistente de IA · chat em streaming e preenchimento de formulários</sub></td>
+    <td align="center"><a href="Doc/screenshots/en-US/dark.png"><img src="Doc/screenshots/en-US/dark.png" width="480" alt="Tema escuro"></a><br><sub>Tema escuro</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><a href="Doc/screenshots/en-US/mobile.png"><img src="Doc/screenshots/en-US/mobile.png" width="220" alt="Móvel"></a><br><sub>Layout móvel</sub></td>
+  </tr>
+</table>
+
 ## Documentação
 
 - 📋 [Requisitos](Doc/需求文档.md) — visão, objetivos principais, requisitos funcionais e não objetivos

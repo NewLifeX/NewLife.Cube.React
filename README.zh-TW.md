@@ -33,6 +33,30 @@
 - **使用者詳情與值集管理**：使用者清單可進入詳情頁，第三方授權/權杖/線上工作階段/日誌等維度直接嵌入原清單並支援深層連結；值集管理頁維護列舉名值對與外部清單資料來源，供表單 LOV 直接消費
 - **測試完備**：單元測試 532 個 + E2E 178 個全過，Playwright 登入工作階段重用
 
+## 介面預覽
+
+<p align="center">
+  <a href="Doc/screenshots/zh-CN/workbench.png"><img src="Doc/screenshots/zh-CN/workbench.png" width="900" alt="Workbench"></a>
+</p>
+
+<table>
+  <tr>
+    <td align="center"><a href="Doc/screenshots/zh-CN/login.png"><img src="Doc/screenshots/zh-CN/login.png" width="420" alt="登入"></a><br><sub>登入 · 驗證碼 / OAuth / 多租戶</sub></td>
+    <td align="center"><a href="Doc/screenshots/zh-CN/list.png"><img src="Doc/screenshots/zh-CN/list.png" width="480" alt="列表頁"></a><br><sub>列表頁 · 搜尋 / 欄位設定 / 圖表切換</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="Doc/screenshots/zh-CN/form.png"><img src="Doc/screenshots/zh-CN/form.png" width="480" alt="表單頁"></a><br><sub>表單頁 · 中繼資料驅動控制項</sub></td>
+    <td align="center"><a href="Doc/screenshots/zh-CN/user-center.png"><img src="Doc/screenshots/zh-CN/user-center.png" width="480" alt="使用者中心"></a><br><sub>使用者中心 · 資料與安全</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="Doc/screenshots/zh-CN/ai-assistant.png"><img src="Doc/screenshots/zh-CN/ai-assistant.png" width="480" alt="AI 助手"></a><br><sub>AI 助手 · 串流對話與表單填寫</sub></td>
+    <td align="center"><a href="Doc/screenshots/zh-CN/dark.png"><img src="Doc/screenshots/zh-CN/dark.png" width="480" alt="暗色主題"></a><br><sub>暗色主題</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><a href="Doc/screenshots/zh-CN/mobile.png"><img src="Doc/screenshots/zh-CN/mobile.png" width="220" alt="行動裝置"></a><br><sub>行動裝置適配</sub></td>
+  </tr>
+</table>
+
 ## 文件索引
 
 - 📋 [需求文件](Doc/需求文档.md) — 願景、核心目標、功能需求、不做什麼

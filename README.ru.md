@@ -33,6 +33,30 @@
 - **Детали пользователя и наборы значений**: из списка пользователей открывается страница с вкладками, в которые встроены исходные списки (токены, сеансы, журнал аудита, журналы OAuth, уведомления, участники арендатора) с поддержкой прямых ссылок; страница наборов значений хранит пары «имя-значение» перечислений и внешние источники списков для LOV форм
 - **Хорошо протестировано**: 532 модульных тестов + 178 E2E-тестов, все проходят, с переиспользованием сессии входа Playwright
 
+## Скриншоты
+
+<p align="center">
+  <a href="Doc/screenshots/en-US/workbench.png"><img src="Doc/screenshots/en-US/workbench.png" width="900" alt="Workbench"></a>
+</p>
+
+<table>
+  <tr>
+    <td align="center"><a href="Doc/screenshots/en-US/login.png"><img src="Doc/screenshots/en-US/login.png" width="420" alt="Вход"></a><br><sub>Вход · капча / OAuth / мультитенантность</sub></td>
+    <td align="center"><a href="Doc/screenshots/en-US/list.png"><img src="Doc/screenshots/en-US/list.png" width="480" alt="Список"></a><br><sub>Список · поиск / колонки / вид графика</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="Doc/screenshots/en-US/form.png"><img src="Doc/screenshots/en-US/form.png" width="480" alt="Форма"></a><br><sub>Форма · элементы по метаданным</sub></td>
+    <td align="center"><a href="Doc/screenshots/en-US/user-center.png"><img src="Doc/screenshots/en-US/user-center.png" width="480" alt="Центр аккаунта"></a><br><sub>Центр аккаунта · профиль и безопасность</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="Doc/screenshots/en-US/ai-assistant.png"><img src="Doc/screenshots/en-US/ai-assistant.png" width="480" alt="AI-ассистент"></a><br><sub>AI-ассистент · потоковый чат и заполнение форм</sub></td>
+    <td align="center"><a href="Doc/screenshots/en-US/dark.png"><img src="Doc/screenshots/en-US/dark.png" width="480" alt="Тёмная тема"></a><br><sub>Тёмная тема</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><a href="Doc/screenshots/en-US/mobile.png"><img src="Doc/screenshots/en-US/mobile.png" width="220" alt="Мобильная версия"></a><br><sub>Мобильная вёрстка</sub></td>
+  </tr>
+</table>
+
 ## Документация
 
 - 📋 [Требования](Doc/需求文档.md) — видение, ключевые цели, функциональные требования и не-цели

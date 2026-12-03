@@ -33,6 +33,30 @@
 - **تفاصيل المستخدم ومجموعات القيم**: تفتح قائمة المستخدمين صفحة تفاصيل تحتوي تبويبات تضم القوائم الأصلية (الرموز، الجلسات، سجل التدقيق، سجلات OAuth، الإشعارات، أعضاء المستأجر) مع دعم الروابط العميقة؛ وتدير صفحة مجموعات القيم أزواج الاسم والقيمة للتعدادات ومصادر القوائم الخارجية لقوائم القيم في النماذج
 - **اختبارات شاملة**: 532 اختبار وحدة + 178 اختبار E2E، جميعها ناجحة، مع إعادة استخدام جلسة تسجيل الدخول في Playwright
 
+## لقطات الشاشة
+
+<p align="center">
+  <a href="Doc/screenshots/en-US/workbench.png"><img src="Doc/screenshots/en-US/workbench.png" width="900" alt="Workbench"></a>
+</p>
+
+<table>
+  <tr>
+    <td align="center"><a href="Doc/screenshots/en-US/login.png"><img src="Doc/screenshots/en-US/login.png" width="420" alt="تسجيل الدخول"></a><br><sub>تسجيل الدخول · رمز التحقق / OAuth / تعدد المستأجرين</sub></td>
+    <td align="center"><a href="Doc/screenshots/en-US/list.png"><img src="Doc/screenshots/en-US/list.png" width="480" alt="القائمة"></a><br><sub>القائمة · البحث / الأعمدة / عرض الرسم البياني</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="Doc/screenshots/en-US/form.png"><img src="Doc/screenshots/en-US/form.png" width="480" alt="النموذج"></a><br><sub>النموذج · عناصر تعتمد على البيانات الوصفية</sub></td>
+    <td align="center"><a href="Doc/screenshots/en-US/user-center.png"><img src="Doc/screenshots/en-US/user-center.png" width="480" alt="مركز الحساب"></a><br><sub>مركز الحساب · الملف الشخصي والأمان</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="Doc/screenshots/en-US/ai-assistant.png"><img src="Doc/screenshots/en-US/ai-assistant.png" width="480" alt="مساعد AI"></a><br><sub>مساعد AI · محادثة متدفقة وملء النماذج</sub></td>
+    <td align="center"><a href="Doc/screenshots/en-US/dark.png"><img src="Doc/screenshots/en-US/dark.png" width="480" alt="السمة الداكنة"></a><br><sub>السمة الداكنة</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><a href="Doc/screenshots/en-US/mobile.png"><img src="Doc/screenshots/en-US/mobile.png" width="220" alt="الجوال"></a><br><sub>تصميم الجوال</sub></td>
+  </tr>
+</table>
+
 ## الوثائق
 
 - 📋 [المتطلبات](Doc/需求文档.md) — الرؤية، الأهداف الأساسية، المتطلبات الوظيفية وغير المستهدفة

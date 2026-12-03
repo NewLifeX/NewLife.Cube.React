@@ -33,6 +33,30 @@ Agrega referencias a `NewLife.Cube` y `NewLife.Cube.React`, ejecuta `dotnet run`
 - **Detalle de usuario y conjuntos de valores**: la lista de usuarios abre una página de detalle con pestañas que incrustan las listas originales (tokens, sesiones, auditoría, OAuth, avisos, miembros del inquilino), con enlaces profundos; una página de conjuntos de valores mantiene pares nombre-valor de enumeración y orígenes de listas externas para los LOV de formularios
 - **Bien probado**: 532 pruebas unitarias + 178 pruebas E2E, todas superadas, con reutilización de sesión de inicio de sesión en Playwright
 
+## Capturas de pantalla
+
+<p align="center">
+  <a href="Doc/screenshots/en-US/workbench.png"><img src="Doc/screenshots/en-US/workbench.png" width="900" alt="Workbench"></a>
+</p>
+
+<table>
+  <tr>
+    <td align="center"><a href="Doc/screenshots/en-US/login.png"><img src="Doc/screenshots/en-US/login.png" width="420" alt="Inicio de sesión"></a><br><sub>Inicio de sesión · captcha / OAuth / multiinquilino</sub></td>
+    <td align="center"><a href="Doc/screenshots/en-US/list.png"><img src="Doc/screenshots/en-US/list.png" width="480" alt="Lista"></a><br><sub>Lista · búsqueda / columnas / vista de gráfico</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="Doc/screenshots/en-US/form.png"><img src="Doc/screenshots/en-US/form.png" width="480" alt="Formulario"></a><br><sub>Formulario · controles desde metadatos</sub></td>
+    <td align="center"><a href="Doc/screenshots/en-US/user-center.png"><img src="Doc/screenshots/en-US/user-center.png" width="480" alt="Centro de cuenta"></a><br><sub>Centro de cuenta · perfil y seguridad</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="Doc/screenshots/en-US/ai-assistant.png"><img src="Doc/screenshots/en-US/ai-assistant.png" width="480" alt="Asistente AI"></a><br><sub>Asistente AI · chat en streaming y relleno de formularios</sub></td>
+    <td align="center"><a href="Doc/screenshots/en-US/dark.png"><img src="Doc/screenshots/en-US/dark.png" width="480" alt="Tema oscuro"></a><br><sub>Tema oscuro</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><a href="Doc/screenshots/en-US/mobile.png"><img src="Doc/screenshots/en-US/mobile.png" width="220" alt="Móvil"></a><br><sub>Diseño móvil</sub></td>
+  </tr>
+</table>
+
 ## Documentación
 
 - 📋 [Requisitos](Doc/需求文档.md) — visión, objetivos principales, requisitos funcionales y no objetivos

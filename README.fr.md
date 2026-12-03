@@ -33,6 +33,30 @@ Référencez `NewLife.Cube` et `NewLife.Cube.React`, lancez `dotnet run`, puis o
 - **Détail utilisateur et jeux de valeurs** : la liste des utilisateurs ouvre une page de détail dont les onglets intègrent les listes d'origine (jetons, sessions, journaux d'audit, journaux OAuth, notifications, membres du locataire), avec liens profonds ; une page de jeux de valeurs gère les paires nom-valeur d'énumération et les sources de listes externes pour les LOV des formulaires
 - **Bien testé** : 532 tests unitaires + 178 tests E2E tous réussis, avec réutilisation de session de connexion Playwright
 
+## Captures d'écran
+
+<p align="center">
+  <a href="Doc/screenshots/en-US/workbench.png"><img src="Doc/screenshots/en-US/workbench.png" width="900" alt="Workbench"></a>
+</p>
+
+<table>
+  <tr>
+    <td align="center"><a href="Doc/screenshots/en-US/login.png"><img src="Doc/screenshots/en-US/login.png" width="420" alt="Connexion"></a><br><sub>Connexion · captcha / OAuth / multi-tenant</sub></td>
+    <td align="center"><a href="Doc/screenshots/en-US/list.png"><img src="Doc/screenshots/en-US/list.png" width="480" alt="Liste"></a><br><sub>Liste · recherche / colonnes / vue graphique</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="Doc/screenshots/en-US/form.png"><img src="Doc/screenshots/en-US/form.png" width="480" alt="Formulaire"></a><br><sub>Formulaire · contrôles pilotés par métadonnées</sub></td>
+    <td align="center"><a href="Doc/screenshots/en-US/user-center.png"><img src="Doc/screenshots/en-US/user-center.png" width="480" alt="Centre de compte"></a><br><sub>Centre de compte · profil et sécurité</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="Doc/screenshots/en-US/ai-assistant.png"><img src="Doc/screenshots/en-US/ai-assistant.png" width="480" alt="Assistant IA"></a><br><sub>Assistant IA · chat en streaming et remplissage de formulaires</sub></td>
+    <td align="center"><a href="Doc/screenshots/en-US/dark.png"><img src="Doc/screenshots/en-US/dark.png" width="480" alt="Thème sombre"></a><br><sub>Thème sombre</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><a href="Doc/screenshots/en-US/mobile.png"><img src="Doc/screenshots/en-US/mobile.png" width="220" alt="Mobile"></a><br><sub>Affichage mobile</sub></td>
+  </tr>
+</table>
+
 ## Documentation
 
 - 📋 [Exigences](Doc/需求文档.md) — vision, objectifs principaux, exigences fonctionnelles et non-objectifs

@@ -31,6 +31,30 @@ Add references to both `NewLife.Cube` and `NewLife.Cube.React`, run `dotnet run`
 - **User detail & value sets**: the user list opens a detail page whose relation tabs embed the original entity lists (tokens, sessions, audit logs, OAuth logs, notices, tenant members) with deep links; a value-set page maintains enum name-value pairs and external list data sources consumed directly by form LOVs
 - **Well tested**: 532 unit tests + 178 E2E tests (174 passed / 4 skipped), with Playwright login session reuse
 
+## Screenshots
+
+<p align="center">
+  <a href="Doc/screenshots/en-US/workbench.png"><img src="Doc/screenshots/en-US/workbench.png" width="900" alt="Workbench"></a>
+</p>
+
+<table>
+  <tr>
+    <td align="center"><a href="Doc/screenshots/en-US/login.png"><img src="Doc/screenshots/en-US/login.png" width="420" alt="Sign-in"></a><br><sub>Sign-in · captcha / OAuth / tenant</sub></td>
+    <td align="center"><a href="Doc/screenshots/en-US/list.png"><img src="Doc/screenshots/en-US/list.png" width="480" alt="List"></a><br><sub>List · search / columns / chart view</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="Doc/screenshots/en-US/form.png"><img src="Doc/screenshots/en-US/form.png" width="480" alt="Form"></a><br><sub>Form · metadata-driven controls</sub></td>
+    <td align="center"><a href="Doc/screenshots/en-US/user-center.png"><img src="Doc/screenshots/en-US/user-center.png" width="480" alt="Account center"></a><br><sub>Account center · profile & security</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="Doc/screenshots/en-US/ai-assistant.png"><img src="Doc/screenshots/en-US/ai-assistant.png" width="480" alt="AI assistant"></a><br><sub>AI assistant · streaming chat & form fill</sub></td>
+    <td align="center"><a href="Doc/screenshots/en-US/dark.png"><img src="Doc/screenshots/en-US/dark.png" width="480" alt="Dark theme"></a><br><sub>Dark theme</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><a href="Doc/screenshots/en-US/mobile.png"><img src="Doc/screenshots/en-US/mobile.png" width="220" alt="Mobile"></a><br><sub>Mobile layout</sub></td>
+  </tr>
+</table>
+
 ## Documentation
 
 - 📋 [Requirements](Doc/需求文档.md) — vision, core goals, functional requirements and non-goals
