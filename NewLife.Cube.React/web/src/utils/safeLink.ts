@@ -48,6 +48,23 @@ export function sanitizeHtml(html: string): string {
 }
 
 /**
+ * 清理后端富文本字段的 HTML（保留排版样式，禁止脚本/内联事件/危险容器）
+ *
+ * 与 `sanitizeHtml` 的差异：保留 `style` 以便富文本排版不丢，但移除所有
+ * `on*` 事件属性（DOMPurify 默认行为）与脚本类标签。
+ *
+ * @param html 原始 HTML
+ * @returns 安全 HTML
+ */
+export function sanitizeRichHtml(html: string): string {
+  if (!html) return '';
+  return DOMPurify.sanitize(html, {
+    FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form'],
+    FORBID_ATTR: ['srcdoc', 'formaction', 'xlink:href'],
+  });
+}
+
+/**
  * 清理 Markdown 渲染后的 HTML（允许表格/代码等结构，禁止脚本与表单）
  *
  * @param html 渲染后的 HTML

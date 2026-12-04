@@ -2,7 +2,7 @@
  * 安全链接与 HTML 清理测试（J-04）
  */
 import { describe, expect, it } from 'vitest';
-import { isSafeInternalUrl, sanitizeHtml } from '@/utils/safeLink';
+import { isSafeInternalUrl, sanitizeHtml, sanitizeRichHtml } from '@/utils/safeLink';
 
 describe('isSafeInternalUrl', () => {
   it('站内相对路径与同源地址允许', () => {
@@ -25,5 +25,14 @@ describe('sanitizeHtml', () => {
     expect(html).not.toContain('<script');
     expect(html.toLowerCase()).not.toContain('onclick');
     expect(html).toContain('x');
+  });
+});
+
+describe('sanitizeRichHtml', () => {
+  it('保留富文本样式，移除脚本与内联事件', () => {
+    const html = sanitizeRichHtml('<p style="color:red" onmouseover="alert(1)">x</p><script>alert(2)</script>');
+    expect(html).toContain('style="color:red"');
+    expect(html).not.toContain('<script');
+    expect(html.toLowerCase()).not.toContain('onmouseover');
   });
 });

@@ -8,6 +8,7 @@ import { Tag } from 'antd';
 import LovCell from '@/components/field/LovCell';
 import { t } from '@/i18n';
 import { resolveListControl } from '@/utils/fieldControl';
+import { sanitizeRichHtml } from '@/utils/safeLink';
 import {
   formatDateTimeWithPattern,
   formatTimeSpan,
@@ -107,7 +108,7 @@ export function formatDetailValue(
           </span>
         );
       }
-      return <div dangerouslySetInnerHTML={{ __html: String(value) }} />;
+      return <div dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(String(value)) }} />;
     }
     case 'json':
       return <span style={{ fontFamily: 'monospace', fontSize: 12, wordBreak: 'break-all' }}>{String(value)}</span>;
