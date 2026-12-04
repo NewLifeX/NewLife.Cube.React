@@ -41,6 +41,29 @@ export function hasDataSource(field: FieldMeta): boolean {
   return !!field.dataSource && Object.keys(field.dataSource).length > 0;
 }
 
+/** 取值字典是否全为数字键（枚举/数据源以数字存储） */
+function hasNumericDataSource(field: FieldMeta): boolean {
+  const keys = Object.keys(field.dataSource ?? {});
+  return keys.length > 0 && keys.every((key) => /^-?\d+$/.test(key));
+}
+
+/**
+ * 下拉字段是否应以数字提交
+ *
+ * 数值类型字段，以及枚举类型（非基元 typeName）配数字取值字典时，LovSelect 回写的是字符串
+ * （AntD Select 选项值统一为字符串）。后端 System.Text.Json 不接受 Int32/枚举列收到字符串，
+ * 提交前需还原为数字。
+ *
+ * @param field 字段元数据
+ * @returns 是否数字下拉
+ */
+function isNumericOptionField(field: FieldMeta): boolean {
+  const typeName = (field.typeName ?? '').trim();
+  if (NUMERIC_TYPES.has(typeName)) return true;
+  if (!hasNumericDataSource(field)) return false;
+  return typeName === 'Enum' || (!!typeName && !PRIMITIVE_TYPES.has(typeName));
+}
+
 /**
  * 表单实际读写的模型键。映射字段（`RoleName` 通过 Map 指向 `RoleId`）要提交的是关联键。
  *
@@ -677,15 +700,21 @@ export function serializeSubmitModel(
   const mapDisplayNames = new Set(
     fields.filter((f) => f.mapField).map((f) => f.name.toLowerCase()),
   );
+  const fieldByName = new Map(fields.map((f) => [f.name.toLowerCase(), f]));
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(model)) {
     const lk = k.toLowerCase();
     if (virtualNames.has(lk) || mapDisplayNames.has(lk)) continue;
     if (multiNames.has(lk) && Array.isArray(v)) {
       out[k] = (v as unknown[]).map(String).join(',');
-    } else {
-      out[k] = v;
+      continue;
     }
+    const field = fieldByName.get(lk);
+    if (field && !multiNames.has(lk) && isNumericOptionField(field) && typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v)) {
+      out[k] = Number(v);
+      continue;
+    }
+    out[k] = v;
   }
   return out;
 }

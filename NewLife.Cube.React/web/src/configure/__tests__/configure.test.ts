@@ -26,9 +26,9 @@ describe('configure 配置系统', () => {
     expect(cfg.auth.loginPageUrl).toBe('/login');
     expect(cfg.auth.redirectKey).toBe('r');
     expect(cfg.ui.layout.header.show).toBe(true);
-    expect(cfg.ui.layout.sider.width).toBe(220);
+    expect(cfg.ui.layout.sider.width).toBe(240);
     expect(cfg.menu.pathField).toBe('url');
-    expect(cfg.theme.defaultMode).toBe('dark');
+    expect(cfg.theme.defaultMode).toBe('light');
   });
 
   it('默认配置导出与 getConfig 基准一致', () => {
@@ -67,7 +67,7 @@ describe('configure 配置系统', () => {
     expect(cfg.ui.layout.header.fixed).toBe(true);
     expect(cfg.ui.layout.header.height).toBe(56);
     // sider/footer 不受影响（footer 默认隐藏，patch 未覆盖时保留默认）
-    expect(cfg.ui.layout.sider.width).toBe(220);
+    expect(cfg.ui.layout.sider.width).toBe(240);
     expect(cfg.ui.layout.footer.show).toBe(false);
   });
 

@@ -1,41 +1,57 @@
 /**
  * 侧边栏菜单（动态菜单树 → antd Menu）
+ *
+ * - 当前路径高亮（精确匹配优先、其次最长前缀）并展开父级
+ * - `newWindow` / 外部地址菜单以新窗口打开
+ * - 支持按根菜单过滤（mix 布局下只显示当前一级菜单的子项）
  */
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import { Menu } from 'antd';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useUserStore } from '@/stores/user';
-import { useMenuStore } from '@/stores/menu';
-import { buildMenuItems } from '@/utils/menuItems';
+import { useMenuStore, type FlatMenuItem } from '@/stores/menu';
+import { buildMenuItemsFromFlat, resolveMenuSelection } from '@/utils/menuNav';
+import { isExternalMenuUrl } from '@/utils/menuItems';
 
-export default function SiderMenu() {
-  const menus = useUserStore((s) => s.menus);
-  const setActivePath = useMenuStore((s) => s.setActivePath);
+export interface SiderMenuProps {
+  /** 导航后回调（移动端关闭抽屉） */
+  onNavigate?: () => void;
+  /** 仅显示指定根菜单的子项（mix 布局） */
+  root?: FlatMenuItem | null;
+}
+
+export default function SiderMenu({ onNavigate, root }: SiderMenuProps) {
+  const flatMenus = useMenuStore((s) => s.flatMenus);
   const navigate = useNavigate();
   const location = useLocation();
 
-  const items = useMemo(() => buildMenuItems(menus), [menus]);
-
-  // 当前激活菜单：优先精确匹配，其次最近前缀
-  const selectedKeys = useMemo(() => {
-    const path = location.pathname;
-    const hit = menus.find((m) => path.toLowerCase() === (m.url ?? '').toLowerCase());
-    return hit ? [hit.url] : [];
-  }, [location.pathname, menus]);
-
-  // 路由变化时更新激活菜单
-  useEffect(() => {
-    setActivePath(location.pathname);
-  }, [location.pathname, setActivePath]);
+  const menus = useMemo(() => (root ? (root.children ?? []) : flatMenus), [root, flatMenus]);
+  const items = useMemo(() => buildMenuItemsFromFlat(menus), [menus]);
+  const { selected, openKeys } = useMemo(
+    () => resolveMenuSelection(flatMenus, location.pathname),
+    [flatMenus, location.pathname],
+  );
 
   return (
     <Menu
       className="cube-shell-menu"
       mode="inline"
       items={items}
-      selectedKeys={selectedKeys}
+      selectedKeys={selected}
+      defaultOpenKeys={openKeys}
       onClick={({ key }) => {
-        if (key && key !== location.pathname) navigate(key);
+        // 无 url 的分组菜单 key 为 menu-<id>，只展开子菜单，不导航
+        if (!key.startsWith('/') && !isExternalMenuUrl(key)) {
+          onNavigate?.();
+          return;
+        }
+        const target = flatMenus.find((m) => m.path === key);
+        if (target?.newWindow || isExternalMenuUrl(key)) {
+          window.open(key, '_blank', 'noopener,noreferrer');
+          onNavigate?.();
+          return;
+        }
+        if (key !== location.pathname) navigate(key);
+        onNavigate?.();
       }}
       style={{ height: '100%', borderRight: 0, overflowY: 'auto' }}
     />

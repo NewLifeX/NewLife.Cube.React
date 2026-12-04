@@ -90,6 +90,12 @@ export interface TableContentProps {
   extraColumns?: ColumnsType<Record<string, unknown>>;
   /** 统计行数据（后端 page.stat 返回的实体字段值），按列对齐渲染在表格底部并冻结 */
   statData?: Record<string, unknown> | null;
+  /** 固定列（字段名小写 → left/right），来自列设置 */
+  fixedFields?: Record<string, 'left' | 'right'>;
+  /** 行样式类（行底色等，来自页面扩展） */
+  rowClassName?: (row: Record<string, unknown>, index: number) => string;
+  /** 空数据自定义内容（设计稿：空态提供新增/导入入口） */
+  emptyText?: React.ReactNode;
   onChange?: (pagination: TablePaginationConfig) => void;
 }
 
@@ -379,6 +385,9 @@ export default function TableContent({
   onActivate,
   extraColumns,
   statData,
+  fixedFields,
+  rowClassName,
+  emptyText,
   onChange,
 }: TableContentProps) {
   // 表头与统计行共用同一套列呈现信息，保证统计值严格对齐到对应列
@@ -398,6 +407,8 @@ export default function TableContent({
       width,
       align,
       className: meta.class,
+      // 列设置固定列（C-04）：固定左侧/右侧，固定列背景由表格样式保证
+      fixed: fixedFields?.[meta.name.toLowerCase()],
       // 最大宽度：超长文本截断到指定字符宽度（对齐 MVC ListField.MaxWidth）
       onCell: () => (meta.maxWidth ? { style: { maxWidth: meta.maxWidth } } : {}),
       // 主键列同样可排序（自增 Id 常用：新数据 Id 更大）；不省略，雪花 ID 按内容自适应列宽。
@@ -586,11 +597,13 @@ export default function TableContent({
       loading={loading}
       size="medium"
       scroll={{ x: 'max-content' }}
+      rowClassName={rowClassName ? (row, index) => rowClassName(row, index) : undefined}
       // 有统计行时启用 antd sticky：表头随内容区滚动固定，统计行固定在表格底部（不随行滚动）
       sticky={hasStatData}
       summary={() => summaryNode}
       // 树形列表默认全展开（对齐全展开的树视图习惯），仍可手动收起
       expandable={treeField ? { defaultExpandAllRows: true } : undefined}
+      locale={emptyText ? { emptyText } : undefined}
       // 双击行进入编辑（对齐 MVC：编辑链接 title「双击本行任意地方也可以进入编辑表单页」）；
       // 无编辑权限时可查看，两者都无则无操作。title 悬浮提示双击能力
       onRow={(row) => ({

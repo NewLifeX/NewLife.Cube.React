@@ -54,6 +54,29 @@ test.describe('登录守卫回跳（FND-6）', () => {
   });
 });
 
+test.describe('侧栏菜单图标（B-02）', () => {
+  test('叶子菜单图标按语义区分', async ({ page }) => {
+    await page.goto('/');
+    const menu = page.locator('.cube-shell-menu');
+    await expect(menu).toBeVisible({ timeout: 15000 });
+    await expect(menu.getByText('系统管理', { exact: true })).toBeVisible();
+
+    const icons = await menu.locator('li.ant-menu-item').evaluateAll((items) =>
+      items.map((el) => {
+        const label = (el.querySelector('.ant-menu-title-content')?.textContent || '').trim();
+        const cls = el.querySelector('.anticon')?.getAttribute('class') || '';
+        return { label, name: /anticon-([a-z0-9-]+)/.exec(cls)?.[1] || '' };
+      }),
+    );
+
+    expect(icons.length).toBeGreaterThanOrEqual(10);
+    const missing = icons.filter((item) => !item.name).map((item) => item.label);
+    expect(missing, `缺少图标的菜单：${missing.join('、')}`).toEqual([]);
+    const distinct = new Set(icons.map((item) => item.name)).size;
+    expect(distinct).toBeGreaterThanOrEqual(Math.ceil(icons.length / 2));
+  });
+});
+
 test.describe('移动端导航（FND-14）', () => {
   test('窄视口 Sider 隐藏，切换按钮打开 Drawer 导航', async ({ page }) => {
     await page.setViewportSize({ width: 800, height: 900 });

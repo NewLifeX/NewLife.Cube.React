@@ -28,6 +28,7 @@ import DOMPurify from 'dompurify';
 import { api } from '@/api';
 import { getConfig } from '@/configure';
 import { getCurrentLanguage, t } from '@/i18n';
+import { useSiteStore } from '@/stores/site';
 import { caseInsensitive } from '@/utils/caseInsensitive';
 import { encodeAiQuery, getAiListQuery, resolveAiTarget, resolvePageKind, resolveRecordId, type AiPageKind } from './aiContext';
 import { renderMermaidBlocks } from './mermaidRenderer';
@@ -153,6 +154,8 @@ export default function AiAssistant() {
   const [think, setThink] = useState(false);
   /** AI 总开关：AISwitch 关闭时不渲染悬浮球（对齐 Vue） */
   const [enabled, setEnabled] = useState(false);
+  /** 站点级 AI 能力（/Cube/Site features.ai.enabled）：明确关闭时同样隐藏入口 */
+  const siteAiEnabled = useSiteStore((s) => s.config?.features?.ai?.enabled);
   /** AI 配色（/Cube/GetAiConfig，空值回退皮肤设计令牌） */
   const [aiPrimary, setAiPrimary] = useState('');
   const [aiSecondary, setAiSecondary] = useState('');
@@ -464,8 +467,8 @@ export default function AiAssistant() {
     return [{ label: t('📊 分析当前数据'), prompt: t('分析当前列表数据') }, diagnose];
   }, [pageKind, isEdit]);
 
-  // AISwitch 关闭时不渲染（对齐 Vue v-if="enabled"）；hook 已全部在顶部，早退安全
-  if (!enabled) return null;
+  // AISwitch 关闭或站点 AI 能力明确关闭时不渲染（I-01：Site.features.ai.enabled 优先门控）；hook 已全部在顶部，早退安全
+  if (!enabled || siteAiEnabled === false) return null;
 
   return (
     <>

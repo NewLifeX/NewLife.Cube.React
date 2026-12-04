@@ -36,6 +36,7 @@ import { getCurrentLanguage, t } from '@/i18n';
 import { useUserStore, logoutAndRedirect } from '@/stores/user';
 import { useDashboard } from '@/hooks/useDashboard';
 import { normalizeRoles, type BindsResult, type UserInfo } from '@newlifex/cube';
+import PageHeader from '@/components/PageHeader';
 
 /** 性别枚举（对齐 XCode SexKinds：0 未知 / 1 男 / 2 女，标签按当前语言生成） */
 const sexOptions = () => [
@@ -80,10 +81,12 @@ export default function ProfilePage() {
       .profile()
       .then((res) => {
         setProfile(res.data ?? null);
+        // 后端未填生日时返回 0001-01-01（dayjs 会解析出 1901），按未填处理，保持占位提示
+        const birthday = res.data?.birthday && !/^0001-01-01/.test(res.data.birthday) ? dayjs(res.data.birthday) : null;
         form.setFieldsValue({
           displayName: res.data?.displayName,
           sex: res.data?.sex,
-          birthday: res.data?.birthday ? dayjs(res.data.birthday) : undefined,
+          birthday,
           mail: res.data?.mail,
           mobile: res.data?.mobile,
         });
@@ -189,7 +192,9 @@ export default function ProfilePage() {
   const platforms = binds?.oAuthItems ?? [];
 
   return (
-    <div style={{ maxWidth: 720, margin: '0 auto' }}>
+    <div>
+      <PageHeader title={t('个人中心')} />
+      <div style={{ maxWidth: 880, margin: '0 auto' }}>
       {/* 用户卡：大头像 + 昵称 + 角色 + 在线状态 + 登录统计 */}
       <Card style={{ marginBottom: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
@@ -362,6 +367,7 @@ export default function ProfilePage() {
           </Button>
         </Space>
       </Card>
+      </div>
     </div>
   );
 }

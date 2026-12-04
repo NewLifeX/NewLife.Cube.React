@@ -9,6 +9,7 @@ import { App, Button, Image, Input, Space, Upload } from 'antd';
 import { DeleteOutlined, UploadOutlined } from '@ant-design/icons';
 import { api } from '@/api';
 import { t } from '@/i18n';
+import { DEFAULT_UPLOAD_MAX_MB, validateUpload } from '@/utils/uploadRules';
 
 export interface UploaderProps {
   value?: string;
@@ -32,6 +33,13 @@ export default function Uploader({ value, onChange, type, recordId, image, accep
   const handleUpload = async (file: File) => {
     if (!type) {
       message.warning(t('缺少上传路径配置'));
+      return false;
+    }
+    // J-04：先做大小/类型提示，避免无效上传
+    const check = validateUpload(file, { accept: accept || (image ? 'image/*' : undefined) });
+    if (!check.ok) {
+      if (check.error === 'size') message.error(t('文件大小不能超过 {{size}} MB', { size: DEFAULT_UPLOAD_MAX_MB }));
+      else message.error(t('不支持的文件类型'));
       return false;
     }
     setUploading(true);

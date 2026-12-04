@@ -10,6 +10,7 @@ import {
   applyColumnPrefs,
   clearColumnPrefs,
   columnPrefsKey,
+  fixedColumnMap,
   loadColumnPrefs,
   saveColumnPrefs,
 } from '../columnPrefs';
@@ -36,11 +37,23 @@ describe('columnPrefs 存储', () => {
   });
 
   it('保存→读取→清除', () => {
-    saveColumnPrefs('/Admin/User', { order: ['Name', 'Id'], hidden: ['Remark'] });
-    expect(loadColumnPrefs('/Admin/User')).toEqual({ order: ['Name', 'Id'], hidden: ['Remark'] });
+    saveColumnPrefs('/Admin/User', { order: ['Name', 'Id'], hidden: ['Remark'], fixed: { Id: 'left' } });
+    expect(loadColumnPrefs('/Admin/User')).toEqual({
+      order: ['Name', 'Id'],
+      hidden: ['Remark'],
+      fixed: { Id: 'left' },
+    });
 
     clearColumnPrefs('/Admin/User');
     expect(loadColumnPrefs('/Admin/User')).toBeNull();
+  });
+
+  it('固定列非法值被忽略', () => {
+    localStorage.setItem(
+      columnPrefsKey('/Y'),
+      JSON.stringify({ order: [], hidden: [], fixed: { Id: 'center', Name: 'right' } }),
+    );
+    expect(loadColumnPrefs('/Y')?.fixed).toEqual({ Name: 'right' });
   });
 
   it('损坏数据返回 null 不抛异常', () => {
@@ -81,5 +94,13 @@ describe('applyColumnPrefs', () => {
     const out = applyColumnPrefs(fields, { order: ['name', 'id'], hidden: ['REMARK'] });
     expect(names(out).slice(0, 2)).toEqual(['Name', 'Id']);
     expect(out.find((f) => f.field.name === 'Remark')!.field.visible).toBe(false);
+  });
+
+  it('fixedColumnMap 归一为小写字段名', () => {
+    expect(fixedColumnMap({ order: [], hidden: [], fixed: { Id: 'left', Name: 'right' } })).toEqual({
+      id: 'left',
+      name: 'right',
+    });
+    expect(fixedColumnMap(null)).toEqual({});
   });
 });

@@ -12,9 +12,16 @@
  *   - ChartView      图表视图（表格/图表 Segmented 切换，规范 §7.6）
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { App, Card } from 'antd';
+import { App, Button, Card, Empty, Result, Space, Table } from 'antd';
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { ToolbarItem } from '@newlifex/cube';
+import {
+  downloadTextFile,
+  importErrorsToCsv,
+  normalizeImportReport,
+  type ImportReport,
+  type ImportRowError,
+} from '@/utils/importResult';
 import { getValueByKey, parseUrlQuery } from '@/utils/url';
 import { mapUrlParamsToSearchValues } from '@/utils/fieldControl';
 import { toFieldMeta } from '@/types/field';
@@ -22,9 +29,10 @@ import { api } from '@/api';
 import { usePageStore } from '@/hooks/usePageStore';
 import SearchBar from './components/SearchBar';
 import Toolbar, { type ListViewMode } from './components/Toolbar';
+import BatchBar from './components/BatchBar';
 import TableContent from './components/TableContent';
 import ColumnSetting, { filterVisibleFields } from './components/ColumnSetting';
-import { applyColumnPrefs, loadColumnPrefs, type ColumnPrefs } from './utils/columnPrefs';
+import { applyColumnPrefs, fixedColumnMap, loadColumnPrefs, type ColumnPrefs } from './utils/columnPrefs';
 import { resolveInitialSort } from './utils/sort';
 import { detectTreeField } from './utils/treeData';
 import { getPageExtension } from '@/rendering/pageExtensions';
@@ -34,6 +42,9 @@ import ChartView from './components/ChartView';
 import FormDialog from '@/views/form/FormDialog';
 import DetailDialog from '@/views/form/DetailDialog';
 import { t } from '@/i18n';
+import PageHeader, { buildListPermissions } from '@/components/PageHeader';
+import { resolveMenuTitle, useMenuStore } from '@/stores/menu';
+import { PlusOutlined } from '@ant-design/icons';
 import PermissionDialog from './components/PermissionDialog';
 
 export interface EntityListPageProps {
@@ -105,6 +116,13 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
   // 查看权限：只读控制器或无可编辑权限时提供「查看」（规范 §7.9）
   const canView = !!pageSetting?.isReadOnly || !canEdit;
 
+  // 页面标题：菜单名（与多标签同源），菜单未就绪时回退到路径末段
+  const flatMenus = useMenuStore((s) => s.flatMenus);
+  const pageTitle = useMemo(
+    () => resolveMenuTitle(flatMenus, location.pathname, decodeURIComponent(location.pathname.split('/').filter(Boolean).pop() || '')),
+    [flatMenus, location.pathname],
+  );
+
   // 页面能力开关（呈现架构 §4.1 规则7）：与动作权限分离，只控制 UI 能力不代行权限
   const enableToolbar = pageSetting?.enableToolbar !== false;
   const enableSelect = pageSetting?.enableSelect !== false;
@@ -121,6 +139,8 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
     () => displayFields.map((f) => toFieldMeta(f.field).name),
     [displayFields],
   );
+  // 固定列映射（列设置保存的左右固定）
+  const fixedFields = useMemo(() => fixedColumnMap(columnPrefs), [columnPrefs]);
 
   // 软删除字段：列表字段含 Deleted/IsDelete/IsDeleted 布尔字段时启用「恢复」（规范 §7.9）
   const softDeleteField = useMemo(() => {
@@ -164,6 +184,8 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
   });
   const [view, setView] = useState<ListViewMode>('table');
   const [canChart, setCanChart] = useState(false);
+  // 列表加载错误（J-02：保留错误态与重试，不只弹一次 toast）
+  const [pageError, setPageError] = useState<string | null>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
 
   // 页面加载：拉字段元数据 + 列表数据（携带 URL 查询参数，如工作台指标卡跳转）
@@ -174,6 +196,7 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
       .loadFields()
       .then(() => {
         if (cancelled) return;
+        setPageError(null);
         // orderByKey：数字主键默认降序。必须同时发送 desc=true，
         // 只发 sort 会被后端理解为升序，覆盖默认降序（对齐 MVC PageSetting.OrderByKey）
         const state = store.getState();
@@ -186,7 +209,9 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
           }),
         );
       })
-      .catch(() => {});
+      .catch((err: unknown) => {
+        if (!cancelled) setPageError((err as Error)?.message || t('加载失败'));
+      });
     return () => {
       cancelled = true;
     };
@@ -235,8 +260,23 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
     return store
       .getState()
       .loadData(withFixed({ ...searchParams, sort: sortState.field, desc: sortState.desc }))
-      .catch(() => {});
+      .then(() => setPageError(null))
+      .catch((err: unknown) => setPageError((err as Error)?.message || t('加载失败')));
   }, [store, searchParams, sortState, withFixed]);
+
+  /** 错误重试：元数据未就绪（首次加载失败）时先重取字段，再重取数据 */
+  const retryLoad = useCallback(() => {
+    setPageError(null);
+    if (!store.getState().listFields.length) {
+      store
+        .getState()
+        .loadFields()
+        .then(() => refresh())
+        .catch((err: unknown) => setPageError((err as Error)?.message || t('加载失败')));
+      return;
+    }
+    void refresh();
+  }, [store, refresh]);
 
   // 扩展点上下文与行内跳转（META-6）：未注册 rowLink 时 openRowLink 为空操作
   const extensionCtx = useMemo(
@@ -420,7 +460,15 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
   const handleDataAction = useCallback(
     async (url: string) => {
       try {
-        await api.client.get(url);
+        try {
+          await api.client.get(url);
+        } catch (err) {
+          // WebAPI 的动作（如 /Cube/CronJob/ExecuteNow）只接受 POST：GET 得到 405 时改投 POST，
+          // 参数仍保留在 URL 查询串上；其它错误照常上抛。
+          const status = (err as { response?: { status?: number } })?.response?.status;
+          if (status !== 405) throw err;
+          await api.client.post(url, new URLSearchParams());
+        }
         message.success(t('操作成功'));
         void refresh();
       } catch (err) {
@@ -498,16 +546,139 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
     [message, modal, refresh, type],
   );
 
+  /** 导入结果弹窗：汇总（总计/成功/无效/失败）+ 可滚动失败明细 + 失败行 CSV（C-07） */
+  const showImportResult = useCallback(
+    (fileName: string, format: string, report: ImportReport) => {
+      const downloadCsv = () => {
+        const name = `${fileName.replace(/\.[^.\\/]+$/, '') || 'import'}-errors.csv`;
+        downloadTextFile(name, importErrorsToCsv(report.errors));
+      };
+      const content = (
+        <div className="cube-import-result">
+          <div className="cube-import-file">
+            {t('文件')}：{fileName}
+            {format ? `（${t('格式')}：${format}）` : ''}
+          </div>
+          <div className="cube-import-summary">
+            <span>
+              {t('总计')}：<b>{report.total}</b>
+            </span>
+            <span className="cube-import-stat is-success">
+              {t('成功')}：<b>{report.success}</b>
+            </span>
+            <span className="cube-import-stat">
+              {t('无效')}：<b>{report.invalid}</b>
+            </span>
+            <span className={report.failed ? 'cube-import-stat is-danger' : 'cube-import-stat'}>
+              {t('失败')}：<b>{report.failed}</b>
+            </span>
+          </div>
+          {report.errors.length > 0 ? (
+            <>
+              <div className="cube-import-errors-head">
+                <span>
+                  {t('失败')}：{report.errors.length}
+                </span>
+                <Button size="small" type="link" onClick={downloadCsv}>
+                  {t('下载失败行 CSV')}
+                </Button>
+              </div>
+              <div className="cube-import-error-table">
+                <Table<ImportRowError>
+                  size="small"
+                  bordered
+                  pagination={false}
+                  dataSource={report.errors}
+                  rowKey={(_row, index) => String(index)}
+                  columns={[
+                    {
+                      title: t('行号'),
+                      dataIndex: 'row',
+                      key: 'row',
+                      width: 80,
+                      align: 'right',
+                      render: (value: number) => (value > 0 ? value : '—'),
+                    },
+                    {
+                      title: t('来源'),
+                      dataIndex: 'sheet',
+                      key: 'sheet',
+                      width: 140,
+                      ellipsis: true,
+                      render: (value?: string) => value || '—',
+                    },
+                    {
+                      title: t('原因'),
+                      dataIndex: 'message',
+                      key: 'message',
+                      render: (value?: string) => <span className="cube-import-error-msg">{value || '—'}</span>,
+                    },
+                  ]}
+                />
+              </div>
+            </>
+          ) : (
+            <div className="cube-import-result-tip">{report.message || t('操作成功')}</div>
+          )}
+        </div>
+      );
+      const options = { title: t('导入完成'), content, okText: t('确定'), width: 640 };
+      if (report.failedAll) {
+        modal.error({ ...options, title: t('导入失败') });
+      } else if (report.failed > 0 || report.invalid > 0) {
+        modal.warning(options);
+      } else {
+        modal.success(options);
+      }
+    },
+    [modal],
+  );
+
   const onImportFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    const format = resolveImportFormat(file.name);
     void store
       .getState()
       .importFile(file)
-      .then(() => {
-        message.success(t('导入成功'));
+      .then((res) => {
+        showImportResult(file.name, format, normalizeImportReport(res));
         void refresh();
+      })
+      .catch((err: unknown) => {
+        // 业务失败也可能带逐行明细（如批次保存失败 row=0），优先展示明细弹窗
+        const response = (err as { response?: unknown })?.response;
+        const report = response ? normalizeImportReport(response) : null;
+        if (report?.errors.length) {
+          showImportResult(file.name, format, report);
+          // 批次中途失败时可能已保存部分行，刷新列表避免界面与库不一致
+          if (report.success > 0) void refresh();
+          return;
+        }
+        const fieldErrors = (err as { fieldErrors?: { field?: string; message?: string }[] })?.fieldErrors;
+        modal.error({
+          title: t('导入失败'),
+          content: (
+            <div className="cube-import-result">
+              <div>
+                {t('文件')}：{file.name}
+              </div>
+              <div>
+                {t('格式')}：{format}
+              </div>
+              <div>{(err as Error)?.message || t('导入失败')}</div>
+              {fieldErrors?.length ? (
+                <ul className="cube-import-errors">
+                  {fieldErrors.map((e, i) => (
+                    <li key={i}>{e.field ? `${e.field}: ${e.message ?? ''}` : e.message}</li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          ),
+          okText: t('确定'),
+        });
       });
   };
 
@@ -522,8 +693,12 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
     }
   };
 
-  /** 删除当前查询条件下的全部数据（高级菜单，二次确认） */
+  /** 删除当前查询条件下的全部数据（高级菜单，二次确认；无条件时禁用，C-08） */
   const handleDeleteAll = () => {
+    if (!hasSearch) {
+      message.warning(t('请先设置查询条件再进行批量删除'));
+      return;
+    }
     modal.confirm({
       title: t('删除全部'),
       content: t('确定删除当前查询条件下的所有数据吗？此操作不可恢复！'),
@@ -658,8 +833,8 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
       />
       {enableToolbar && (
         <Toolbar
-          // 嵌入模式由宿主页面提供上下文：不提供新增/批量删除/导入/开发等页面级操作
-          canAdd={canAdd && !embedded}
+          // 新增统一放页面标题栏（设计稿 page-actions），工具栏不再重复；嵌入模式两处都没有
+          canAdd={false}
           canDelete={canDelete && !embedded}
           canExport={canExport}
           canImport={canImport && !embedded}
@@ -689,7 +864,36 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
           extra={toolbarExtraNode}
         />
       )}
-      {view === 'chart' ? (
+      {!embedded && (
+        <BatchBar
+          count={selectedKeys.length}
+          type={type}
+          canEdit={canEdit}
+          canDelete={canDelete}
+          selectedKeys={selectedKeys}
+          onClear={() => setSelectedKeys([])}
+          onDelete={handleDeleteSelected}
+          onDone={() => {
+            setSelectedKeys([]);
+            void refresh();
+          }}
+        />
+      )}
+      {pageError && !loading ? (
+        <Result
+          status="error"
+          title={t('加载失败')}
+          subTitle={pageError}
+          extra={
+            <Space>
+              <Button type="primary" onClick={() => retryLoad()}>
+                {t('重试')}
+              </Button>
+              <Button onClick={() => navigate('/')}>{t('返回首页')}</Button>
+            </Space>
+          }
+        />
+      ) : view === 'chart' ? (
         <ChartView charts={chartList} />
       ) : (
         <>
@@ -725,6 +929,15 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
             sortField={sortState.field}
             sortDesc={sortState.desc}
             statData={statData}
+            fixedFields={fixedFields}
+            rowClassName={extension?.rowClassName}
+            emptyText={
+              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('暂无数据')}>
+                {canImport && !embedded ? (
+                  <Button onClick={handleImport}>{t('导入')}</Button>
+                ) : undefined}
+              </Empty>
+            }
           />
           <div className="cube-table-footer">
             <ListPagination
@@ -799,10 +1012,23 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
   if (embedded) return <div className="cube-entity-embedded">{content}</div>;
 
   return (
-    // 页面名由顶栏面包屑/多标签承担，Card 不再重复标题（避免搜索区上方冗余占位）
-    <Card className="cube-entity-card" size="small" styles={{ body: { paddingTop: 8 } }}>
-      {content}
-    </Card>
+    <>
+      <PageHeader
+        title={pageTitle}
+        description={pagination.totalCount > 0 ? t('共 {{count}} 条', { count: pagination.totalCount }) : undefined}
+        permissions={buildListPermissions({ canView, canAdd, canEdit, canDelete, canExport })}
+        extra={
+          canAdd ? (
+            <Button type="primary" icon={<PlusOutlined />} onClick={handleNew}>
+              {t('新增')}
+            </Button>
+          ) : undefined
+        }
+      />
+      <Card className="cube-entity-card" size="small" styles={{ body: { paddingTop: 8 } }}>
+        {content}
+      </Card>
+    </>
   );
 }
 
@@ -829,6 +1055,24 @@ function blobExt(contentType: string): string {
   if (contentType.includes('spreadsheetml') || contentType.includes('excel')) return '.xlsx';
   if (contentType.includes('xml')) return '.xml';
   return '.bin';
+}
+
+/** 根据文件扩展名识别导入格式（C-07：一个入口自动识别 Excel/Csv/Json/Zip） */
+export function resolveImportFormat(fileName: string): string {
+  const ext = (fileName.split('.').pop() ?? '').toLowerCase();
+  switch (ext) {
+    case 'xls':
+    case 'xlsx':
+      return 'Excel';
+    case 'csv':
+      return 'Csv';
+    case 'json':
+      return 'Json';
+    case 'zip':
+      return 'Zip';
+    default:
+      return ext ? ext.toUpperCase() : '-';
+  }
 }
 
 /** 生成时间戳文件名片段（yyyyMMddHHmmss） */

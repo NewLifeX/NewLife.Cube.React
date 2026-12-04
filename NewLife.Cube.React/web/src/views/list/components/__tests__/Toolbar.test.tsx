@@ -139,21 +139,9 @@ describe('Toolbar 工具栏', () => {
     expect(document.querySelectorAll('.ant-dropdown-menu-item-divider')).toHaveLength(1);
   });
 
-  it('选中行时显示删除选中并带数量，确认后触发 onDelete', async () => {
-    const onDelete = vi.fn();
-    render(<Toolbar selectedCount={3} onDelete={onDelete} />);
-    expect(screen.getByRole('button', { name: /删除选中\s*\(3\)/ })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /删除选中\s*\(3\)/ }));
-    await waitFor(() => {
-      expect(screen.getByText('确定删除选中的 3 条数据吗？')).toBeInTheDocument();
-    });
-    // Popconfirm 确认按钮渲染在 portal（.ant-popover）内
-    const okBtn = screen.getAllByRole('button', { name: /删\s*除/ }).find((el) => el.closest('.ant-popover'));
-    expect(okBtn).toBeTruthy();
-    fireEvent.click(okBtn!);
-    await waitFor(() => {
-      expect(onDelete).toHaveBeenCalledTimes(1);
-    });
+  it('选中行时批量操作由 BatchBar 承担，Toolbar 不再渲染删除选中', () => {
+    render(<Toolbar selectedCount={3} />);
+    expect(screen.queryByRole('button', { name: /删除选中/ })).not.toBeInTheDocument();
   });
 
   it('高级菜单包含全部 5 种导出格式，点击触发 onExport', async () => {
@@ -187,9 +175,9 @@ describe('Toolbar 工具栏', () => {
     });
   });
 
-  it('高级菜单删除全部触发 onDeleteAll', async () => {
+  it('高级菜单删除全部：有查询条件时触发 onDeleteAll', async () => {
     const onDeleteAll = vi.fn();
-    render(<Toolbar onDeleteAll={onDeleteAll} />);
+    render(<Toolbar onDeleteAll={onDeleteAll} hasSearch />);
     fireEvent.mouseEnter(screen.getByRole('button', { name: /高\s*级/ }));
     await waitFor(() => {
       expect(screen.getByText('删除全部')).toBeInTheDocument();
@@ -198,6 +186,18 @@ describe('Toolbar 工具栏', () => {
     await waitFor(() => {
       expect(onDeleteAll).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('高级菜单删除全部：无查询条件时禁用，不触发 onDeleteAll', async () => {
+    const onDeleteAll = vi.fn();
+    render(<Toolbar onDeleteAll={onDeleteAll} />);
+    fireEvent.mouseEnter(screen.getByRole('button', { name: /高\s*级/ }));
+    await waitFor(() => {
+      expect(screen.getByText('删除全部')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByText('删除全部'));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(onDeleteAll).not.toHaveBeenCalled();
   });
 
   it('canChart=false 时不显示表格/图表视图切换', () => {

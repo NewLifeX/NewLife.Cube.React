@@ -6,6 +6,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import NotificationBell from '../NotificationBell';
 import type { NoticeProvider } from '@/rendering/noticeProvider';
 
@@ -23,30 +24,30 @@ function fakeProvider(count = 0, items: Awaited<ReturnType<NoticeProvider['unrea
 
 describe('NotificationBell 通知铃铛', () => {
   it('渲染铃铛按钮（默认可访问名「通知」）', () => {
-    render(<NotificationBell provider={fakeProvider()} pollInterval={0} />);
+    render(<MemoryRouter><NotificationBell provider={fakeProvider()} pollInterval={0} /></MemoryRouter>);
     expect(screen.getByRole('button', { name: /通知/ })).toBeInTheDocument();
   });
 
   it('showLabel 时显示文字标签', () => {
-    render(<NotificationBell provider={fakeProvider()} pollInterval={0} showLabel label="消息" />);
+    render(<MemoryRouter><NotificationBell provider={fakeProvider()} pollInterval={0} showLabel label="消息" /></MemoryRouter>);
     // antd Button 中文自动插空格（"消 息"）
     expect(screen.getByRole('button', { name: /消\s*息/ })).toHaveTextContent(/消\s*息/);
   });
 
   it('未读数 > 0 时显示角标（配了轮询才会预拉）', async () => {
-    render(<NotificationBell provider={fakeProvider(5)} pollInterval={60_000} />);
+    render(<MemoryRouter><NotificationBell provider={fakeProvider(5)} pollInterval={60_000} /></MemoryRouter>);
     await waitFor(() => expect(screen.getByText('5')).toBeInTheDocument());
   });
 
   it('点击展开下拉：无未读时显示空状态', async () => {
-    render(<NotificationBell provider={fakeProvider(0)} pollInterval={0} />);
+    render(<MemoryRouter><NotificationBell provider={fakeProvider(0)} pollInterval={0} /></MemoryRouter>);
     fireEvent.click(screen.getByRole('button', { name: /通知/ }));
     await waitFor(() => expect(screen.getByText('暂无通知')).toBeInTheDocument());
   });
 
   it('展开后列出未读条目，点击条目调用 read', async () => {
     const provider = fakeProvider(1, [{ id: 7, title: '有新审批', content: '采购单待处理', time: '2026-10-24' }]);
-    render(<NotificationBell provider={provider} pollInterval={60_000} />);
+    render(<MemoryRouter><NotificationBell provider={provider} pollInterval={60_000} /></MemoryRouter>);
     await waitFor(() => expect(screen.getByText('1')).toBeInTheDocument());
 
     fireEvent.click(screen.getByRole('button', { name: /通知/ }));
@@ -61,7 +62,7 @@ describe('NotificationBell 通知铃铛', () => {
       { id: 1, title: 'A' },
       { id: 2, title: 'B' },
     ]);
-    render(<NotificationBell provider={provider} pollInterval={60_000} />);
+    render(<MemoryRouter><NotificationBell provider={provider} pollInterval={60_000} /></MemoryRouter>);
     await waitFor(() => expect(screen.getByText('2')).toBeInTheDocument());
 
     fireEvent.click(screen.getByRole('button', { name: /通知/ }));
@@ -77,7 +78,7 @@ describe('NotificationBell 通知铃铛', () => {
       read: vi.fn(),
       readAll: vi.fn(),
     };
-    render(<NotificationBell provider={provider} pollInterval={0} />);
+    render(<MemoryRouter><NotificationBell provider={provider} pollInterval={0} /></MemoryRouter>);
     fireEvent.click(screen.getByRole('button', { name: /通知/ }));
     await waitFor(() => expect(screen.getByText('暂无通知')).toBeInTheDocument());
   });

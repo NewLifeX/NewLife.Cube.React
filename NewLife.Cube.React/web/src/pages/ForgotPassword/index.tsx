@@ -1,17 +1,19 @@
 /**
- * 忘记密码页（对齐 Vue 皮肤忘记密码流程）
+ * 忘记密码页（对齐 Vue 皮肤忘记密码流程，A-03）
  *
- * 流程：输入邮箱/手机号 → 发送验证码 → 输入验证码 + 新密码 → 重置 → 跳登录。
+ * 流程：输入邮箱/手机号 → 按账号格式自动选择短信或邮件渠道发送验证码 →
+ * 输入验证码 + 新密码 → 重置 → 跳登录（两步重置）。
  * 使用 @newlifex/cube/zustand 的 ForgotPassword store。
  */
-import { useEffect, useState } from 'react';
-import { Alert, App, Button, Form, Input, Radio } from 'antd';
+import { useEffect, useMemo, useState } from 'react';
+import { Alert, App, Button, Form, Input, Tag } from 'antd';
 import { LockOutlined, MailOutlined, MobileOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import AuthLayout from '@/components/auth/AuthLayout';
 import { createZustandForgotPasswordStore } from '@newlifex/cube/zustand';
 import { api } from '@/api';
 import { t } from '@/i18n';
+import { detectAccountChannel } from '@/utils/accountChannel';
 
 const useForgotStore = createZustandForgotPasswordStore(api);
 
@@ -19,9 +21,13 @@ export default function ForgotPasswordPage() {
   const { message } = App.useApp();
   const [form] = Form.useForm();
   const navigate = useNavigate();
-  const [channel, setChannel] = useState<'mail' | 'sms'>('mail');
   const [step, setStep] = useState<'input' | 'reset'>('input');
   const [account, setAccount] = useState('');
+  // 渠道由账号格式自动判定（A-03）；用户仍可手动切换以应对非标准账号
+  const [override, setOverride] = useState<'mail' | 'sms' | null>(null);
+  const accountValue = Form.useWatch('account', form) as string | undefined;
+  const detected = useMemo(() => detectAccountChannel(accountValue ?? ''), [accountValue]);
+  const channel: 'mail' | 'sms' = override ?? detected ?? 'mail';
 
   const sending = useForgotStore((s) => s.sending);
   const submitting = useForgotStore((s) => s.submitting);
@@ -34,8 +40,13 @@ export default function ForgotPasswordPage() {
 
   const handleSendCode = async () => {
     const values = await form.validateFields(['account']);
+    const mode = override ?? detectAccountChannel(values.account);
+    if (!mode) {
+      message.error(t('请输入正确的邮箱或手机号'));
+      return;
+    }
     setAccount(values.account);
-    const ok = await useForgotStore.getState().sendCode(values.account, channel);
+    const ok = await useForgotStore.getState().sendCode(values.account, mode);
     if (ok) {
       setStep('reset');
       message.success(t('验证码已发送'));
@@ -74,24 +85,44 @@ export default function ForgotPasswordPage() {
       <Form form={form} layout="vertical" requiredMark={false} onFinish={() => void (step === 'input' ? handleSendCode() : handleReset())}>
         {step === 'input' && (
           <>
-            <Form.Item label={t('找回渠道')}>
-              <Radio.Group value={channel} onChange={(e) => setChannel(e.target.value)}>
-                <Radio.Button value="mail">{t('邮箱')}</Radio.Button>
-                <Radio.Button value="sms">{t('手机')}</Radio.Button>
-              </Radio.Group>
-            </Form.Item>
             <Form.Item
               name="account"
-              label={channel === 'mail' ? t('邮箱') : t('手机号')}
-              rules={[
-                { required: true, message: t('请输入') },
-                channel === 'mail'
-                  ? { type: 'email', message: t('邮箱格式不正确') }
-                  : { pattern: /^1\d{10}$/, message: t('手机号格式不正确') },
-              ]}
+              label={t('账号')}
+              extra={
+                detected ? (
+                  <span className="cube-auth-channel-hint">
+                    {t('已识别为{{channel}}', { channel: detected === 'mail' ? t('邮箱') : t('手机号') })}
+                    <Tag color="blue" style={{ marginLeft: 6 }}>
+                      {detected === 'mail' ? t('邮件找回') : t('短信找回')}
+                    </Tag>
+                  </span>
+                ) : (
+                  <span className="cube-auth-channel-hint">{t('支持邮箱或手机号，系统自动识别发送渠道')}</span>
+                )
+              }
+              rules={[{ required: true, message: t('请输入') }]}
             >
-              <Input size="large" placeholder={channel === 'mail' ? t('请输入邮箱') : t('请输入手机号')} />
+              <Input size="large" placeholder={t('请输入邮箱或手机号')} autoComplete="username" />
             </Form.Item>
+            <div className="cube-auth-channel-switch">
+              <span>{t('发送渠道')}</span>
+              <Button
+                size="small"
+                type={channel === 'mail' ? 'primary' : 'default'}
+                onClick={() => setOverride('mail')}
+                icon={<MailOutlined />}
+              >
+                {t('邮件')}
+              </Button>
+              <Button
+                size="small"
+                type={channel === 'sms' ? 'primary' : 'default'}
+                onClick={() => setOverride('sms')}
+                icon={<MobileOutlined />}
+              >
+                {t('短信')}
+              </Button>
+            </div>
             <Button type="primary" block size="large" htmlType="submit" loading={sending}>
               {countdown > 0 ? t('{{count}}s 后重发', { count: countdown }) : t('发送验证码')}
             </Button>

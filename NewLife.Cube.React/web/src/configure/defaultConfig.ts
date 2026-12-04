@@ -34,7 +34,7 @@ export const defaultConfig: CubeConfig = {
         show: true,
         collapsible: true,
         defaultCollapsed: false,
-        width: 220,
+        width: 240,
         collapsedWidth: 64,
         theme: 'light',
       },
@@ -56,7 +56,7 @@ export const defaultConfig: CubeConfig = {
     visibleField: 'visible',
   },
   theme: {
-    defaultMode: 'dark',
+    defaultMode: 'light',
     primaryColor: '#1677ff',
   },
 };

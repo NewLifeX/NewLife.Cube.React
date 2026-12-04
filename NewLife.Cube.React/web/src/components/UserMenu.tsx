@@ -7,7 +7,7 @@
  */
 import { useState } from 'react';
 import { App, Avatar, Dropdown, type MenuProps } from 'antd';
-import { ApartmentOutlined, LogoutOutlined, SafetyOutlined, UserOutlined } from '@ant-design/icons';
+import { ApartmentOutlined, FolderOpenOutlined, HomeOutlined, LogoutOutlined, NotificationOutlined, SafetyOutlined, UserOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { useUserStore, logoutAndRedirect } from '@/stores/user';
 import { api } from '@/api';
@@ -72,6 +72,12 @@ export default function UserMenu() {
 
   items.push(
     {
+      key: 'workbench',
+      icon: <HomeOutlined />,
+      label: t('工作台'),
+      onClick: () => navigate('/'),
+    },
+    {
       key: 'profile',
       icon: <UserOutlined />,
       label: t('个人中心'),
@@ -83,6 +89,23 @@ export default function UserMenu() {
       label: t('安全中心'),
       onClick: () => navigate('/profile/security'),
     },
+    ...(userInfo?.isSystemAdmin
+      ? [
+          { type: 'divider' as const },
+          {
+            key: 'files',
+            icon: <FolderOpenOutlined />,
+            label: t('文件管理'),
+            onClick: () => navigate('/Admin/File'),
+          },
+          {
+            key: 'notification-send',
+            icon: <NotificationOutlined />,
+            label: t('通知发送'),
+            onClick: () => navigate('/Admin/NotificationSend'),
+          },
+        ]
+      : []),
     { type: 'divider' },
     {
       key: 'logout',

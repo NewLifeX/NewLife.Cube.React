@@ -40,6 +40,7 @@ import {
   FileExcelOutlined,
   FileImageOutlined,
   FilePdfOutlined,
+  FileSearchOutlined,
   FileTextOutlined,
   FileZipOutlined,
   FilterOutlined,
@@ -47,6 +48,7 @@ import {
   FolderOutlined,
   FolderOpenOutlined,
   FundOutlined,
+  HistoryOutlined,
   HomeOutlined,
   IdcardOutlined,
   InboxOutlined,
@@ -60,6 +62,7 @@ import {
   MenuUnfoldOutlined,
   MessageOutlined,
   MobileOutlined,
+  OrderedListOutlined,
   PaperClipOutlined,
   PayCircleOutlined,
   PhoneOutlined,
@@ -74,6 +77,7 @@ import {
   SaveOutlined,
   SearchOutlined,
   SettingOutlined,
+  ScheduleOutlined,
   ShareAltOutlined,
   ShoppingCartOutlined,
   ShoppingOutlined,
@@ -95,6 +99,7 @@ import {
   ZoomInOutlined,
   ZoomOutOutlined,
   QuestionCircleOutlined,
+  AppstoreAddOutlined,
 } from '@ant-design/icons';
 
 const ICON_MAP: Record<string, ReactNode> = {
@@ -174,21 +179,35 @@ const ICON_MAP: Record<string, ReactNode> = {
   'fa-tachometer': <DashboardOutlined />,
 
   // ===== Element Plus 风格（Vue/ElementUI 皮肤时代，数据库当前标准） =====
-  Monitor: <DesktopOutlined />,
-  User: <UserOutlined />,
-  UserFilled: <UserOutlined />,
-  CirclePlus: <PlusCircleOutlined />,
-  Operation: <ControlOutlined />,
-  Menu: <MenuOutlined />,
-  Avatar: <IdcardOutlined />,
-  Timer: <FieldTimeOutlined />,
-  Tools: <ToolOutlined />,
-  DataBoard: <DashboardOutlined />,
-  Odometer: <DashboardOutlined />,
-  DataLine: <LineChartOutlined />,
-  Star: <StarOutlined />,
-  Document: <FileTextOutlined />,
-  Clock: <FieldTimeOutlined />,
+  monitor: <DesktopOutlined />,
+  // 部门与用户必须区分：用户用单人、部门用多人
+  userfilled: <TeamOutlined />,
+  circleplus: <SafetyOutlined />,
+  operation: <ControlOutlined />,
+  avatar: <IdcardOutlined />,
+  timer: <HistoryOutlined />,
+  tools: <ToolOutlined />,
+  // 数据库（Db）> 数据看板，避免与「魔方管理」的仪表盘图标重复
+  databoard: <DatabaseOutlined />,
+  odometer: <DashboardOutlined />,
+  dataline: <EnvironmentOutlined />,
+  star: <StarOutlined />,
+  document: <FileTextOutlined />,
+  clock: <FieldTimeOutlined />,
+  homefilled: <HomeOutlined />,
+  files: <FolderOutlined />,
+  // 实体语义名（后端可直接下发实体名作图标名）
+  role: <SafetyOutlined />,
+  log: <FileSearchOutlined />,
+  db: <DatabaseOutlined />,
+  lov: <OrderedListOutlined />,
+  area: <EnvironmentOutlined />,
+  app: <AppstoreOutlined />,
+  attachment: <PaperClipOutlined />,
+  cron: <ScheduleOutlined />,
+  cronjob: <ScheduleOutlined />,
+  widget: <AppstoreAddOutlined />,
+  tenant: <BankOutlined />,
   Setting: <SettingOutlined />,
   Goods: <ShoppingOutlined />,
   ShoppingCart: <ShoppingCartOutlined />,
@@ -304,6 +323,11 @@ const ICON_MAP: Record<string, ReactNode> = {
   ClockFilled: <FieldTimeOutlined />,
 };
 
+/** 大小写不敏感索引：`Monitor` / `monitor` 都能命中 */
+const ICON_INDEX: Record<string, ReactNode> = Object.fromEntries(
+  Object.entries(ICON_MAP).map(([key, node]) => [key.toLowerCase(), node]),
+);
+
 /** 动态解析 antd 图标名（如 "TableOutlined" / "UserOutlined"），需在下方显式登记 */
 const DYNAMIC_ICONS: Record<string, ReactNode> = {
   TableOutlined: <TableOutlined />,
@@ -395,24 +419,32 @@ const DYNAMIC_ICONS: Record<string, ReactNode> = {
  * 将后端图标字符串转为 antd 图标节点
  *
  * 兼容三套命名（FontAwesome / Element Plus / antd Outlined），未命中返回默认图标。
+ * 传入 `alias` 时，`icon` 未命中会继续用 `alias`（通常是菜单实体名）解析，避免整列落到同一个兜底图标。
  *
  * @param icon 图标字符串（如 fa-table / Monitor / UserOutlined）
+ * @param alias 备用名称（如菜单实体名 Widget / CronJob）
  * @returns 图标节点，未命中返回默认图标
  */
-export function resolveIcon(icon?: string): ReactNode {
-  if (!icon) return <MenuOutlined />;
+export function resolveIcon(icon?: string, alias?: string): ReactNode {
+  const mapped = lookupIcon(icon) ?? lookupIcon(alias);
+  return mapped ?? <QuestionCircleOutlined />;
+}
+
+/** 单次图标查找；未命中返回 null */
+function lookupIcon(icon?: string): ReactNode | null {
+  if (!icon) return null;
   const key = icon.trim();
   const lower = key.toLowerCase();
 
-  // 1. 精确映射表（Element Plus / FontAwesome / 简单名）
-  const mapped = ICON_MAP[key] ?? ICON_MAP[lower];
+  // 1. 精确映射表（Element Plus / FontAwesome / 简单名），大小写不敏感
+  const mapped = ICON_MAP[key] ?? ICON_INDEX[lower];
   if (mapped) return mapped;
 
   // 2. 动态解析 antd 图标名（如 "UserOutlined"、"FolderOutlined"）
   const dyn = DYNAMIC_ICONS[key];
   if (dyn) return dyn;
 
-  return <QuestionCircleOutlined />;
+  return null;
 }
 
 export default resolveIcon;

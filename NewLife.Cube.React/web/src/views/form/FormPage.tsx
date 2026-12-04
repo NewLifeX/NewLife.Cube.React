@@ -25,6 +25,9 @@ import { routeToApiPrefix, getValueByKey, setValueByKey } from '@/utils/url';
 import { toFieldMeta, type FieldMeta } from '@/types/field';
 import { usePageStore } from '@/hooks/usePageStore';
 import { useAiFillForm } from '@/hooks/useAiFillForm';
+import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
+import { subscribeFieldErrors } from '@/utils/fieldErrors';
+import { applyFieldErrors } from '@/utils/formErrors';
 
 export interface FormPageProps {
   title?: string;
@@ -52,6 +55,9 @@ export default function FormPage({ title }: FormPageProps) {
 
   const [detailLoading, setDetailLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  // 是否有未保存修改（D-04：离开确认 + 浏览器关闭确认）
+  const [dirty, setDirty] = useState(false);
+  useUnsavedChanges(dirty);
   // 编辑回填的原始详情，提交时用于计算变更字段（后端 PUT 为部分更新）
   const detailRef = useRef<Record<string, unknown> | null>(null);
 
@@ -120,6 +126,13 @@ export default function FormPage({ title }: FormPageProps) {
     if (Object.keys(defaults).length) form.setFieldsValue(defaults);
   }, [isEdit, metas, pagePreset, form]);
 
+  // 字段元数据就绪后的字段级错误订阅：后端 fieldErrors 就地显示到字段下方
+  useEffect(() => {
+    return subscribeFieldErrors((errors) => {
+      applyFieldErrors(form, metas, errors);
+    });
+  }, [form, metas]);
+
   const handleSubmit = async () => {
     try {
       const values = await form.validateFields();
@@ -146,7 +159,9 @@ export default function FormPage({ title }: FormPageProps) {
         await store.getState().add(model);
       }
       message.success(isEdit ? t('更新成功') : t('新增成功'));
-      navigate(-1);
+      setDirty(false);
+      // 等一帧再导航：让未保存守卫读到 dirty=false，避免保存成功后仍弹「放弃修改」
+      window.setTimeout(() => navigate(-1), 0);
     } catch (err) {
       if ((err as Error)?.message && !(err as Error)?.message.includes('validateFields')) {
         message.error((err as Error).message);
@@ -168,7 +183,7 @@ export default function FormPage({ title }: FormPageProps) {
       size="small"
     >
       <Spin spinning={detailLoading || formLoading}>
-        <Form form={form} layout="vertical" requiredMark={false} style={{ maxWidth: 900 }}>
+        <Form form={form} layout="vertical" requiredMark={false} style={{ maxWidth: 1040 }} onValuesChange={() => setDirty(true)}>
           {layout.mode === 'tabs' && groups ? (
             <Tabs
               items={groups.map((g) => ({

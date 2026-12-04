@@ -4,7 +4,7 @@
  * 依据 FieldMapping 渲染 FieldControl，提交时 serializeSubmitModel 序列化。
  * 编辑模式自动回填行数据（mapDataToFormValues 按字段名大小写不敏感匹配，布尔串转布尔、多选转数组）。
  */
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { App, Form, Modal, Row, Tabs } from 'antd';
 import FormFieldItem from './FormFieldItem';
 import {
@@ -21,6 +21,8 @@ import { toFieldMeta, type FieldMeta } from '@/types/field';
 import { getValueByKey, setValueByKey } from '@/utils/url';
 import type { FieldMapping, PagePreset } from '@newlifex/cube';
 import { useAiFillForm } from '@/hooks/useAiFillForm';
+import { subscribeFieldErrors } from '@/utils/fieldErrors';
+import { applyFieldErrors } from '@/utils/formErrors';
 
 export interface FormDialogProps {
   open: boolean;
@@ -49,8 +51,10 @@ export default function FormDialog({
   onCancel,
   formPreset,
 }: FormDialogProps) {
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const [form] = Form.useForm();
+  // 是否有未保存修改（关闭弹窗时二次确认）
+  const [dirty, setDirty] = useState(false);
   // AI 填表：弹窗打开时监听 AiAssistant 派发的 cube:ai-fill-form 事件
   useAiFillForm(form, open);
 
@@ -82,6 +86,7 @@ export default function FormDialog({
   useEffect(() => {
     if (!open) return;
     form.resetFields();
+    setDirty(false);
     if (mode === 'edit' && row) {
       // 后端 camelCase 数据 → 表单字段名（PascalCase）大小写不敏感回填
       const values = mapDataToFormValues(row, fields.map((f) => toFieldMeta(f.field)));
@@ -124,6 +129,29 @@ export default function FormDialog({
     }
   };
 
+  // 后端字段级错误就地显示（D-04）
+  useEffect(() => {
+    if (!open) return;
+    return subscribeFieldErrors((errors) => {
+      applyFieldErrors(form, metas, errors);
+    });
+  }, [open, form, metas]);
+
+  const handleCancel = () => {
+    if (!dirty) {
+      onCancel?.();
+      return;
+    }
+    modal.confirm({
+      title: t('有未保存的修改'),
+      content: t('离开后修改的内容将丢失，确定离开吗？'),
+      okText: t('放弃修改'),
+      cancelText: t('继续编辑'),
+      okButtonProps: { danger: true },
+      onOk: () => onCancel?.(),
+    });
+  };
+
   // 上传关联的主记录主键（编辑模式从行数据按主键字段名取值，避免假设主键是行对象首字段）
   const recordId =
     mode === 'edit' && row
@@ -151,16 +179,17 @@ export default function FormDialog({
       open={open}
       title={title}
       onOk={() => void handleOk()}
-      onCancel={onCancel}
+      onCancel={handleCancel}
       confirmLoading={submitting}
       okText={t('保存')}
       cancelText={t('取消')}
-      width={800}
+      width={1040}
+      style={{ maxWidth: '92vw', top: 24 }}
       destroyOnHidden
       // 高度自适应：内容少时模态窗贴合内容，接近视口上限才出现滚动条；overflowX 兜底横向溢出
-      styles={{ body: { maxHeight: 'calc(100vh - 240px)', overflowY: 'auto', overflowX: 'hidden' } }}
+      styles={{ body: { maxHeight: 'calc(100vh - 200px)', overflowY: 'auto', overflowX: 'hidden' } }}
     >
-      <Form form={form} layout="vertical" requiredMark={false} style={{ marginTop: 16 }}>
+      <Form form={form} layout="vertical" requiredMark={false} style={{ marginTop: 16 }} onValuesChange={() => setDirty(true)}>
         {layout.mode === 'tabs' && groups ? (
           <Tabs
             items={groups.map((g) => ({

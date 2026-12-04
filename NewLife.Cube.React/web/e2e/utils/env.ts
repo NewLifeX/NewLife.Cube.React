@@ -24,11 +24,12 @@ export const ALT_USER = process.env.E2E_ALT_USER || ADMIN_USER;
 /** 副账号口令 */
 export const ALT_PASS = process.env.E2E_ALT_PASS || ADMIN_PASS;
 
-// 未配副账号时明确告警：重新登录/登出会吊销共享令牌，并行跑全量时其它 spec 会随机 401
+// 副账号默认回退主账号：playwright.config.ts 已把「重新登录/登出」的 spec 放到最后的 session project，
+// 因此默认单机回归可稳定通过；如需与其它套件并行共用同一宿主，请配置独立副账号。
 if (ALT_USER === ADMIN_USER) {
-  console.warn(
-    '[e2e] 未配置 E2E_ALT_USER/E2E_ALT_PASS，副账号回退主账号——凡是重新登录/登出的用例都会吊销共享令牌，' +
-      '全量并行可能出现随机 401；请配置独立副账号（见 web/README.md 测试说明）。',
+  console.info(
+    '[e2e] 副账号回退主账号（E2E_ALT_USER 未配置）：重新登录的用例已隔离到 session project 最后执行；' +
+      '若要与其它套件并行共用同一宿主，请配置 E2E_ALT_USER/E2E_ALT_PASS（见 web/README.md 测试说明）。',
   );
 }
 

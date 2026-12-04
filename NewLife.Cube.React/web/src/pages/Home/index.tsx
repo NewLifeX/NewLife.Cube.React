@@ -20,6 +20,7 @@ import {
   MoreOutlined,
   ReloadOutlined,
   RiseOutlined,
+  RobotOutlined,
   TeamOutlined,
   UndoOutlined,
   UserOutlined,
@@ -52,6 +53,8 @@ import {
   type DashboardWidget,
 } from '@/hooks/useDashboard';
 import { resolveIcon } from '@/utils/icon';
+import AiDiagnose from '@/components/ai/AiDiagnose';
+import PageHeader from '@/components/PageHeader';
 
 /** KPI 语义名 → 图标（MVC Widget 部件名优先，兼容旧语义名降级数据） */
 const KPI_ICONS: Record<string, ReactNode> = {
@@ -174,6 +177,10 @@ export default function HomePage() {
   const navigate = useNavigate();
   const userInfo = useUserStore((s) => s.userInfo);
   const siteName = useSiteStore((s) => s.config?.name);
+  const siteAiEnabled = useSiteStore((s) => s.config?.features?.ai?.enabled);
+  // AI 诊断抽屉（E-03）：仅系统管理员可用；站点 AI 能力明确关闭时隐藏入口
+  const [diagnoseOpen, setDiagnoseOpen] = useState(false);
+  const canDiagnose = userInfo?.isSystemAdmin === true && siteAiEnabled !== false;
   const { data: wb, reload: reloadWb, pollMonitor } = useDashboard();
   const [now, setNow] = useState(new Date());
   const chartRef = useRef<HTMLDivElement>(null);
@@ -794,6 +801,7 @@ export default function HomePage() {
 
   return (
     <div className="cube-home-page">
+      <PageHeader title={t('工作台')} />
       {/* 紧凑欢迎横幅（对齐 MVC wb-banner） */}
       <div className="cube-home-banner">
         <div className="cube-home-banner-left">
@@ -811,6 +819,17 @@ export default function HomePage() {
           </div>
         </div>
         <div className="cube-home-banner-right">
+          {canDiagnose && (
+            <Button
+              type="text"
+              icon={<RobotOutlined />}
+              title={t('AI 诊断')}
+              aria-label={t('AI 诊断')}
+              onClick={() => setDiagnoseOpen(true)}
+            >
+              {t('AI 诊断')}
+            </Button>
+          )}
           <Button
             type="text"
             icon={<ReloadOutlined />}
@@ -882,6 +901,9 @@ export default function HomePage() {
           {dragKind === 'kpi' ? renderKpiInner(dragItem) : renderWidgetInner(dragItem)}
         </div>
       )}
+
+      {/* AI 系统诊断（E-03，仅系统管理员） */}
+      <AiDiagnose open={diagnoseOpen} onClose={() => setDiagnoseOpen(false)} />
     </div>
   );
 }

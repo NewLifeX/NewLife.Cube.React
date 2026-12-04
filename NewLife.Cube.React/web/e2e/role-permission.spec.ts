@@ -18,11 +18,11 @@ const TABLE_TIMEOUT = 15000;
 
 // ── 通用辅助 ─────────────────────────────────────────
 
-/** 新增测试角色（工具栏新增 → 填名称 → 保存） */
+/** 新增测试角色（页头新增 → 填名称 → 保存；工具栏不再重复主按钮） */
 async function createRole(page: Page, name: string) {
   await page.goto('/Admin/Role');
   await page.waitForSelector(ROW, { timeout: TABLE_TIMEOUT });
-  await page.locator('.cube-toolbar').getByRole('button', { name: /新\s*增/ }).click();
+  await page.locator('.cube-page-head').getByRole('button', { name: /新\s*增/ }).click();
   await expect(page.locator(MODAL)).toBeVisible({ timeout: 8000 });
   await page.locator(`${MODAL} input`).first().fill(name);
   await page.getByRole('button', { name: /保\s*存/ }).click();

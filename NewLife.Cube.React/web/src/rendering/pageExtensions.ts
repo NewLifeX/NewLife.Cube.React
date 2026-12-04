@@ -82,6 +82,8 @@ export interface PageExtension {
   toolbarExtra?: (ctx: PageExtensionContext) => ReactNode;
   /** 行操作追加（渲染在编辑按钮左侧） */
   rowActions?: (ctx: PageExtensionContext & { row: Record<string, unknown> }) => RowActionExtension[];
+  /** 行样式类（行底色/警示行等），返回值追加到 antd Table rowClassName */
+  rowClassName?: (row: Record<string, unknown>, index: number) => string;
   /** 表单体替换（返回非空时替代默认 FormDialog 内容） */
   renderForm?: (ctx: PageFormContext) => ReactNode;
 }

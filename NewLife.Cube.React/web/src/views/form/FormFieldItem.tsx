@@ -72,6 +72,11 @@ export default function FormFieldItem({ field, apiPrefix, recordId, columns = 2,
   const allValues = Form.useWatch([], form) as Record<string, unknown> | undefined;
   const parentValue = field.parentField && allValues ? allValues[field.parentField] : undefined;
   const span = fullWidth ? 24 : Math.floor(24 / columns);
+  // 响应式栅格（B-09/B-10）：手机单列、平板两列、≥1200 三列（对齐设计稿"三列栅格"）
+  const wideSpan = fullWidth ? 24 : Math.floor(24 / Math.max(columns, 3));
+  const colProps = fullWidth
+    ? { xs: 24, sm: 24, md: 24 }
+    : { xs: 24, sm: columns > 1 ? 12 : 24, md: span, lg: span, xl: wideSpan };
 
   // antd6 风格：标签一行 + 控件一行，注释小字跟在标签后（descMode=1）或问号图标悬浮（descMode=2）
   if (formStyle === 'vertical') {
@@ -85,7 +90,7 @@ export default function FormFieldItem({ field, apiPrefix, recordId, columns = 2,
         displayName
       );
     return (
-      <Col span={span}>
+      <Col {...colProps}>
         <Form.Item
           name={mapValueKey(field)}
           label={labelNode}
@@ -109,7 +114,7 @@ export default function FormFieldItem({ field, apiPrefix, recordId, columns = 2,
     .join(' ');
 
   return (
-    <Col span={span}>
+    <Col {...colProps}>
       <div className={cls}>
         <label className="cube-form-inline-label" title={displayName}>
           {displayName}

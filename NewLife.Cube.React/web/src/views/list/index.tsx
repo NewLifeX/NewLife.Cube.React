@@ -21,9 +21,10 @@ import ConfigPage from '@/views/config/ConfigPage';
 import DbPage from '@/views/db/DbPage';
 import WidgetPage from '@/views/widget/WidgetPage';
 import AreaPage from '@/views/area/AreaPage';
-import ViewTracePage from '@/views/viewtrace/ViewTracePage';
 import ServerInfoPage from '@/views/serverinfo/ServerInfoPage';
 import LovPage from '@/views/lov/LovPage';
+import FilePage from '@/views/file/FilePage';
+import NotificationSendPage from '@/views/notificationsend/NotificationSendPage';
 
 /** 页面种类：探测中 / 实体页 / 非实体页（配置或特殊页） */
 type PageKind = 'probe' | 'entity' | 'special';
@@ -68,14 +69,17 @@ export default function DefaultListPage() {
     if (type.toLowerCase().endsWith('/cube/widget') || type.toLowerCase().endsWith('/widget')) {
       return <WidgetPage type={type} />;
     }
-    if (type.toLowerCase().endsWith('/cube/viewtrace') || type.toLowerCase().endsWith('/viewtrace')) {
-      return <ViewTracePage type={type} />;
-    }
     if (type.toLowerCase().endsWith('/index/main')) {
       return <ServerInfoPage />;
     }
     if (type.toLowerCase().endsWith('/admin/lov')) {
       return <LovPage type={type} />;
+    }
+    if (type.toLowerCase().endsWith('/admin/file')) {
+      return <FilePage type={type} />;
+    }
+    if (type.toLowerCase().endsWith('/admin/notificationsend')) {
+      return <NotificationSendPage type={type} />;
     }
     return <ConfigPage type={type} />;
   }

@@ -5,7 +5,7 @@
  * 使用 @newlifex/cube/zustand 的注册 store。
  */
 import { useEffect, useState } from 'react';
-import { App, Button, Form, Input, Space } from 'antd';
+import { Alert, App, Button, Form, Input, Space } from 'antd';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { createZustandRegisterStore } from '@newlifex/cube/zustand';
 import { api } from '@/api';
@@ -14,7 +14,7 @@ import { useMenuStore } from '@/stores/menu';
 import { getConfig } from '@/configure';
 import { t } from '@/i18n';
 import { useCaptcha } from '@/hooks/useLoginConfig';
-import type { LoginConfig } from '@newlifex/cube';
+import type { LoginConfig, OAuthPendingInfo } from '@newlifex/cube';
 
 const useRegisterStore = createZustandRegisterStore(api);
 
@@ -30,24 +30,31 @@ export default function RegisterPanel({ config, onBack }: RegisterPanelProps) {
   const [params] = useSearchParams();
   const register = config.register;
   const { captcha, refresh } = useCaptcha(!!register?.captcha);
-  const [category, setCategory] = useState<'password' | 'mobile' | 'mail'>('password');
+  // 首选注册方式：按 register.* 能力开关决定（A-02），无密码能力时自动落到手机/邮箱
+  const [category, setCategory] = useState<'password' | 'mobile' | 'mail'>(
+    register?.password !== false ? 'password' : register?.sms ? 'mobile' : register?.mail ? 'mail' : 'password',
+  );
+  const [oauthPending, setOauthPending] = useState<OAuthPendingInfo | null>(null);
+  // 注册成功但未自动登录（需要激活）时展示待激活提示（A-02）
+  const [pendingActivation, setPendingActivation] = useState<{ account: string } | null>(null);
   const { redirectKey } = getConfig().auth;
   const redirect = params.get(redirectKey) || params.get('redirect') || '/';
+  const oauthToken = params.get('oauthToken') || '';
 
   const sending = useRegisterStore((s) => s.sending);
   const submitting = useRegisterStore((s) => s.submitting);
   const countdown = useRegisterStore((s) => s.countdown);
   const error = useRegisterStore((s) => s.error);
 
-  // OAuth 预填
+  // OAuth 回跳注册（A-06）：预填第三方返回的用户名/邮箱/手机，提交时携带 oauthToken + category=oauth
   useEffect(() => {
-    const token = params.get('oauthToken');
-    if (token) {
+    if (oauthToken) {
       useRegisterStore
         .getState()
-        .loadOAuthPendingInfo(token)
+        .loadOAuthPendingInfo(oauthToken)
         .then((info) => {
           if (!info) return;
+          setOauthPending(info);
           form.setFieldsValue({
             username: info.username,
             email: info.email,
@@ -67,6 +74,9 @@ export default function RegisterPanel({ config, onBack }: RegisterPanelProps) {
   const canPassword = register?.password !== false;
   const canSms = !!register?.sms;
   const canMail = !!register?.mail;
+  // 注册后必须激活邮箱/手机时，对应字段强制填写（A-02）
+  const requireMail = !!register?.requireMailVerify;
+  const requireMobile = !!register?.requireMobileVerify;
 
   const sendCode = async (channel: 'mobile' | 'mail') => {
     const values = await form.validateFields([channel === 'mobile' ? 'mobile' : 'email']);
@@ -82,25 +92,61 @@ export default function RegisterPanel({ config, onBack }: RegisterPanelProps) {
     const values = await form.validateFields();
     const payload = { ...values, confirmPassword: undefined };
     let ok: boolean;
-    if (category === 'mobile') ok = await useRegisterStore.getState().registerByPhone(payload);
+    if (oauthToken) {
+      // OAuth 回跳注册：category=oauth + oauthToken 绑定第三方账号
+      ok = await useRegisterStore.getState().registerByOAuth({ ...payload, oauthToken } as never);
+    } else if (category === 'mobile') ok = await useRegisterStore.getState().registerByPhone(payload);
     else if (category === 'mail') ok = await useRegisterStore.getState().registerByEmail(payload);
     else ok = await useRegisterStore.getState().registerByPassword(payload);
     if (ok) {
-      // 注册成功：写 token（AuthLogic.register 已写）或提示激活
-      message.success(t('注册成功'));
-      // 若已自动登录，跳转
+      // 注册成功：已自动登录则直接进入系统；否则提示待激活（不静默返回登录页）
       if (api.tokenManager.getToken()) {
+        message.success(t('注册成功'));
         useUserStore.getState().fetchUserInfo().catch(() => {});
         useUserStore.getState().fetchMenus().then((menus) => useMenuStore.getState().setFlatMenus(menus)).catch(() => {});
         navigate(redirect);
       } else {
-        onBack();
+        const account = values.mobile || values.email || values.username || '';
+        setPendingActivation({ account });
+        message.success(t('注册成功，请先激活账号'));
       }
     }
   };
 
+  // 注册成功待激活：给出明确下一步（去激活页 / 返回登录）
+  if (pendingActivation) {
+    return (
+      <div className="cube-auth-status-list">
+        <Alert
+          type="success"
+          showIcon
+          message={t('注册成功')}
+          description={t('账号注册成功，请先通过邮箱或手机验证码激活后再登录。')}
+        />
+        <Alert type="info" showIcon message={t('待激活账号：{{account}}', { account: pendingActivation.account || '—' })} />
+        <Button type="primary" block size="large" onClick={() => navigate(`/activate?account=${encodeURIComponent(pendingActivation.account)}`)}>
+          {t('去激活')}
+        </Button>
+        <Button block onClick={onBack}>
+          {t('返回登录')}
+        </Button>
+      </div>
+    );
+  }
+
   return (
     <Form form={form} layout="vertical" requiredMark={false} style={{ maxWidth: 380, margin: '0 auto' }} onFinish={() => void handleSubmit()}>
+      {oauthPending && (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 12 }}
+          message={t('第三方账号注册')}
+          description={t('已从 {{provider}} 获取账号信息，确认后将绑定并创建账号。', {
+            provider: oauthPending.provider || t('第三方'),
+          })}
+        />
+      )}
       {/* 注册方式切换 */}
       {(canPassword || canSms || canMail) && (
         <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
@@ -128,12 +174,28 @@ export default function RegisterPanel({ config, onBack }: RegisterPanelProps) {
             <Input placeholder={t('请输入用户名')} autoComplete="username" />
           </Form.Item>
           {canMail && (
-            <Form.Item name="email" label={t('邮箱')} rules={[{ type: 'email', message: t('邮箱格式不正确') }]}>
+            <Form.Item
+              name="email"
+              label={t('邮箱')}
+              rules={[
+                { required: requireMail, message: t('请输入邮箱') },
+                { type: 'email', message: t('邮箱格式不正确') },
+              ]}
+              extra={requireMail ? <span className="cube-auth-channel-hint">{t('注册后需验证邮箱才能登录')}</span> : undefined}
+            >
               <Input placeholder={t('请输入邮箱')} />
             </Form.Item>
           )}
           {canSms && (
-            <Form.Item name="mobile" label={t('手机号')} rules={[{ pattern: /^1\d{10}$/, message: t('手机号格式不正确') }]}>
+            <Form.Item
+              name="mobile"
+              label={t('手机号')}
+              rules={[
+                { required: requireMobile, message: t('请输入手机号') },
+                { pattern: /^1\d{10}$/, message: t('手机号格式不正确') },
+              ]}
+              extra={requireMobile ? <span className="cube-auth-channel-hint">{t('注册后需验证手机才能登录')}</span> : undefined}
+            >
               <Input placeholder={t('请输入手机号')} />
             </Form.Item>
           )}

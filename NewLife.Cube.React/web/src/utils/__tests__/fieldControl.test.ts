@@ -319,6 +319,27 @@ describe('serializeSubmitModel 提交序列化', () => {
     const out = serializeSubmitModel({ roleIds: ['1', '2'] }, fields);
     expect(out).toEqual({ roleIds: '1,2' });
   });
+
+  it('数字下拉的字符串值还原为数字（枚举/数值列）', () => {
+    const fields = [
+      { name: 'Sex', typeName: 'SexKinds', dataSource: { 0: '未知', 1: '男', 2: '女' } },
+      { name: 'RoleId', typeName: 'Int32', dataSource: { 1: '管理员', 3: '普通用户' } },
+    ] as FieldMeta[];
+    const out = serializeSubmitModel({ Sex: '1', RoleId: '3' }, fields);
+    expect(out).toEqual({ Sex: 1, RoleId: 3 });
+  });
+
+  it('字符串列即使取值字典是数字键也保持字符串', () => {
+    const fields = [{ name: 'Code', typeName: 'String', dataSource: { 1: 'A' } }] as FieldMeta[];
+    expect(serializeSubmitModel({ Code: '1' }, fields).Code).toBe('1');
+  });
+
+  it('数字多选仍按字符串列合并为逗号分隔', () => {
+    const fields = [
+      { name: 'RoleIds', multiple: true, typeName: 'Int32', dataSource: { 1: '管理员', 3: '普通用户' } },
+    ] as FieldMeta[];
+    expect(serializeSubmitModel({ RoleIds: ['1', '3'] }, fields).RoleIds).toBe('1,3');
+  });
 });
 
 describe('pickChangedModel 编辑只提交变更字段', () => {

@@ -1,12 +1,13 @@
 /**
- * 表格列设置（齿轮按钮 + 弹层）
+ * 表格列设置（齿轮按钮 + 右侧抽屉，C-04）
  *
- * 勾选显示/隐藏列、上下调整顺序、恢复默认，持久化到浏览器 `localStorage`（按页面路径分桶）。
+ * 勾选显示/隐藏列、上下调整顺序、设置固定列（左/右），恢复默认，
+ * 持久化到浏览器 `localStorage`（按页面路径分桶）。
  * 呈现架构 §4.1 规则3：`/meta` 只给全量列与默认显隐，用户偏好存在浏览器并覆盖默认值；
  * 保存后由页面重新应用本地偏好，无需重取元数据。
  */
 import { useEffect, useState } from 'react';
-import { App, Button, Checkbox, Popover, Tooltip } from 'antd';
+import { App, Button, Checkbox, Drawer, Select, Tooltip } from 'antd';
 import { ArrowDownOutlined, ArrowUpOutlined, SettingOutlined } from '@ant-design/icons';
 import { t } from '@/i18n';
 import { toFieldMeta } from '@/types/field';
@@ -29,11 +30,15 @@ export function filterVisibleFields(fields: FieldMapping[]): FieldMapping[] {
   return fields.filter((f) => toFieldMeta(f.field).visible !== false);
 }
 
+/** 固定列侧 */
+type FixedSide = 'none' | 'left' | 'right';
+
 export default function ColumnSetting({ type, allFields, visibleFields, onChanged }: ColumnSettingProps) {
   const { message } = App.useApp();
   const [open, setOpen] = useState(false);
   const [order, setOrder] = useState<string[]>([]);
   const [hidden, setHidden] = useState<string[]>([]);
+  const [fixed, setFixed] = useState<Record<string, 'left' | 'right'>>({});
 
   // 打开面板时初始化本地状态：顺序 = 全量字段顺序；隐藏 = 全量 - 当前可见
   useEffect(() => {
@@ -68,6 +73,15 @@ export default function ColumnSetting({ type, allFields, visibleFields, onChange
     });
   };
 
+  const setFixedSide = (name: string, side: FixedSide) => {
+    setFixed((prev) => {
+      const next = { ...prev };
+      if (side === 'none') delete next[name];
+      else next[name] = side;
+      return next;
+    });
+  };
+
   const persist = (prefs: ColumnPrefs) => {
     saveColumnPrefs(type, prefs);
     message.success(t('列设置已保存'));
@@ -75,7 +89,7 @@ export default function ColumnSetting({ type, allFields, visibleFields, onChange
     onChanged();
   };
 
-  const handleSave = () => persist({ order, hidden });
+  const handleSave = () => persist({ order, hidden, fixed });
   const handleReset = () => {
     clearColumnPrefs(type);
     message.success(t('操作成功'));
@@ -84,42 +98,47 @@ export default function ColumnSetting({ type, allFields, visibleFields, onChange
   };
 
   const content = (
-    <div style={{ width: 300 }}>
-      <div style={{ marginBottom: 8, fontWeight: 600 }}>{t('列设置')}</div>
-      {list.length === 0 && <div style={{ color: '#999' }}>{t('无可用字段')}</div>}
-      {list.map(({ name, meta }, idx) => (
-        <div key={name} style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '2px 0' }}>
-          <Checkbox
-            checked={!hidden.includes(name)}
-            onChange={() => toggle(name)}
-            style={{ flex: 1, minWidth: 0 }}
-          >
-            <span
-              style={{ display: 'inline-block', maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', verticalAlign: 'middle' }}
-              title={meta!.displayName || name}
-            >
-              {meta!.displayName || name}
-            </span>
-          </Checkbox>
-          <Tooltip title={t('上移')}>
-            <Button type="text" size="small" icon={<ArrowUpOutlined />} disabled={idx === 0} onClick={() => move(name, -1)} />
-          </Tooltip>
-          <Tooltip title={t('下移')}>
-            <Button
-              type="text"
+    <div className="cube-column-setting">
+      <div className="cube-column-setting-hint">{t('勾选显示的列，拖动箭头调整顺序，可固定到左侧或右侧')}</div>
+      {list.length === 0 && <div style={{ color: 'var(--cube-text-muted)' }}>{t('无可用字段')}</div>}
+      {list.map(({ name, meta }, idx) => {
+        const side: FixedSide = fixed[name] ?? 'none';
+        return (
+          <div key={name} className="cube-column-setting-row">
+            <Checkbox checked={!hidden.includes(name)} onChange={() => toggle(name)} style={{ flex: 1, minWidth: 0 }}>
+              <span className="cube-column-setting-name" title={meta!.displayName || name}>
+                {meta!.displayName || name}
+              </span>
+            </Checkbox>
+            <Select
               size="small"
-              icon={<ArrowDownOutlined />}
-              disabled={idx === list.length - 1}
-              onClick={() => move(name, 1)}
+              value={side}
+              style={{ width: 78 }}
+              onChange={(v) => setFixedSide(name, v as FixedSide)}
+              options={[
+                { value: 'none', label: t('不固定') },
+                { value: 'left', label: t('固定左侧') },
+                { value: 'right', label: t('固定右侧') },
+              ]}
             />
-          </Tooltip>
-        </div>
-      ))}
-      <div style={{ marginTop: 8, display: 'flex', justifyContent: 'space-between' }}>
-        <Button size="small" onClick={handleReset}>
-          {t('恢复默认')}
-        </Button>
-        <Button type="primary" size="small" onClick={handleSave}>
+            <Tooltip title={t('上移')}>
+              <Button type="text" size="small" icon={<ArrowUpOutlined />} disabled={idx === 0} onClick={() => move(name, -1)} />
+            </Tooltip>
+            <Tooltip title={t('下移')}>
+              <Button
+                type="text"
+                size="small"
+                icon={<ArrowDownOutlined />}
+                disabled={idx === list.length - 1}
+                onClick={() => move(name, 1)}
+              />
+            </Tooltip>
+          </div>
+        );
+      })}
+      <div className="cube-column-setting-actions">
+        <Button onClick={handleReset}>{t('恢复默认')}</Button>
+        <Button type="primary" onClick={handleSave}>
           {t('保存')}
         </Button>
       </div>
@@ -127,10 +146,26 @@ export default function ColumnSetting({ type, allFields, visibleFields, onChange
   );
 
   return (
-    <Popover content={content} trigger="click" open={open} onOpenChange={setOpen} placement="bottomRight">
+    <>
       <Tooltip title={t('列设置')}>
-        <Button aria-label={t('列设置')} type="text" icon={<SettingOutlined />} />
+        <Button
+          aria-label={t('列设置')}
+          type="text"
+          icon={<SettingOutlined />}
+          onClick={() => setOpen(true)}
+          data-testid="column-setting-trigger"
+        />
       </Tooltip>
-    </Popover>
+      <Drawer
+        title={t('列设置')}
+        placement="right"
+        width={360}
+        open={open}
+        onClose={() => setOpen(false)}
+        className="cube-column-setting-drawer"
+      >
+        {content}
+      </Drawer>
+    </>
   );
 }

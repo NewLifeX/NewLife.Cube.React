@@ -2,11 +2,12 @@
  * 多标签 Store 单元测试
  */
 import { beforeEach, describe, expect, it } from 'vitest';
-import { useTabsStore } from '@/stores/tabs';
+import { TABS_STORAGE_KEY, useTabsStore } from '@/stores/tabs';
 
 describe('useTabsStore 多标签', () => {
   beforeEach(() => {
     useTabsStore.getState().reset();
+    sessionStorage.clear();
   });
 
   it('添加标签：不同路径追加', () => {
@@ -56,5 +57,28 @@ describe('useTabsStore 多标签', () => {
     const { tabs, activePath } = useTabsStore.getState();
     expect(tabs.map((t) => t.path)).toEqual(['/', '/Admin/Log']);
     expect(activePath).toBe('/Admin/Log');
+  });
+
+  it('固定首页不可关闭', () => {
+    useTabsStore.getState().addTab({ path: '/', title: '首页', closable: false, fixed: true });
+    const removed = useTabsStore.getState().removeTab('/');
+    expect(removed).toBeUndefined();
+    expect(useTabsStore.getState().tabs).toHaveLength(1);
+  });
+
+  it('标签写入 sessionStorage 供刷新恢复', () => {
+    useTabsStore.getState().addTab({ path: '/', title: '首页', closable: false, fixed: true });
+    useTabsStore.getState().addTab({ path: '/Admin/User', title: '用户', closable: true });
+    const saved = JSON.parse(sessionStorage.getItem(TABS_STORAGE_KEY) || '{}');
+    expect(saved.tabs.map((t: { path: string }) => t.path)).toEqual(['/', '/Admin/User']);
+    expect(saved.activePath).toBe('/Admin/User');
+  });
+
+  it('刷新当前标签递增刷新计数，用于重建页面内容', () => {
+    useTabsStore.getState().addTab({ path: '/Admin/User', title: '用户', closable: true });
+    expect(useTabsStore.getState().refreshKeys['/Admin/User']).toBeUndefined();
+    useTabsStore.getState().refreshTab();
+    useTabsStore.getState().refreshTab('/Admin/User');
+    expect(useTabsStore.getState().refreshKeys['/Admin/User']).toBe(2);
   });
 });

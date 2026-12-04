@@ -10,7 +10,6 @@
  * - /Cube/AppModule（应用插件）：Cube 6.17 已无 AppModuleController，菜单为历史数据
  * - /Cube/OrderManager（指令管理）：Cube 6.17 已无 OrderManagerController，菜单为历史数据
  * - /Admin/Index、/Admin/NotificationSend、/Admin/File：隐藏菜单，后端无对应 ConfigController
- * - /Cube/ViewTrace：后端未部署 ViewTraceController（viewtrace.spec 同款能力探测跳过）
  */
 import { expect, test } from '@playwright/test';
 

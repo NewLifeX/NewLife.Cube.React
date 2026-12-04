@@ -11,6 +11,7 @@
   --cube-primary: #1677ff;
   --cube-primary-strong: #0958d9;
   --cube-primary-soft: rgba(22, 119, 255, 0.08);
+  --cube-primary-border: #91caff;
   --cube-page-bg: #f5f5f5;
   --cube-shell-bg: #ffffff;
   --cube-auth-bg: #f5f5f5;
@@ -46,6 +47,7 @@ body[data-cube-mode='dark'] {
   --cube-primary: #1668dc;
   --cube-primary-strong: #3c89e8;
   --cube-primary-soft: rgba(22, 104, 220, 0.18);
+  --cube-primary-border: #15325b;
   --cube-page-bg: #000000;
   --cube-shell-bg: #141414;
   --cube-auth-bg: #000000;
@@ -61,6 +63,89 @@ body[data-cube-mode='dark'] {
   --cube-shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.4);
   --cube-scrollbar-thumb: #4a4f57;
   --cube-scrollbar-thumb-hover: #5d636c;
+}
+
+/* ============================================================
+   页面标题栏（对齐设计稿 page-head：标题 + 描述/权限位 + 页面级操作）
+   ============================================================ */
+.cube-page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.cube-page-head-main {
+  min-width: 0;
+}
+
+.cube-page-title {
+  margin: 0 0 2px;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--cube-text);
+}
+
+.cube-page-desc {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--cube-text-muted);
+}
+
+.cube-page-perms {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.cube-page-perms .cube-page-perm.ant-tag {
+  margin: 0;
+  font-size: 11px;
+  line-height: 18px;
+  padding-inline: 6px;
+  border-radius: 4px;
+  font-family: var(--cube-font-mono, ui-monospace, SFMono-Regular, Consolas, monospace);
+}
+
+.cube-page-perms .cube-page-perm:not(.is-on).ant-tag {
+  color: var(--cube-text-muted);
+  border-color: var(--cube-border-soft);
+  background: transparent;
+}
+
+/* 已授权权限位：浅蓝底 + 蓝边（对齐设计稿的弱化状态胶囊，不用实心主色压过标题） */
+.cube-page-perms .cube-page-perm.is-on.ant-tag {
+  color: var(--cube-primary-strong);
+  border-color: var(--cube-primary-border, #91caff);
+  background: var(--cube-primary-soft);
+}
+
+.cube-page-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  flex: none;
+}
+
+@media (max-width: 768px) {
+  .cube-page-head {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .cube-page-actions {
+    justify-content: flex-start;
+  }
 }
 
 /* ============================================================
@@ -539,9 +624,16 @@ select {
   padding-block: 10px !important;
 }
 
-/* 紧凑密度：单元格纵向 padding 收紧（对齐 MVC 4px/8px 的紧凑感，保留可读性） */
+/* 紧凑密度：单元格纵向 padding 收紧（对齐设计稿 44px 行高） */
 .ant-table-wrapper .ant-table-tbody > tr > td {
-  padding-block: 8px !important;
+  padding-block: 10px !important;
+}
+
+/* 列表头像：24px 圆形（设计稿表格密度），只收敛服务端 Avatar 图，不影响附件/图片字段 */
+.ant-table-wrapper .ant-table-tbody .cube-cell-activate > img[src*="Avatar"] {
+  width: 24px !important;
+  height: 24px !important;
+  border-radius: 50% !important;
 }
 
 /* 斑马纹：奇数行浅蓝灰底。注意 hover 规则必须在其后声明（同特异性时后者生效），
@@ -651,5 +743,559 @@ select {
 
   .cube-shell-header-inner {
     gap: 12px;
+  }
+}
+/* ============================================================
+   多标签右键菜单 / 顶部菜单（B-02 / B-05 / B-07）
+   ============================================================ */
+.cube-tab-label {
+  display: inline-block;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+.cube-tab-context {
+  filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.12));
+}
+
+.cube-tab-context .ant-menu {
+  border-radius: 8px;
+  border: 1px solid var(--cube-border-soft);
+  min-width: 148px;
+}
+
+.cube-shell-top-menu.ant-menu-horizontal {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.cube-shell-top-menu.ant-menu-horizontal .ant-menu-item,
+.cube-shell-top-menu.ant-menu-horizontal .ant-menu-submenu {
+  padding-inline: 10px;
+}
+
+/* ============================================================
+   批量操作条 / 列设置抽屉（C-04 / C-10）
+   ============================================================ */
+.cube-batch-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  margin: 8px 0;
+  background: var(--cube-primary-soft);
+  border: 1px solid var(--cube-primary-soft);
+  border-radius: 8px;
+}
+
+.cube-column-setting-hint {
+  color: var(--cube-text-muted);
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+
+.cube-column-setting-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  border-bottom: 1px dashed var(--cube-border-soft);
+}
+
+.cube-column-setting-name {
+  display: inline-block;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.cube-column-setting-actions {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 16px;
+}
+
+/* ============================================================
+   通知中心（F-01 ~ F-04）
+   ============================================================ */
+.cube-notify-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.cube-notify-title {
+  font-size: 18px;
+  font-weight: 600;
+  margin: 0;
+  color: var(--cube-text);
+}
+
+.cube-notify-sub {
+  margin-top: 6px;
+}
+
+.cube-notify-unread-label {
+  color: var(--cube-text-secondary);
+  font-size: 13px;
+  margin-inline-end: 6px;
+}
+
+.cube-notify-muted {
+  color: var(--cube-text-muted);
+  font-size: 12px;
+}
+
+.cube-notify-layout {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.cube-notify-cats {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border: 1px solid var(--cube-border-soft);
+  border-radius: 8px;
+  padding: 6px;
+  background: var(--cube-surface-bg);
+}
+
+.cube-notify-cat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--cube-text-secondary);
+  border-radius: 6px;
+  cursor: pointer;
+  text-align: start;
+  min-height: 36px;
+}
+
+.cube-notify-cat:hover {
+  background: var(--cube-surface-muted);
+}
+
+.cube-notify-cat.is-active {
+  background: var(--cube-primary-soft);
+  color: var(--cube-primary);
+  font-weight: 600;
+}
+
+.cube-notify-cat-count {
+  font-size: 12px;
+  color: var(--cube-text-muted);
+}
+
+.cube-notify-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.cube-notify-message {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cube-notify-message-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+}
+
+.cube-notify-message-title .is-unread {
+  font-weight: 600;
+  color: var(--cube-text);
+}
+
+/* 消息预览：最多两行。不能用 nowrap，否则表格自动布局会把「消息」列撑到整段文本宽度，
+   分类/时间列被挤出可视区（固定操作列覆盖） */
+.cube-notify-message-desc {
+  color: var(--cube-text-muted);
+  font-size: 12px;
+  line-height: 1.6;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+.cube-notify-pagination {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+.cube-notify-pref-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.cube-notify-pref-title {
+  font-weight: 600;
+  color: var(--cube-text);
+}
+
+.cube-notify-pref-channels {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.cube-notify-device {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--cube-border-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cube-notice-list {
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.cube-notice-item {
+  padding: 8px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.cube-notice-item:hover {
+  background: var(--cube-surface-muted);
+}
+
+.cube-notice-item-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+  color: var(--cube-text);
+}
+
+.cube-notice-item-desc {
+  font-size: 12px;
+  color: var(--cube-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cube-notice-item-time {
+  font-size: 12px;
+  color: var(--cube-text-muted);
+}
+
+.cube-notice-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--cube-danger);
+  flex: none;
+}
+
+/* ============================================================
+   文件管理（H-05）
+   ============================================================ */
+.cube-file-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.cube-file-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--cube-text);
+}
+
+.cube-file-crumb {
+  color: var(--cube-text-secondary);
+}
+
+.cube-file-crumb-link {
+  border: 0;
+  background: transparent;
+  color: var(--cube-primary);
+  cursor: pointer;
+  padding: 0;
+}
+
+.cube-file-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--cube-text);
+  cursor: pointer;
+  padding: 2px 0;
+  text-align: start;
+  max-width: 100%;
+}
+
+.cube-file-name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cube-file-name.is-dir {
+  color: var(--cube-primary);
+  font-weight: 500;
+}
+
+.cube-file-folder {
+  color: #faad14;
+}
+
+.cube-file-zip {
+  color: var(--cube-warning);
+}
+
+.cube-file-file {
+  color: var(--cube-text-muted);
+}
+
+.cube-file-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+.cube-file-muted {
+  color: var(--cube-text-muted);
+  font-size: 12px;
+}
+
+.cube-file-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cube-file-dialog-label {
+  font-weight: 500;
+  color: var(--cube-text);
+}
+
+.cube-file-dialog-error {
+  color: var(--cube-danger);
+  font-size: 12px;
+}
+
+/* ============================================================
+   状态页与导入结果（B-08 / J-02 / C-07）
+   ============================================================ */
+.cube-status-page {
+  min-height: 60vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.cube-import-result {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cube-import-result-tip {
+  color: var(--cube-text-muted);
+  font-size: 12px;
+  margin-top: 6px;
+}
+
+.cube-import-errors {
+  margin: 8px 0 0;
+  padding-inline-start: 18px;
+  color: var(--cube-danger);
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+.cube-import-file {
+  color: var(--cube-text-secondary);
+  font-size: 12px;
+}
+
+.cube-import-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 8px 0 4px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--cube-surface-muted);
+}
+
+.cube-import-stat.is-success {
+  color: var(--cube-success);
+}
+
+.cube-import-stat.is-danger {
+  color: var(--cube-danger);
+}
+
+.cube-import-errors-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+  color: var(--cube-text-muted);
+  font-size: 12px;
+}
+
+.cube-import-error-table {
+  max-height: 260px;
+  overflow: auto;
+  border-radius: 8px;
+}
+
+.cube-import-error-table .ant-table-thead > tr > th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.cube-import-error-msg {
+  word-break: break-word;
+}
+
+.cube-auth-channel-hint {
+  color: var(--cube-text-muted);
+  font-size: 12px;
+}
+
+.cube-auth-channel-switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  color: var(--cube-text-muted);
+  font-size: 12px;
+}
+
+.cube-auth-provider-hint {
+  margin-top: 8px;
+  color: var(--cube-text-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+/* ============================================================
+   手机 / 折叠屏深度适配（B-10）
+   ============================================================ */
+@media (max-width: 991.98px) {
+  .cube-shell-page-container {
+    padding: 8px 0 12px;
+  }
+
+  .cube-shell-header-actions .ant-btn,
+  .cube-shell-header-actions .cube-user-trigger {
+    min-width: 36px;
+    min-height: 36px;
+  }
+
+  .cube-shell-header-actions .ant-dropdown-trigger {
+    min-height: 36px;
+  }
+
+  .cube-notify-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .cube-notify-cats {
+    flex-direction: row;
+    overflow-x: auto;
+    gap: 4px;
+  }
+
+  .cube-notify-cat {
+    flex: none;
+    min-width: 110px;
+  }
+
+  .cube-batch-bar {
+    position: sticky;
+    bottom: 8px;
+    z-index: 20;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+  }
+
+  .cube-file-head {
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 640px) {
+  .cube-notify-head {
+    align-items: stretch;
+  }
+
+  .cube-notify-filters .ant-picker {
+    width: 100%;
+  }
+
+  .cube-shell-tabs {
+    padding-inline: 8px !important;
+  }
+
+  .cube-column-setting-drawer .ant-drawer-content-wrapper {
+    width: 88% !important;
+  }
+
+  .cube-batch-bar .ant-space {
+    width: 100%;
+  }
+}
+
+/* 触屏：去掉 hover 阴影抖动，保证点按反馈 */
+@media (hover: none) and (pointer: coarse) {
+  .cube-notify-cat:hover,
+  .cube-notice-item:hover,
+  .cube-file-name:hover {
+    background: transparent;
+  }
+
+  .cube-op-btn {
+    min-height: 32px;
   }
 }

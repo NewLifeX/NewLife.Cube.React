@@ -20,6 +20,9 @@ services.AddControllers();
 
 services.AddCube();
 
+// 演示宿主：CI/本地可用环境变量临时开启多租户（只在本次进程生效，不写数据库；生产仍由设置中心控制）
+if (Environment.GetEnvironmentVariable("CUBE_ENABLE_TENANT") == "1") CubeSetting.Current.EnableTenant = true;
+
 
 ////注册短信服务（默认使用Cube的阿里云）
 //services.AddSmsVerifyCode();

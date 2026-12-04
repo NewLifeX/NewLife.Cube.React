@@ -1,15 +1,16 @@
 /**
  * 列表工具栏（规范 §7.1/§7.6/§7.8）
  *
- * - 左侧：新增（primary）、删除选中（选中行时显示）、刷新（图标）
- * - 右侧：表格/图表视图切换（Segmented，§7.6）、高级菜单（§7.8 必须项）
+ * - 左侧：新增（primary）、刷新（图标）、后端声明的自定义按钮
+ * - 右侧：表格/图表视图切换（Segmented，§7.6）、列设置、高级菜单（§7.8 必须项）
  * 高级菜单按类型分组（导出/导入 → 删除 → 开发功能），组间用 divider 分隔，对齐 MVC _List_Toolbar_Adv；
- * 开发功能（备份/还原/备份导出/清空数据表）仅 canDevelop（开发模式+系统管理员）可见。
+ * 「删除全部」按当前查询条件删除，**无条件时禁用**（C-08）；开发功能仅 canDevelop 可见。
+ * 选中行后的批量操作由 BatchBar 承担（C-10）。
  */
 import { useRef } from 'react';
-import { Button, Dropdown, Popconfirm, Segmented, Tooltip } from 'antd';
+import { Button, Dropdown, Segmented, Tooltip } from 'antd';
 import type { MenuProps } from 'antd';
-import { DeleteOutlined, DownOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
+import { DownOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import { EXPORT_FORMATS, type ToolbarItem } from '@newlifex/cube';
 import { getToolbarRenderer } from './toolbarRenderers';
 import { t } from '@/i18n';
@@ -115,9 +116,7 @@ export default function Toolbar({
   hasSearch = false,
   canChart = false,
   view = 'table',
-  selectedCount = 0,
   onNew,
-  onDelete,
   onDeleteAll,
   onExport,
   onImport,
@@ -209,7 +208,15 @@ export default function Toolbar({
   }
   if (canDelete) {
     advItems.push({ type: 'divider' });
-    advItems.push({ key: 'deleteAll', label: t('删除全部'), danger: true, onClick: () => onDeleteAll?.() });
+    advItems.push({
+      key: 'deleteAll',
+      label: t('删除全部'),
+      danger: true,
+      // C-08：删除全部按当前查询条件执行，无条件时禁用
+      disabled: !hasSearch,
+      title: hasSearch ? undefined : t('请先设置查询条件'),
+      onClick: () => onDeleteAll?.(),
+    });
   }
   if (canDevelop) {
     advItems.push({ type: 'divider' });
@@ -229,18 +236,6 @@ export default function Toolbar({
           <Button type="primary" icon={<PlusOutlined />} onClick={onNew}>
             {t('新增')}
           </Button>
-        )}
-        {canDelete && selectedCount > 0 && (
-          <Popconfirm
-            title={t('确定删除选中的 {{count}} 条数据吗？', { count: selectedCount })}
-            onConfirm={onDelete}
-            okText={t('删除')}
-            okButtonProps={{ danger: true }}
-          >
-            <Button danger icon={<DeleteOutlined />}>
-              {t('删除选中 ({{count}})', { count: selectedCount })}
-            </Button>
-          </Popconfirm>
         )}
         <Tooltip title={t('刷新')}>
           <Button aria-label={t('刷新')} icon={<ReloadOutlined />} onClick={onRefresh} />

@@ -6,11 +6,19 @@
  * - 服务接口（user/menu/config：/Auth /Cube /Sso）→ 同源不带 /api
  * - 统一错误处理：字段级错误 / 业务错误 / 401 未授权
  */
-import { createCubeApi, clearPageMetaCache, type CubeApi, type TokenStorage } from '@newlifex/cube';
+import {
+  createApiClient,
+  createCubeApi,
+  clearPageMetaCache,
+  getServiceBaseUrl,
+  type CubeApi,
+  type TokenStorage,
+} from '@newlifex/cube';
 import { getConfig } from '@/configure';
-import { getCurrentLanguage } from '@/i18n';
+import { getCurrentLanguage, t } from '@/i18n';
 import { getMessage } from '@/utils/antdApp';
 import { wrapResponseData } from '@/utils/caseInsensitive';
+import { emitFieldErrors } from '@/utils/fieldErrors';
 
 /** Token 变更事件（登录/登出时派发，供响应式登录态使用） */
 export const CUBE_TOKEN_EVENT = 'cube:token-change';
@@ -71,11 +79,68 @@ let fieldErrorShown = false;
  */
 const SOFT_401_PREFIXES = ['/Cube/'];
 
-/**
- * 全局 CubeApi 实例
- */
-export const api: CubeApi = createCubeApi({
-  baseURL: getConfig().request.baseUrl,
+// ── 统一错误处理（实体客户端与服务客户端共用）────────────────────
+const handleFieldError = (fieldErrors: { field: string; message: string }[]) => {
+  // 广播给当前页面的表单，就地显示到字段下方（D-04）
+  emitFieldErrors(fieldErrors as never);
+  // 统一展示字段级验证错误（如"编码不可以为空！"）
+  fieldErrorShown = true;
+  getMessage().error(fieldErrors.map((e) => e.message).join('；'));
+};
+
+const handleBusinessError = (_code: number, msg: string) => {
+  // 微任务中执行：若同一响应已通过 onFieldError 弹出字段级错误则跳过
+  Promise.resolve()
+    .then(() => {
+      if (fieldErrorShown) return;
+      getMessage().error(msg);
+    })
+    .finally(() => {
+      fieldErrorShown = false;
+    });
+};
+
+/** HTTP 层错误：403 本页提示、429 限流提示、5xx 保留 traceId、网络错误兜底 */
+const handleResponseError = (info: { status?: number; isNetwork: boolean; message: string; description: string; data?: unknown }) => {
+  const { status } = info;
+  if (status === 403) {
+    getMessage().error(info.description || info.message || t('没有权限执行该操作'));
+    return;
+  }
+  if (status === 429) {
+    // 无法读取 Retry-After 时给固定冷却提示，避免用户连续点击放大限流
+    getMessage().warning(info.message || t('请求过于频繁，请稍后再试'));
+    return;
+  }
+  if (status && status >= 500) {
+    const traceId = info.data && typeof info.data === 'object' ? (info.data as Record<string, unknown>).traceId : undefined;
+    getMessage().error(`${info.message || t('服务器内部错误')}${traceId ? `（traceId: ${String(traceId)}）` : ''}`);
+    return;
+  }
+  if (info.isNetwork) {
+    getMessage().error(info.message || t('网络错误，请稍后重试'));
+  }
+};
+
+const handleUnauthorized = (url?: string) => {
+  // 记录触发登录跳转的请求（HTTP 401 或业务 code=401），便于排查共享会话被何处打断
+  console.warn(`[cube] unauthorized: ${url ?? '-'}`);
+  // 辅助接口的偶发 401 不打断会话：菜单失败只影响导航，不应把用户踢下线。
+  // 并发下 /Auth/Info 正常而 /Cube/MenuTree 返回 code=401，属后端权限缓存刷新窗口的瞬时问题。
+  if (url && SOFT_401_PREFIXES.some((p) => url.startsWith(p)) && lastValidToken) {
+    tokenStorage.setToken(lastValidToken);
+    return;
+  }
+  // 401 → 清除 token 并跳转登录页（避免在登录页重复跳转）
+  const { pathname } = window.location;
+  const { loginPageUrl } = getConfig().auth;
+  if (!pathname.startsWith(loginPageUrl)) {
+    window.location.href = `${loginPageUrl}?r=${encodeURIComponent(pathname + window.location.search)}`;
+  }
+};
+
+/** 公共请求配置（令牌只走 Authorization 头，不放 URL） */
+const commonOptions = {
   tokenStorage,
   tokenHeaderPrefix: getConfig().request.tokenHeaderPrefix ?? 'Bearer ',
   timeout: getConfig().request.timeout,
@@ -91,39 +156,37 @@ export const api: CubeApi = createCubeApi({
   // 服务端可能调整返回字段的大小写（如 userId/userid/userID，甚至同时返回多个同义键）：
   // 响应数据统一套一层惰性大小写不敏感代理，读取时精确匹配优先、大小写兜底，
   // 实体/页面/服务接口（含 /meta 元数据）全部生效，无需在每个调用点手写别名。
-  onResponseHook: (response) => wrapResponseData(response),
-  onFieldError: (fieldErrors) => {
-    // 统一展示字段级验证错误（如"编码不可以为空！"）
-    fieldErrorShown = true;
-    getMessage().error(fieldErrors.map((e) => e.message).join('；'));
-  },
-  onBusinessError: (_code, msg) => {
-    // 微任务中执行：若同一响应已通过 onFieldError 弹出字段级错误则跳过
-    Promise.resolve()
-      .then(() => {
-        if (fieldErrorShown) return;
-        getMessage().error(msg);
-      })
-      .finally(() => {
-        fieldErrorShown = false;
-      });
-  },
-  onUnauthorized: (url) => {
-    // 记录触发登录跳转的请求（HTTP 401 或业务 code=401），便于排查共享会话被何处打断
-    console.warn(`[cube] unauthorized: ${url ?? '-'}`);
-    // 辅助接口的偶发 401 不打断会话：菜单失败只影响导航，不应把用户踢下线。
-    // 并发下 /Auth/Info 正常而 /Cube/MenuTree 返回 code=401，属后端权限缓存刷新窗口的瞬时问题。
-    if (url && SOFT_401_PREFIXES.some((p) => url.startsWith(p)) && lastValidToken) {
-      tokenStorage.setToken(lastValidToken);
-      return;
-    }
-    // 401 → 清除 token 并跳转登录页（避免在登录页重复跳转）
-    const { pathname } = window.location;
-    const { loginPageUrl } = getConfig().auth;
-    if (!pathname.startsWith(loginPageUrl)) {
-      window.location.href = `${loginPageUrl}?r=${encodeURIComponent(pathname + window.location.search)}`;
-    }
-  },
+  onResponseHook: (response: { data?: unknown }) => wrapResponseData(response as never),
+  onFieldError: handleFieldError,
+  onBusinessError: handleBusinessError,
+  onResponseError: handleResponseError,
+  onUnauthorized: handleUnauthorized,
+};
+
+/**
+ * 全局 CubeApi 实例
+ */
+export const api: CubeApi = createCubeApi({
+  ...commonOptions,
+  baseURL: getConfig().request.baseUrl,
+});
+
+// 服务客户端不需要 tokenStorage/metaCacheScope（由实体客户端统一管理令牌与元数据缓存）
+const {
+  tokenStorage: _tokenStorage,
+  metaCacheScope: _metaCacheScope,
+  ...serviceOptions
+} = commonOptions;
+
+/**
+ * 服务接口客户端（`/Notify/*`、`/Ai/*`、`/Auth/*` 等同源、后端路由不带 `/api` 前缀）
+ *
+ * 与实体客户端共用令牌、附加请求头与统一错误处理，避免手拼地址时误加 `/api`。
+ */
+export const serviceClient = createApiClient({
+  ...serviceOptions,
+  baseURL: getServiceBaseUrl(getConfig().request.baseUrl),
+  tokenManager: api.tokenManager,
 });
 
 export default api;

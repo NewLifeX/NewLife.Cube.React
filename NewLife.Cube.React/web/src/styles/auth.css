@@ -32,12 +32,64 @@
   justify-content: center;
 }
 
-/* 登录前语言切换：固定在卡片右上角 */
+/* 登录前语言切换：品牌行右侧（对齐设计稿 auth-brand-row） */
 .cube-auth-lang {
-  position: absolute;
-  top: 4px;
-  right: 0;
+  position: static;
   z-index: 2;
+}
+
+/* 品牌行：Logo + 站点名/副标题 + 语言切换 */
+.cube-auth-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.cube-auth-brand-inline {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.cube-auth-topbar .cube-auth-brand-mark {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  overflow: hidden;
+  color: #fff;
+  font-size: 20px;
+  background: linear-gradient(135deg, var(--cube-primary) 0%, #4096ff 100%);
+  box-shadow: 0 6px 16px rgba(22, 119, 255, 0.24);
+}
+
+.cube-auth-topbar .cube-auth-brand-text {
+  min-width: 0;
+}
+
+.cube-auth-topbar .cube-auth-brand-title {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--cube-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cube-auth-topbar .cube-auth-brand-subtitle {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--cube-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .cube-auth-brand-logo {

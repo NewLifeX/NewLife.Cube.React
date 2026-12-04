@@ -1,15 +1,16 @@
 /**
- * 通知数据源（CMP-13 未读闭环）
+ * 通知数据源（F-01 未读闭环 / F-02 消息中心）
  *
- * 皮肤只依赖一组最小契约，默认走后端约定端点；业务可通过 `registerNoticeProvider`
- * 替换数据源（如接入自有消息中心），未注册时使用 `defaultNoticeProvider`。
+ * 皮肤只依赖一组最小契约；业务可通过 `registerNoticeProvider` 替换数据源（如接入自有消息中心）。
+ * 默认实现走魔方内置 `/Notify/*` 服务端点：
+ * - `GET  /Notify/Count`   → 未读数
+ * - `GET  /Notify/Recent`  → 最近未读
+ * - `POST /Notify/Read`    → 单条已读
+ * - `POST /Notify/ReadAll` → 全部已读
  *
- * 契约（后端实现后即自动生效，端点缺失时前端静默降级）：
- * - `GET  {base}/Unread`    → `{ code:0, data:{ count, items:[{ id, title, content?, time?, url?, read? }] } }`
- * - `POST {base}/Read?id=`  → `{ code:0 }`
- * - `POST {base}/ReadAll`   → `{ code:0 }`
+ * 端点缺失（旧版后端）时静默降级为「暂无通知」，不影响页面其它功能。
  */
-import { api } from '@/api';
+import { notifyApi } from '@/api/notify';
 
 /** 通知条目 */
 export interface NoticeItem {
@@ -45,25 +46,26 @@ export interface NoticeProvider {
   readAll(): Promise<void>;
 }
 
-/** 默认端点前缀。后端实现通知中心后无需改前端 */
-export const defaultNoticeBase = '/Cube/Notice';
-
-/** 默认数据源：走约定 REST 端点 */
+/** 默认数据源：走 `/Notify/*` 端点 */
 export const defaultNoticeProvider: NoticeProvider = {
   async unread() {
-    // api-core 默认不解包（unwrapResponse=false）：res.data 是 ApiResponse，业务数据在其 .data
-    const res = (await api.client.get(`${defaultNoticeBase}/Unread`)) as {
-      data?: { data?: { count?: number; items?: NoticeItem[] }; count?: number; items?: NoticeItem[] };
-    };
-    const payload = res?.data?.data ?? res?.data ?? {};
-    const data = payload as { count?: number; items?: NoticeItem[] };
-    return { count: Number(data.count ?? 0), items: Array.isArray(data.items) ? data.items : [] };
+    const [countRes, recentRes] = await Promise.all([notifyApi.count(), notifyApi.recent(10)]);
+    const count = Number(countRes?.data?.count ?? 0);
+    const items = (recentRes?.data ?? []).map((e) => ({
+      id: e.id,
+      title: e.title || '',
+      content: e.content,
+      time: e.createTime,
+      url: e.link,
+      read: e.read,
+    }));
+    return { count, items };
   },
   async read(id: number) {
-    await api.client.post(`${defaultNoticeBase}/Read`, null, { params: { id } });
+    await notifyApi.read({ id, channel: 'InApp' });
   },
   async readAll() {
-    await api.client.post(`${defaultNoticeBase}/ReadAll`);
+    await notifyApi.readAll();
   },
 };
 

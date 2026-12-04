@@ -8,6 +8,7 @@
  * 数据行选择器统一使用 `tr.ant-table-row` 排除测量行。
  */
 import { expect, test, type Page } from '@playwright/test';
+import { buildZip } from './utils/zip';
 
 const PREFIX = `e2e-${Date.now()}`;
 const TABLE_TIMEOUT = 15000;
@@ -254,8 +255,7 @@ test.describe('通用列表页（/Admin/User）', () => {
     expect(req.url()).toContain(encodeURIComponent('admin'));
   });
 
-  test('导出 Zip 触发 zip 下载且携带当前查询条件', async ({ page }) => {
-    // Log 页搜索区含「关键字」文本框（Q 参数）
+  test('导出 Zip 触发 zip 下载且携带当前查询条件', async ({ page }) => {    // Log 页搜索区含「关键字」文本框（Q 参数）
     await page.goto('/Admin/Log');
     await page.waitForSelector(ROW, { timeout: TABLE_TIMEOUT });
     // 先搜索设置查询条件，验证导出基于当前查询而非整表
@@ -291,7 +291,10 @@ test.describe('通用列表页（/Admin/User）', () => {
       mimeType: 'text/csv',
       buffer,
     });
-    await expect(page.locator('.ant-message')).toBeVisible({ timeout: 10000 });
+    // 导入完成后弹出结果汇总弹窗（C-07：导入结果明细）
+    const resultDialog = page.locator('.ant-modal:visible').filter({ hasText: /导入完成|导入失败/ });
+    await expect(resultDialog).toBeVisible({ timeout: 15000 });
+    await resultDialog.getByRole('button', { name: /确\s*定/ }).click();
     // 搜索确认落库
     const searchInput = page.locator('.ant-card input[type="text"], .ant-card input:not([type])').first();
     if (await searchInput.isVisible().catch(() => false)) {
@@ -301,6 +304,74 @@ test.describe('通用列表页（/Admin/User）', () => {
       // 名称列优先显示昵称（CSV 导入的 DisplayName），用户名仅用于搜索定位
       await expect(page.locator('.ant-table-tbody').getByText('导入测试').first()).toBeVisible({ timeout: 10000 });
     }
+  });
+
+  test('导入 Zip（内含 Csv）新增用户并落库', async ({ page }) => {
+    await page.goto('/Admin/User');
+    await page.waitForSelector(ROW, { timeout: TABLE_TIMEOUT });
+    const name = `e2e-zip-${Date.now()}`;
+    // 显式主键避免 Merge 命中已有行（同 CSV 用例）
+    const id = 9_800_000 + (Date.now() % 90_000);
+    const csv = `Id,Name,DisplayName,Password\n${id},${name},Zip导入,admin123\n`;
+    const zip = buildZip([{ name: 'users.csv', content: csv }]);
+
+    await page.locator('.cube-toolbar').getByRole('button', { name: /高\s*级/ }).click();
+    await page.getByText('导入 Excel/Json/Zip').click();
+    await page.locator('input[type="file"]').setInputFiles({
+      name: 'users.zip',
+      mimeType: 'application/zip',
+      buffer: zip,
+    });
+
+    // C-07：Zip 必须能自动识别并解包导入，结果弹窗给出汇总
+    const resultDialog = page.locator('.ant-modal:visible').filter({ hasText: /导入完成|导入失败/ });
+    await expect(resultDialog).toBeVisible({ timeout: 20000 });
+    await expect(resultDialog.getByText(/成功/)).toBeVisible();
+    await resultDialog.getByRole('button', { name: /确\s*定/ }).click();
+
+    // 落库校验：按用户名搜索能查到导入行
+    await page.goto(`/Admin/User?q=${encodeURIComponent(name)}`);
+    await page.waitForSelector(ROW, { timeout: TABLE_TIMEOUT });
+    await expect(page.locator('.ant-table-tbody').getByText('Zip导入').first()).toBeVisible({ timeout: 15000 });
+  });
+
+  test('导出 JSON / XML 各触发一次对应格式下载', async ({ page }) => {
+    await page.goto('/Admin/Log');
+    await page.waitForSelector(ROW, { timeout: TABLE_TIMEOUT });
+    for (const [label, ext] of [
+      ['导出 JSON', '.json'],
+      ['导出 XML', '.xml'],
+    ] as const) {
+      await page.locator('.cube-toolbar').getByRole('button', { name: /高\s*级/ }).click();
+      const downloadPromise = page.waitForEvent('download', { timeout: 20_000 });
+      await page.getByText(label).click();
+      const download = await downloadPromise;
+      expect(download.suggestedFilename().toLowerCase()).toContain(ext);
+    }
+  });
+
+  test('删除全部：带查询条件时可用并弹二次确认', async ({ page }) => {
+    // 用不存在的关键字，确保即使确认也删不到真实数据
+    await page.goto(`/Admin/User?q=e2e-none-${Date.now()}`);
+    await page.waitForSelector(ROW, { timeout: TABLE_TIMEOUT }).catch(() => undefined);
+    await page.locator('.cube-toolbar').getByRole('button', { name: /高\s*级/ }).click();
+    await page.getByText('删除全部', { exact: true }).click();
+    const confirm = page.locator('.ant-modal-confirm');
+    await expect(confirm).toBeVisible({ timeout: 8000 });
+    await expect(confirm).toContainText(/删除|确定/);
+    await confirm.getByRole('button', { name: /取\s*消/ }).click();
+    await expect(confirm).toHaveCount(0);
+  });
+
+  test('清空数据表：仅开发模式显示并弹二次确认', async ({ page }) => {
+    await page.goto('/Admin/User');
+    await page.waitForSelector(ROW, { timeout: TABLE_TIMEOUT });
+    await page.locator('.cube-toolbar').getByRole('button', { name: /高\s*级/ }).click();
+    await page.getByText('清空数据表', { exact: true }).click();
+    const confirm = page.locator('.ant-modal-confirm');
+    await expect(confirm).toBeVisible({ timeout: 8000 });
+    await confirm.getByRole('button', { name: /取\s*消/ }).click();
+    await expect(confirm).toHaveCount(0);
   });
 
   test('分页器渲染且可翻页', async ({ page }) => {

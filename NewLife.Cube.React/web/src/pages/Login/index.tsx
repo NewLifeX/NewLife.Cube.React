@@ -356,7 +356,7 @@ export default function LoginPage() {
         />
       )}
 
-      {/* OAuth 第三方登录 */}
+      {/* OAuth / SSO 单点登录（A-06 / A-07）：已绑定直接登录，未绑定由后端引导注册 */}
       {!mfaToken && !activation && oauthProviders.length > 0 && (
         <div className="cube-auth-provider-section">
           <div className="cube-auth-provider-title">
@@ -370,6 +370,7 @@ export default function LoginPage() {
               </Button>
             ))}
           </div>
+          <div className="cube-auth-provider-hint">{t('支持 OAuth2 / OIDC 单点登录')}</div>
         </div>
       )}
     </AuthLayout>

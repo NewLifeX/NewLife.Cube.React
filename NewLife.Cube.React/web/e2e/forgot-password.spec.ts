@@ -30,8 +30,16 @@ test.describe('忘记密码页（/forgot-password）', () => {
 
   test('邮箱与手机渠道切换', async ({ page }) => {
     await page.goto('/forgot-password');
-    // Radio.Button 渲染为 .ant-radio-button-wrapper
-    const radios = page.locator('.ant-radio-button-wrapper');
-    expect(await radios.count()).toBeGreaterThan(0);
+    // 渠道切换为自定义按钮组（自动识别邮箱/手机号后可手动覆盖）
+    const switcher = page.locator('.cube-auth-channel-switch');
+    await expect(switcher).toBeVisible();
+    const sms = switcher.getByRole('button', { name: /短信/ });
+    const mail = switcher.getByRole('button', { name: /邮件/ });
+    await expect(mail).toBeVisible();
+    await expect(sms).toBeVisible();
+    await sms.click();
+    await expect(sms).toHaveClass(/ant-btn-primary/);
+    await mail.click();
+    await expect(mail).toHaveClass(/ant-btn-primary/);
   });
 });

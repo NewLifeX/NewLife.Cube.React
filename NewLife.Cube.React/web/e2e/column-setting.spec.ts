@@ -15,9 +15,9 @@ test.describe('表格列设置（齿轮 → 显隐 → 持久化）', () => {
     const gear = page.getByRole('button', { name: '列设置' });
     await expect(gear).toBeVisible();
 
-    // 打开面板：字段 checkbox 列表 + 保存/恢复默认（AntD 两字按钮自动加空格）
+    // 打开面板：字段 checkbox 列表 + 保存/恢复默认（Drawer 形态，class=cube-column-setting-drawer）
     await gear.click();
-    const panel = page.locator('.ant-popover:visible').first();
+    const panel = page.locator('.cube-column-setting-drawer:visible').first();
     await expect(panel).toBeVisible();
     await expect(panel.getByText('列设置', { exact: true }).first()).toBeVisible();
     await expect(panel.locator('.ant-checkbox-wrapper').first()).toBeVisible();
@@ -31,7 +31,7 @@ test.describe('表格列设置（齿轮 → 显隐 → 持久化）', () => {
 
     // 打开列设置，取消「名称」列勾选并保存
     await page.getByRole('button', { name: '列设置' }).click();
-    const panel = page.locator('.ant-popover:visible').first();
+    const panel = page.locator('.cube-column-setting-drawer:visible').first();
     await expect(panel).toBeVisible();
     const nameBox = panel.locator('.ant-checkbox-wrapper', { hasText: '名称' }).first();
     await expect(nameBox).toBeVisible();
@@ -52,7 +52,7 @@ test.describe('表格列设置（齿轮 → 显隐 → 持久化）', () => {
 
     // 恢复默认：重新打开面板 → 恢复默认 → 名称列重现
     await page.getByRole('button', { name: '列设置' }).click();
-    await expect(page.locator('.ant-popover:visible').first()).toBeVisible();
+    await expect(page.locator('.cube-column-setting-drawer:visible').first()).toBeVisible();
     await page.getByRole('button', { name: /恢\s*复\s*默\s*认/ }).last().click();
     await expect(page.locator('th', { hasText: '名称' })).toBeVisible({ timeout: 15000 });
   });

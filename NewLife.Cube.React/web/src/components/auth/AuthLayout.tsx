@@ -6,6 +6,7 @@
 import type { ReactNode } from 'react';
 import { t } from '@/i18n';
 import { Card, Space, Tag } from 'antd';
+import { AppstoreOutlined } from '@ant-design/icons';
 import LanguageSwitch from '@/components/LanguageSwitch';
 
 export interface AuthHighlight {
@@ -83,11 +84,22 @@ export default function AuthLayout({
           {actions ? <div className="cube-auth-aside-actions">{actions}</div> : null}
         </aside>
 
-        <section className="cube-auth-panel">
+        {/* 品牌行：Logo + 站点名 + 副标题，右侧语言切换（对齐设计稿 auth-brand-row） */}
+        <div className="cube-auth-topbar">
+          <div className="cube-auth-brand-inline">
+            <div className="cube-auth-brand-mark">{logo || <AppstoreOutlined />}</div>
+            <div className="cube-auth-brand-text">
+              <div className="cube-auth-brand-title">{brandTitle}</div>
+              {brandSubtitle ? <div className="cube-auth-brand-subtitle">{brandSubtitle}</div> : null}
+            </div>
+          </div>
           {/* 登录前也允许切换语言；偏好写入 localStorage 与语言 Cookie，刷新页面后服务端文案同步 */}
           <div className="cube-auth-lang">
             <LanguageSwitch />
           </div>
+        </div>
+
+        <section className="cube-auth-panel">
           <Card variant="borderless" className="cube-auth-card">
             <Space orientation="vertical" size={20} style={{ width: '100%' }}>
               <div className="cube-auth-card-head">

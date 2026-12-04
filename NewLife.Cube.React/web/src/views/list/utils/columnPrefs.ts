@@ -8,12 +8,14 @@
 import type { FieldMapping } from '@newlifex/cube';
 import { toFieldMeta } from '@/types/field';
 
-/** 列偏好：列序与隐藏列（字段名，大小写不敏感） */
+/** 列偏好：列序、隐藏列与固定列（字段名，大小写不敏感） */
 export interface ColumnPrefs {
   /** 列序；未列出的字段按元数据原序排在后面 */
   order: string[];
   /** 隐藏列 */
   hidden: string[];
+  /** 固定列：字段名 → left/right；未列出表示不固定 */
+  fixed?: Record<string, 'left' | 'right'>;
 }
 
 const PREFIX = 'cube-columns:';
@@ -50,9 +52,16 @@ export function loadColumnPrefs(type: string): ColumnPrefs | null {
     const raw = store.getItem(columnPrefsKey(type));
     if (!raw) return null;
     const obj = JSON.parse(raw) as Partial<ColumnPrefs>;
+    const fixed: Record<string, 'left' | 'right'> = {};
+    if (obj.fixed && typeof obj.fixed === 'object') {
+      for (const [key, value] of Object.entries(obj.fixed)) {
+        if (value === 'left' || value === 'right') fixed[key] = value;
+      }
+    }
     return {
       order: Array.isArray(obj.order) ? obj.order.map(String) : [],
       hidden: Array.isArray(obj.hidden) ? obj.hidden.map(String) : [],
+      fixed,
     };
   } catch {
     return null;
@@ -69,10 +78,31 @@ export function saveColumnPrefs(type: string, prefs: ColumnPrefs): void {
   const store = storage();
   if (!store) return;
   try {
-    store.setItem(columnPrefsKey(type), JSON.stringify({ order: prefs.order ?? [], hidden: prefs.hidden ?? [] }));
+    store.setItem(
+      columnPrefsKey(type),
+      JSON.stringify({
+        order: prefs.order ?? [],
+        hidden: prefs.hidden ?? [],
+        fixed: prefs.fixed ?? {},
+      }),
+    );
   } catch {
     /* 配额不足/隐私模式：仅本次生效，不打断页面 */
   }
+}
+
+/**
+ * 读取固定列映射（字段名小写 → left/right）
+ *
+ * @param prefs 列偏好
+ * @returns 固定列映射；无偏好时为空对象
+ */
+export function fixedColumnMap(prefs: ColumnPrefs | null): Record<string, 'left' | 'right'> {
+  const map: Record<string, 'left' | 'right'> = {};
+  for (const [name, side] of Object.entries(prefs?.fixed ?? {})) {
+    if (side === 'left' || side === 'right') map[name.toLowerCase()] = side;
+  }
+  return map;
 }
 
 /**

@@ -16,6 +16,8 @@ export interface FlatMenuItem {
   icon?: string;
   parentId?: string | number | null;
   visible?: boolean;
+  /** 是否新窗口打开 */
+  newWindow?: boolean;
   /** 拼音全拼（后端按库中源文显示名计算，供菜单搜索） */
   pinYin?: string;
   /** 拼音首字母（后端按库中源文显示名计算，供菜单搜索） */
@@ -35,6 +37,7 @@ export function flattenMenu(tree: MenuItem[], parentId: string | number | null =
       icon: item.icon,
       parentId,
       visible: item.visible,
+      newWindow: item.newWindow,
       pinYin: item.pinYin,
       initials: item.initials,
     };

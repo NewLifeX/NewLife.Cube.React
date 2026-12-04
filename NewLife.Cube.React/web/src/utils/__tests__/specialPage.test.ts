@@ -5,13 +5,11 @@ import { describe, expect, it } from 'vitest';
 import { isSpecialApiPath } from '@/utils/specialPage';
 
 describe('isSpecialApiPath', () => {
-  it('已知特殊页命中（服务器信息/数据库/部件/视图诊断）', () => {
+  it('已知特殊页命中（服务器信息/数据库/部件/值集）', () => {
     expect(isSpecialApiPath('/Admin/Index/Main')).toBe(true);
     expect(isSpecialApiPath('/Admin/Db')).toBe(true);
     expect(isSpecialApiPath('/Cube/Widget')).toBe(true);
     expect(isSpecialApiPath('/Widget')).toBe(true);
-    expect(isSpecialApiPath('/Cube/ViewTrace')).toBe(true);
-    expect(isSpecialApiPath('/ViewTrace')).toBe(true);
     expect(isSpecialApiPath('/Admin/Lov')).toBe(true);
   });
 

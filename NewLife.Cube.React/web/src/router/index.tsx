@@ -14,8 +14,10 @@ import ForgotPasswordPage from '@/pages/ForgotPassword';
 import ProfileSecurityPage from '@/pages/ProfileSecurity';
 import ProfilePage from '@/pages/Profile';
 import UserDetailPage from '@/views/user/UserDetailPage';
+import NotifyCenterPage from '@/views/notify/NotifyCenterPage';
 import HomePage from '@/pages/Home';
 import UnauthorizedPage from '@/pages/Unauthorized';
+import ServerErrorPage from '@/pages/ServerError';
 import LoadingPage from '@/pages/Loading';
 import DefaultEntityPage from '@/pages/DefaultEntity';
 
@@ -23,6 +25,8 @@ import DefaultEntityPage from '@/pages/DefaultEntity';
 export interface RouteMeta {
   /** 标题 */
   title?: string;
+  /** 标题词条键（语言切换后重新翻译，避免模块加载时固化文案） */
+  titleKey?: string;
   /** 是否需登录（默认 true） */
   auth?: boolean;
   /** 是否使用主布局（默认 true；登录/激活等公开页 false） */
@@ -43,58 +47,69 @@ export const router = createBrowserRouter([
       {
         index: true,
         element: <HomePage />,
-        handle: { title: t('首页'), auth: true, tab: true, fixed: true } as RouteMeta,
+        handle: { title: t('首页'), titleKey: '首页', auth: true, tab: true, fixed: true } as RouteMeta,
       },
       {
         path: 'login',
         element: <LoginPage />,
-        handle: { title: t('登录'), auth: false, layout: false, tab: false } as RouteMeta,
+        handle: { title: t('登录'), titleKey: '登录', auth: false, layout: false, tab: false } as RouteMeta,
       },
       {
         path: 'register',
         element: <RegisterPage />,
-        handle: { title: t('注册'), auth: false, layout: false, tab: false } as RouteMeta,
+        handle: { title: t('注册'), titleKey: '注册', auth: false, layout: false, tab: false } as RouteMeta,
       },
       {
         path: 'activate',
         element: <ActivatePage />,
-        handle: { title: t('账号激活'), auth: false, layout: false, tab: false } as RouteMeta,
+        handle: { title: t('账号激活'), titleKey: '账号激活', auth: false, layout: false, tab: false } as RouteMeta,
       },
       {
         path: 'forgot-password',
         element: <ForgotPasswordPage />,
-        handle: { title: t('忘记密码'), auth: false, layout: false, tab: false } as RouteMeta,
+        handle: { title: t('忘记密码'), titleKey: '忘记密码', auth: false, layout: false, tab: false } as RouteMeta,
       },
       {
         path: 'profile',
         element: <ProfilePage />,
-        handle: { title: t('个人中心'), auth: true, tab: true } as RouteMeta,
+        handle: { title: t('个人中心'), titleKey: '个人中心', auth: true, tab: true } as RouteMeta,
       },
       {
         path: 'profile/security',
         element: <ProfileSecurityPage />,
-        handle: { title: t('安全中心'), auth: true, tab: true } as RouteMeta,
+        handle: { title: t('安全中心'), titleKey: '安全中心', auth: true, tab: true } as RouteMeta,
+      },
+      {
+        // 通知中心（F-02）：静态路由，避免被 catch-all 当作实体页探测
+        path: 'notify',
+        element: <NotifyCenterPage />,
+        handle: { title: t('通知中心'), titleKey: '通知中心', auth: true, tab: true } as RouteMeta,
       },
       {
         path: 'unauthorized',
         element: <UnauthorizedPage />,
-        handle: { title: t('未授权'), auth: false, layout: false, tab: false } as RouteMeta,
+        handle: { title: t('未授权'), titleKey: '未授权', auth: false, layout: false, tab: false } as RouteMeta,
       },
       {
         path: 'loading',
         element: <LoadingPage />,
-        handle: { title: t('加载中'), auth: false, layout: false, tab: false } as RouteMeta,
+        handle: { title: t('加载中'), titleKey: '加载中', auth: false, layout: false, tab: false } as RouteMeta,
+      },
+      {
+        path: 'error',
+        element: <ServerErrorPage />,
+        handle: { title: t('服务器错误'), titleKey: '服务器错误', auth: false, layout: false, tab: false } as RouteMeta,
       },
       {
         // 用户详情是静态路由（M3 自定义页），比 catch-all 更具体；编辑仍走 /Admin/User/Edit?id=
         path: 'Admin/User/Detail/:id',
         element: <UserDetailPage />,
-        handle: { title: t('用户详情'), auth: true, tab: true } as RouteMeta,
+        handle: { title: t('用户详情'), titleKey: '用户详情', auth: true, tab: true } as RouteMeta,
       },
       {
         path: '*',
         element: <DefaultEntityPage />,
-        handle: { title: t('默认页面'), auth: true, tab: true, dynamic: true } as RouteMeta,
+        handle: { title: t('默认页面'), titleKey: '默认页面', auth: true, tab: true, dynamic: true } as RouteMeta,
       },
     ],
   },

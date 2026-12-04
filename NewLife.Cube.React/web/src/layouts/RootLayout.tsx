@@ -12,6 +12,7 @@ import { Spin } from 'antd';
 import MainLayout from '@/layouts/MainLayout';
 import { useUserStore, useIsLoggedIn } from '@/stores/user';
 import { useMenuStore } from '@/stores/menu';
+import { useTabsStore } from '@/stores/tabs';
 import { getConfig } from '@/configure';
 import type { RouteMeta } from '@/router';
 
@@ -26,6 +27,8 @@ export default function RootLayout({ children }: { children?: ReactNode }) {
   const userInfo = useUserStore((s) => s.userInfo);
   const setFlatMenus = useMenuStore((s) => s.setFlatMenus);
   const isLoggedIn = useIsLoggedIn();
+  // 多标签「刷新当前」：按路径计数重建页面内容，触发页面重新取数
+  const refreshKeys = useTabsStore((s) => s.refreshKeys);
 
   const { loginPageUrl, redirectKey } = getConfig().auth;
 
@@ -76,5 +79,5 @@ export default function RootLayout({ children }: { children?: ReactNode }) {
     );
   }
 
-  return <MainLayout>{children ?? <Outlet />}</MainLayout>;
+  return <MainLayout>{children ?? <Outlet key={`${location.pathname}:${refreshKeys[location.pathname] ?? 0}`} />}</MainLayout>;
 }

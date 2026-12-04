@@ -88,11 +88,13 @@ pnpm test:e2e
 > **国内网络安装浏览器**：`playwright install` 会 307 跳转到 `storage.googleapis.com`，该域名不可达时会一直无输出。可从 npmmirror 下载对应版本（`package.json` 中 `@playwright/test` 版本对应的 Chrome for Testing，例如 1.65.1 → `159.0.8154.6`）：
 > `https://cdn.npmmirror.com/binaries/chrome-for-testing/<版本>/win64/chrome-headless-shell-win64.zip` 与 `chrome-win64.zip`，分别解压到 `%LOCALAPPDATA%\ms-playwright\chromium_headless_shell-1255\chrome-headless-shell-win64\` 和 `%LOCALAPPDATA%\ms-playwright\chromium-1255\chrome-win64\`，并在两个版本目录下各建一个空文件 `INSTALLATION_COMPLETE`。
 
-**E2E 运行前提**：先启动被测站点（`Bin/UserCenter/ReactUserCenter.exe --urls http://localhost:5050`），并提供一个**管理员账号**——通过 `$env:ADMIN_USER` / `$env:ADMIN_PASS` 传入，缺省为 `admin/admin`。演示库若是他人环境，请勿沿用内置账号，另建专用账号；账号名不要以 `e2e-` 开头（`list.spec` 的批量删除用例会按该前缀搜索并清理数据）。
+**E2E 运行前提**：`playwright.config.ts` 会自动拉起 `Bin/UserCenter/UserCenter.exe`（5050），**先执行 `pnpm build` + `dotnet build UserCenter`** 生成产物即可；端口已有实例时直接复用。管理员账号通过 `$env:ADMIN_USER` / `$env:ADMIN_PASS` 传入，缺省为 `admin/admin`。演示库若是他人环境，请勿沿用内置账号，另建专用账号；账号名不要以 `e2e-` 开头（`list.spec` 的批量删除用例会按该前缀搜索并清理数据）。
 
 **副账号（强烈建议）**：魔方是单会话策略——同一账号再次登录会吊销旧令牌。凡会**重新登录**的用例（保存密码、SSO 回调、退出登录、权限 API 集成）使用副账号，避免共享登录态失效；配置 `$env:E2E_ALT_USER` / `$env:E2E_ALT_PASS`（缺省回退主账号）。
 
-**环境能力差异**：AI 助手（AISwitch 未启用）、ViewTrace（后端无该控制器）等用例会**自动跳过**而非失败（`e2e/utils/env.ts` + 用例内 `test.skip`）。
+**多租户用例（独立宿主）**：租户切换用例需要 `EnableTenant=true`，而开启后匿名注册必须携带租户信息，会影响普通注册流程，因此由 `e2e/tenant-host.ps1` 复制一份**可丢弃**的宿主与数据库副本（`Bin/Tenant/`）在 5051 启动，只跑 `tenant.spec.ts`。主宿主保持多租户关闭，其余 spec 不受影响。
+
+**不再有环境跳过**：AI 助手按 `Site.features.ai.enabled`（演示库 `AISwitch=true`）确定性执行；原 ViewTrace 用例已删除——API 版没有 `ViewTraceController`，《皮肤功能清单》§5.5 明确视图解析诊断属 Razor 专属、SPA 不实现。
 
 **并发说明（已自动串行）**：`config` / `react-setting` / `user-area`（账号级 `ReactSetting`）与 `home` / `widget`（账号级工作台布局 `Parameter`）这五条 spec 会读写同一份账号状态，并行 worker 会互相覆盖。它们已从 `e2e/utils/accountLock.ts` 导入 `test`，**用例级跨 worker 文件锁自动串行**，无需再手动 `--workers=1`；其余 spec 仍按 `workers: 4` 并行。
 

@@ -754,8 +754,27 @@
   }
 }
 
-@media (max-width: 520px) {
+/* 390 手机屏保持两列 KPI（对齐设计稿），仅在极窄屏回退单列 */
+@media (max-width: 359px) {
   .cube-home-kpi-card {
     grid-column: span 12;
+  }
+}
+
+@media (max-width: 520px) {
+  /* 2 列 KPI 时收紧图标与数值，避免卡片内拥挤 */
+  .cube-home-kpi-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+  }
+
+  .cube-home-kpi-value {
+    font-size: 18px;
+  }
+
+  .cube-home-kpi-card {
+    min-height: 88px;
+    padding: 12px;
   }
 }
