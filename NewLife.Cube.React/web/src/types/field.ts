@@ -44,6 +44,7 @@ export type SearchControlType =
   | 'timeRange' // 时间范围
   | 'lov' // 值集单选
   | 'lovMulti' // 值集多选
+  | 'user' // 大基数关联（用户）：远程模糊选择，提交用户编号
   | 'switch' // 布尔（是 / 否）
   | 'fileExists' // 附件存在性（有 / 无）
   | 'areaCascader'; // 省市区级联选择（省/市/区/乡镇，层级由 itemType 后缀 1~4 指定）

@@ -17,6 +17,7 @@ import dayjs from 'dayjs';
 import LovSelect from '@/components/field/LovSelect';
 import FocusClearInput from '@/components/field/FocusClearInput';
 import AreaCascader from '@/components/field/AreaCascader';
+import UserSearchSelect from './UserSearchSelect';
 import { resolveSearchControl, resolveAreaMaxLevel } from '@/utils/fieldControl';
 import { toFieldMeta } from '@/types/field';
 import { getFieldRenderer } from '@/rendering/fieldRenderers';
@@ -166,6 +167,14 @@ function SearchControl({
           onChange={onChange}
         />
       );
+    case 'user':
+      return (
+        <UserSearchSelect
+          value={value as number | string | null | undefined}
+          onChange={onChange}
+          placeholder={placeholder}
+        />
+      );
     case 'areaCascader':
       // 省市区级联选择：层级由后端 ItemType 后缀（area1~4）推导，值提交最后选中的地区编号
       return (
@@ -260,12 +269,13 @@ export default function SearchBar({ fields, onSearch, onReset, initialValues, ex
   const [visibleCount, setVisibleCount] = useState(0);
   const gridRef = useRef<HTMLDivElement>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
+  // React 皮肤设置：搜索文本框清除图标开关
+  const { inputClear } = useReactSetting();
 
-  // 单元格顺序：关键字首格 → 普通条件 → 区间条件（区间占 2 格）
+  // 单元格顺序：普通条件 → 区间条件（区间占 2 格）；关键字单独放在动作区、紧邻搜索按钮
   const cells = useMemo<SearchCell[]>(() => {
     const groups = splitSearchFields(fields);
     const list: SearchCell[] = [];
-    if (groups.keyword) list.push({ fm: groups.keyword, wide: false, range: false });
     for (const fm of groups.normals) {
       const control = resolveSearchControl(toFieldMeta(fm.field));
       list.push({ fm, wide: isRangeControl(control), range: false });
@@ -273,6 +283,13 @@ export default function SearchBar({ fields, onSearch, onReset, initialValues, ex
     for (const fm of groups.ranges) list.push({ fm, wide: true, range: true });
     return list;
   }, [fields]);
+
+  /** 关键字查询项（kind=keyword）：作为最后一个查询项紧邻搜索按钮，不显示标签 */
+  const keywordField = useMemo(() => splitSearchFields(fields).keyword, [fields]);
+  const keywordName = keywordField ? toFieldMeta(keywordField.field).name : 'q';
+  const keywordPlaceholder = keywordField
+    ? t('请输入{{name}}', { name: toFieldMeta(keywordField.field).displayName || t('关键字') })
+    : t('请输入关键字');
 
   // 字段变化时重置；外部 URL 参数（initialValues）优先回显
   useEffect(() => {
@@ -348,6 +365,11 @@ export default function SearchBar({ fields, onSearch, onReset, initialValues, ex
       }
       params[name] = v;
     }
+    // 关键字框是独立查询项，不在 cells 里，需单独收进参数（字段名通常是 q）
+    if (keywordField) {
+      const keyword = formData[keywordName];
+      if (keyword !== '' && keyword !== null && keyword !== undefined) params[keywordName] = keyword;
+    }
     onSearch(params);
   };
 
@@ -356,12 +378,15 @@ export default function SearchBar({ fields, onSearch, onReset, initialValues, ex
     onReset();
   };
 
-  if (!cells.length) return null;
+  // 没有条件也没有关键字项时才不渲染搜索区；只有关键字项时仍显示关键字框 + 查询按钮
+  if (!cells.length && !keywordField) return null;
 
   // 存在已填/回显条件时自动展开，避免条件被折叠隐藏（如工作台指标卡跳转携带 dtStart/success=false）
-  const hasFilled = Object.keys(formData).some(
-    (k) => formData[k] != null && formData[k] !== '' && !(Array.isArray(formData[k]) && (formData[k] as unknown[]).length === 0),
-  );
+  const hasFilled =
+    (keywordField != null && formData[keywordName] != null && formData[keywordName] !== '') ||
+    Object.keys(formData).some(
+      (k) => formData[k] != null && formData[k] !== '' && !(Array.isArray(formData[k]) && (formData[k] as unknown[]).length === 0),
+    );
   const visibleCells = expanded || hasFilled ? cells : cells.slice(0, visibleCount);
   const canCollapse = cells.length > visibleCount;
 
@@ -388,8 +413,18 @@ export default function SearchBar({ fields, onSearch, onReset, initialValues, ex
             </div>
           );
         })}
-        {/* 操作按钮与条件同行，落在最后一行右侧；行满时自动换行并靠右对齐 */}
+        {/* 操作按钮与关键字同行：关键字紧邻搜索按钮、无标签，作为最后一个查询项 */}
         <div ref={actionsRef} className="cube-search-actions">
+          {keywordField && (
+            <FocusClearInput
+              showClear={inputClear}
+              className="cube-search-keyword"
+              placeholder={keywordPlaceholder}
+              value={(formData[keywordName] as string) ?? ''}
+              onChange={(e) => setValue(keywordName, e.target.value || undefined)}
+              onPressEnter={handleSearch}
+            />
+          )}
           <Button type="primary" onClick={handleSearch}>
             {t('搜索')}
           </Button>

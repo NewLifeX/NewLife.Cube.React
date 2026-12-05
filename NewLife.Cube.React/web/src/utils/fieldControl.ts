@@ -371,6 +371,9 @@ export function resolveSearchControl(field: FieldMeta): SearchControlType {
   // 省市区级联选择（itemType=area/area1~4，层级由后缀指定）
   if (itemType === 'area' || /^area[1-4]$/.test(itemType)) return 'areaCascader';
 
+  // 大基数关联（用户等）：远程模糊选择，提交关联编号
+  if (itemType === 'user') return 'user';
+
   // 日期区间（SearchField 的 dateRange 声明，见 Cube SearchFieldTests）
   if (itemType === 'daterange') return 'dateRange';
 

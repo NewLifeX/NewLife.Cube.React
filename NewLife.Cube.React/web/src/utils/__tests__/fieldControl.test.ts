@@ -96,6 +96,7 @@ describe('搜索控件 ItemType 扩容（ITYPE-8）', () => {
     expect(resolveSearchControl(f({ itemType: 'avatar' }))).toBe('text');
     expect(resolveSearchControl(f({ typeName: 'Int32', itemType: 'area' }))).toBe('areaCascader');
     expect(resolveSearchControl(f({ typeName: 'DateTime', itemType: 'dateRange' }))).toBe('dateRange');
+    expect(resolveSearchControl(f({ typeName: 'Int32', itemType: 'user' }))).toBe('user');
   });
 });
 

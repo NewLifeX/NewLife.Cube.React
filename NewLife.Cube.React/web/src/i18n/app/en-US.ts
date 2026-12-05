@@ -72,6 +72,7 @@ export default {
   '今日登录': 'Sign-ins today',
   '在线用户': 'Online users',
   '今日在线时长': 'Online time today',
+  '关键字': 'Keyword',
   '请输入关键字': 'Enter keywords',
   '账号尚未激活，请先激活': 'The account is not activated yet. Please activate it first.',
   '登录失败，请检查用户名和密码': 'Sign-in failed. Please check your username and password.',

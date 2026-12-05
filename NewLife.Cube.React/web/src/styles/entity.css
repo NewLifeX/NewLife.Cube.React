@@ -103,6 +103,12 @@
   margin-left: auto;
 }
 
+/* 关键字框固定紧邻搜索按钮，作为最后一个查询项，不显示标签 */
+.cube-search-keyword {
+  width: 220px;
+  flex: 0 1 220px;
+}
+
 /* 图表视图（表格/图表 Segmented 切换，规范 §7.6） */
 .cube-chart-view {
   display: grid;
@@ -373,6 +379,12 @@
   .cube-search-actions {
     margin-left: 0;
     justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .cube-search-keyword {
+    width: 100%;
+    flex: 1 1 100%;
   }
 
   .cube-pagination-bar {

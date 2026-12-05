@@ -107,13 +107,24 @@ describe('SearchBar 查询项语义（LIST-11）', () => {
     expect(groups.ranges.map((x) => x.field.name)).toEqual(['dtStart']);
   });
 
-  it('关键字占首格并按字段名提交', () => {
+  it('关键字紧邻搜索按钮、无标签并按字段名提交', () => {
     const onSearch = vi.fn();
-    render(<SearchBar fields={[textField('Name', '名称'), keywordField()]} onSearch={onSearch} onReset={() => {}} />);
-    expect(screen.getByText('关键字')).toBeInTheDocument();
+    const { container } = render(
+      <SearchBar fields={[textField('Name', '名称'), keywordField()]} onSearch={onSearch} onReset={() => {}} />,
+    );
+    // 关键字不再作为普通条件显示标签，而是放在动作区、紧邻搜索按钮
+    expect(screen.queryByText('关键字')).not.toBeInTheDocument();
+    const keyword = container.querySelector('.cube-search-actions .cube-search-keyword');
+    expect(keyword).not.toBeNull();
     fireEvent.change(screen.getByPlaceholderText(/请输入关键字/), { target: { value: 'abc' } });
     fireEvent.click(screen.getByRole('button', { name: /搜\s*索/ }));
     expect(onSearch).toHaveBeenCalledWith({ q: 'abc' });
+  });
+
+  it('只有关键字项时仍渲染关键字框与查询按钮', () => {
+    const { container } = render(<SearchBar fields={[keywordField()]} onSearch={() => {}} onReset={() => {}} />);
+    expect(container.querySelector('.cube-search-actions .cube-search-keyword')).not.toBeNull();
+    expect(screen.getByRole('button', { name: /搜\s*索/ })).toBeInTheDocument();
   });
 
   it('区间项提交 name 与 end 两参（dtStart/dtEnd）', () => {

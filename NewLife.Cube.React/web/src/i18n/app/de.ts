@@ -72,6 +72,7 @@ export default {
   '今日登录': 'Anmeldungen heute',
   '在线用户': 'Online-Benutzer',
   '今日在线时长': 'Online-Zeit heute',
+  '关键字': 'Schlüsselwort',
   '请输入关键字': 'Schlüsselwörter eingeben',
   '账号尚未激活，请先激活': 'Das Konto ist noch nicht aktiviert. Bitte zuerst aktivieren.',
   '登录失败，请检查用户名和密码': 'Anmeldung fehlgeschlagen. Bitte Benutzername und Passwort prüfen.',

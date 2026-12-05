@@ -72,6 +72,7 @@ export default {
   '今日登录': 'Inicios de sesión hoy',
   '在线用户': 'Usuarios en línea',
   '今日在线时长': 'Tiempo en línea hoy',
+  '关键字': 'Palabra clave',
   '请输入关键字': 'Introduzca palabras clave',
   '账号尚未激活，请先激活': 'La cuenta aún no está activada. Actívela primero.',
   '登录失败，请检查用户名和密码': 'Error al iniciar sesión. Verifique su usuario y contraseña.',
