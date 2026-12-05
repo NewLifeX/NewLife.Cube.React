@@ -61,6 +61,12 @@ test.describe('侧栏菜单图标（B-02）', () => {
     await expect(menu).toBeVisible({ timeout: 15000 });
     await expect(menu.getByText('系统管理', { exact: true })).toBeVisible();
 
+    // 子菜单默认折叠、不渲染叶子项：逐个展开一级菜单后再统计
+    const titles = menu.locator(':scope > li.ant-menu-submenu > .ant-menu-submenu-title');
+    for (let i = 0; i < (await titles.count()); i++) {
+      await titles.nth(i).click();
+    }
+
     const icons = await menu.locator('li.ant-menu-item').evaluateAll((items) =>
       items.map((el) => {
         const label = (el.querySelector('.ant-menu-title-content')?.textContent || '').trim();
@@ -74,6 +80,26 @@ test.describe('侧栏菜单图标（B-02）', () => {
     expect(missing, `缺少图标的菜单：${missing.join('、')}`).toEqual([]);
     const distinct = new Set(icons.map((item) => item.name)).size;
     expect(distinct).toBeGreaterThanOrEqual(Math.ceil(icons.length / 2));
+  });
+});
+
+test.describe('侧栏菜单层级（B-02）', () => {
+  test('子菜单只在父菜单内展开，不在根级重复渲染', async ({ page }) => {
+    await page.goto('/');
+    const menu = page.locator('.cube-shell-menu');
+    await expect(menu).toBeVisible({ timeout: 15000 });
+
+    // 根级叶子菜单的文案若同时出现在子菜单里，说明扁平列表被当成一级菜单重复渲染
+    const duplicated = await menu.evaluate((el) => {
+      const roots = [...el.querySelectorAll(':scope > li.ant-menu-item .ant-menu-title-content')].map((n) =>
+        (n.textContent || '').trim(),
+      );
+      const nested = new Set(
+        [...el.querySelectorAll('li.ant-menu-submenu .ant-menu-title-content')].map((n) => (n.textContent || '').trim()),
+      );
+      return roots.filter((text) => text && nested.has(text));
+    });
+    expect(duplicated, `根级重复的子菜单：${duplicated.join('、')}`).toEqual([]);
   });
 });
 
