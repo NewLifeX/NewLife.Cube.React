@@ -5,11 +5,11 @@
  * - `newWindow` / 外部地址菜单以新窗口打开
  * - 支持按根菜单过滤（mix 布局下只显示当前一级菜单的子项）
  */
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Menu } from 'antd';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useMenuStore, type FlatMenuItem } from '@/stores/menu';
-import { buildMenuItemsFromFlat, resolveMenuSelection } from '@/utils/menuNav';
+import { buildMenuItemsFromFlat, buildMenuTreeFromFlat, resolveMenuSelection } from '@/utils/menuNav';
 import { isExternalMenuUrl } from '@/utils/menuItems';
 
 export interface SiderMenuProps {
@@ -24,12 +24,24 @@ export default function SiderMenu({ onNavigate, root }: SiderMenuProps) {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const menus = useMemo(() => (root ? (root.children ?? []) : flatMenus), [root, flatMenus]);
-  const items = useMemo(() => buildMenuItemsFromFlat(menus), [menus]);
-  const { selected, openKeys } = useMemo(
+  // flatMenus 是含各级子项的全量扁平列表；无 root 时只按根级渲染，子项由 children 展开
+  const items = useMemo(
+    () => (root ? buildMenuItemsFromFlat(root.children ?? []) : buildMenuTreeFromFlat(flatMenus)),
+    [root, flatMenus],
+  );
+  const { selected, openKeys: routeOpenKeys } = useMemo(
     () => resolveMenuSelection(flatMenus, location.pathname),
     [flatMenus, location.pathname],
   );
+
+  // 菜单异步加载或路由切换时把当前菜单链并入展开项，同时保留用户手动展开的分组
+  const [openKeys, setOpenKeys] = useState<string[]>(routeOpenKeys);
+  useEffect(() => {
+    setOpenKeys((prev) => {
+      const added = routeOpenKeys.filter((key) => !prev.includes(key));
+      return added.length ? [...prev, ...added] : prev;
+    });
+  }, [routeOpenKeys]);
 
   return (
     <Menu
@@ -37,7 +49,8 @@ export default function SiderMenu({ onNavigate, root }: SiderMenuProps) {
       mode="inline"
       items={items}
       selectedKeys={selected}
-      defaultOpenKeys={openKeys}
+      openKeys={openKeys}
+      onOpenChange={setOpenKeys}
       onClick={({ key }) => {
         // 无 url 的分组菜单 key 为 menu-<id>，只展开子菜单，不导航
         if (!key.startsWith('/') && !isExternalMenuUrl(key)) {

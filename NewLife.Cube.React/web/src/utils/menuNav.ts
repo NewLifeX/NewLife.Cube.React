@@ -51,7 +51,8 @@ export function resolveMenuSelection(menus: FlatMenuItem[], pathname: string): M
   while (node?.parentId != null && guard++ < 20) {
     const parent = menus.find((m) => String(m.id) === String(node!.parentId));
     if (!parent) break;
-    if (parent.path) openKeys.unshift(parent.path);
+    // 无 url 的分组菜单渲染 key 为 menu-<id>，与 buildMenuItemsFromFlat 保持一致
+    openKeys.unshift(parent.path || `menu-${parent.id}`);
     node = parent;
   }
   return { selected: hit.path ? [hit.path] : [], openKeys };
@@ -77,6 +78,18 @@ export function buildMenuItemsFromFlat(menus: FlatMenuItem[]): MenuItemType[] {
     });
   }
   return result;
+}
+
+/**
+ * 完整扁平菜单（含各级子项）→ antd Menu items
+ *
+ * 只渲染根级菜单，子项通过 `children` 逐层展开，避免子菜单在根级重复出现。
+ *
+ * @param menus 扁平菜单（flattenMenu 产出的全量列表）
+ * @returns antd Menu items
+ */
+export function buildMenuTreeFromFlat(menus: FlatMenuItem[]): MenuItemType[] {
+  return buildMenuItemsFromFlat(menus.filter((m) => m.parentId == null));
 }
 
 /**
