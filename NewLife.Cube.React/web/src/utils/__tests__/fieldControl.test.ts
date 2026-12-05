@@ -503,7 +503,7 @@ describe('groupByCategory 按分类分组', () => {
     expect(g).toEqual([{ category: defaultCategory(), fields: [f({ name: 'A' }), f({ name: 'B' })] }]);
   });
 
-  it('按分类分组并保序，无分类归入默认组', () => {
+  it('按分类分组并保序，无分类归入默认组且置首', () => {
     const fields = [
       f({ name: 'Name', category: '基本信息' }),
       f({ name: 'Enable' }),
@@ -511,9 +511,9 @@ describe('groupByCategory 按分类分组', () => {
       f({ name: 'Remark', category: '基本信息' }),
     ];
     const g = groupByCategory(fields);
-    expect(g.map((x) => x.category)).toEqual(['基本信息', defaultCategory(), '扩展']);
-    expect(g[0].fields.map((x) => x.name)).toEqual(['Name', 'Remark']);
-    expect(g[1].fields.map((x) => x.name)).toEqual(['Enable']);
+    expect(g.map((x) => x.category)).toEqual([defaultCategory(), '基本信息', '扩展']);
+    expect(g[0].fields.map((x) => x.name)).toEqual(['Enable']);
+    expect(g[1].fields.map((x) => x.name)).toEqual(['Name', 'Remark']);
     expect(g[2].fields.map((x) => x.name)).toEqual(['Secret']);
   });
 
@@ -601,6 +601,11 @@ describe('resolveFormLayout 表单分流（FORM-9）', () => {
   it('无分类或单分类 → 平铺', () => {
     expect(resolveFormLayout([f({ name: 'A' })]).mode).toBe('flat');
     expect(resolveFormLayout([f({ name: 'A', category: '基本' }), f({ name: 'B', category: '基本' })]).mode).toBe('flat');
+  });
+
+  it('1 分类 + 无分类 → 分区区块（默认组也算一组）', () => {
+    const fields = [f({ name: 'A', category: '基本' }), f({ name: 'B' })];
+    expect(resolveFormLayout(fields).mode).toBe('sections');
   });
 
   it('分类 2~3 且字段 ≤24 → 分区区块', () => {

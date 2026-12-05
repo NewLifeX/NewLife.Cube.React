@@ -507,7 +507,7 @@ export function hasCategory(fields: FieldMeta[]): boolean {
 }
 
 /**
- * 按分类分组字段（无分类字段归入「常规设置」组；保持原有顺序）
+ * 按分类分组字段（无分类字段归入「常规设置」组并置首；其余分类按首次出现顺序）
  *
  * 与后端 FieldCollection.GroupByCategory 语义一致，前端统一入口：
  * ConfigPage 配置页固定分组，实体表单视图仅当分组模式需要时调用。
@@ -516,13 +516,20 @@ export function hasCategory(fields: FieldMeta[]): boolean {
  * @returns 按分类分组结果
  */
 export function groupByCategory(fields: FieldMeta[]): FieldGroup[] {
+  const defaults: FieldMeta[] = [];
   const map = new Map<string, FieldMeta[]>();
   for (const f of fields) {
-    const cat = f.category?.trim() || defaultCategory();
+    const cat = f.category?.trim();
+    if (!cat || cat === defaultCategory()) {
+      defaults.push(f);
+      continue;
+    }
     if (!map.has(cat)) map.set(cat, []);
     map.get(cat)!.push(f);
   }
-  return [...map.entries()].map(([category, list]) => ({ category, fields: list }));
+  const groups = [...map.entries()].map(([category, list]) => ({ category, fields: list }));
+  if (defaults.length) groups.unshift({ category: defaultCategory(), fields: defaults });
+  return groups;
 }
 
 /** 表单分组方式 */
@@ -543,8 +550,8 @@ export const FORM_SECTION_MAX_CATEGORIES = 3;
 /**
  * 解析表单布局（呈现架构 §4.4 + FORM-9）。
  *
- * 默认 `groupBy: auto`：分类 ≤1 平铺；分类 2~3 且字段 ≤24 用分区区块；
- * 分类更多或字段更多自动切 Tabs。preset `form.groupBy` 可覆盖为 flat/sections/tabs。
+ * 默认 `groupBy: auto`：分组数（含无分类字段的默认组）≤1 平铺；分组 2~3 且字段 ≤24 用分区区块；
+ * 分组更多或字段更多自动切 Tabs。preset `form.groupBy` 可覆盖为 flat/sections/tabs。
  *
  * @param fields 表单字段
  * @param form preset 的 form 段（可空）
@@ -552,16 +559,20 @@ export const FORM_SECTION_MAX_CATEGORIES = 3;
  */
 export function resolveFormLayout(fields: FieldMeta[], form?: PagePreset['form'] | null): FormLayout {
   const categories = new Set<string>();
+  let hasDefault = false;
   for (const f of fields) {
     const cat = f.category?.trim();
-    if (cat) categories.add(cat);
+    if (cat && cat !== defaultCategory()) categories.add(cat);
+    else hasDefault = true;
   }
+  // 存在命名分类时，无分类字段单独成「常规设置」组，也计入分组数
+  const groupCount = categories.size + (categories.size > 0 && hasDefault ? 1 : 0);
 
   const setting = form?.groupBy ?? 'auto';
   let mode: FormGroupMode;
   if (setting !== 'auto') mode = setting === 'category' ? 'sections' : setting;
-  else if (categories.size <= 1) mode = 'flat';
-  else if (categories.size <= FORM_SECTION_MAX_CATEGORIES && fields.length <= FORM_SECTION_MAX_FIELDS) mode = 'sections';
+  else if (groupCount <= 1) mode = 'flat';
+  else if (groupCount <= FORM_SECTION_MAX_CATEGORIES && fields.length <= FORM_SECTION_MAX_FIELDS) mode = 'sections';
   else mode = 'tabs';
 
   return { mode, columns: form?.columns ?? 2 };
