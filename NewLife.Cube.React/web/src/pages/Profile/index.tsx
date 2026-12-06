@@ -37,6 +37,7 @@ import { useUserStore, logoutAndRedirect } from '@/stores/user';
 import { useDashboard } from '@/hooks/useDashboard';
 import { normalizeRoles, type BindsResult, type UserInfo } from '@newlifex/cube';
 import PageHeader from '@/components/PageHeader';
+import TenantSummary from './TenantSummary';
 
 /** 性别枚举（对齐 XCode SexKinds：0 未知 / 1 男 / 2 女，标签按当前语言生成） */
 const sexOptions = () => [
@@ -238,6 +239,9 @@ export default function ProfilePage() {
           ))}
         </div>
       </Card>
+
+      {/* 我的租户摘要：展示当前租户与全部加入租户（含停用/不可切换项） */}
+      <TenantSummary enabled={!!userInfo?.enableTenant} />
 
       {/* 基础信息：可编辑（对齐 MVC Info 编辑表单） */}
       <Card title={t('基础信息')} style={{ marginBottom: 16 }}>

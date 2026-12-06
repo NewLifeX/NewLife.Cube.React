@@ -24,8 +24,8 @@ vi.mock('@/stores/user', () => ({
   logoutAndRedirect,
 }));
 
-vi.mock('@/api', () => ({
-  api: { user: { switchTenant } },
+vi.mock('@/api/tenants', () => ({
+  switchTenant,
 }));
 
 vi.mock('react-router-dom', () => ({
@@ -104,6 +104,34 @@ describe('UserMenu 用户菜单（多租户切换器）', () => {
       expect(switchTenant).toHaveBeenCalledWith(2);
       expect(window.location.reload).toHaveBeenCalled();
     });
+  });
+
+  it('切换 HTTP 400 时显示服务端业务 message，不显示状态码', async () => {
+    switchTenant.mockRejectedValueOnce({
+      isAxiosError: true,
+      message: 'Request failed with status code 400',
+      response: { status: 400, data: { code: 400, message: '顶栏切换被拒绝' } },
+    });
+    setUserInfo({
+      displayName: '张三',
+      enableTenant: true,
+      tenantMode: 2,
+      tenantId: 1,
+      tenantName: '测试租户',
+      isSystemAdmin: false,
+      tenants: [
+        { id: 1, code: 't1', name: '测试租户' },
+        { id: 2, code: 't2', name: '另一个租户' },
+      ],
+    });
+    renderMenu();
+    openMenu();
+
+    fireEvent.click(await screen.findByText('另一个租户'));
+
+    expect(await screen.findByText('顶栏切换被拒绝')).toBeInTheDocument();
+    expect(screen.queryByText(/Request failed with status code 400/)).not.toBeInTheDocument();
+    expect(window.location.reload).not.toHaveBeenCalled();
   });
 
   it('多租户开启 + 系统管理员：显示系统管理后台入口，点击切到管理后台', async () => {

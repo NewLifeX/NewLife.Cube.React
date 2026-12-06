@@ -10,8 +10,9 @@ import { App, Avatar, Dropdown, type MenuProps } from 'antd';
 import { ApartmentOutlined, FolderOpenOutlined, HomeOutlined, LogoutOutlined, NotificationOutlined, SafetyOutlined, UserOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { useUserStore, logoutAndRedirect } from '@/stores/user';
-import { api } from '@/api';
+import { switchTenant as requestSwitchTenant } from '@/api/tenants';
 import { t } from '@/i18n';
+import { resolveApiErrorMessage } from '@/utils/apiError';
 
 export default function UserMenu() {
   const { message } = App.useApp();
@@ -28,12 +29,13 @@ export default function UserMenu() {
     if (switching) return;
     setSwitching(true);
     try {
-      await api.user.switchTenant(tenantId);
+      await requestSwitchTenant(tenantId);
       message.success(t('租户切换成功'));
       // 菜单/数据/页面缓存均随租户变化，刷新页面最稳妥
       window.location.reload();
-    } catch {
-      // 错误提示已由全局请求拦截统一弹出
+    } catch (err) {
+      // 租户接口使用静默错误版认证请求，由本组件统一提示一次，避免拦截器重复弹窗
+      message.error(resolveApiErrorMessage(err, t('切换租户失败')));
     } finally {
       setSwitching(false);
     }

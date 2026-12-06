@@ -189,4 +189,19 @@ export const serviceClient = createApiClient({
   tokenManager: api.tokenManager,
 });
 
+/**
+ * 静默错误版服务接口客户端
+ *
+ * 与 serviceClient 共用令牌、附加请求头、响应钩子与未授权处理，但不在全局拦截器弹 toast。
+ * 适用于页面自行展示加载/错误状态的接口（如「我的租户」），避免同一错误在拦截器和页面重复提示。
+ */
+export const silentServiceClient = createApiClient({
+  ...serviceOptions,
+  onBusinessError: undefined,
+  onFieldError: undefined,
+  onResponseError: undefined,
+  baseURL: getServiceBaseUrl(getConfig().request.baseUrl),
+  tokenManager: api.tokenManager,
+});
+
 export default api;

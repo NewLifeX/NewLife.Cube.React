@@ -12,6 +12,7 @@ import RegisterPage from '@/pages/Register';
 import ActivatePage from '@/pages/Activate';
 import ForgotPasswordPage from '@/pages/ForgotPassword';
 import ProfileSecurityPage from '@/pages/ProfileSecurity';
+import ProfileTenantsPage from '@/pages/ProfileTenants';
 import ProfilePage from '@/pages/Profile';
 import UserDetailPage from '@/views/user/UserDetailPage';
 import NotifyCenterPage from '@/views/notify/NotifyCenterPage';
@@ -73,6 +74,11 @@ export const router = createBrowserRouter([
         path: 'profile',
         element: <ProfilePage />,
         handle: { title: t('个人中心'), titleKey: '个人中心', auth: true, tab: true } as RouteMeta,
+      },
+      {
+        path: 'profile/tenants',
+        element: <ProfileTenantsPage />,
+        handle: { title: t('我的租户'), titleKey: '我的租户', auth: true, tab: true } as RouteMeta,
       },
       {
         path: 'profile/security',
