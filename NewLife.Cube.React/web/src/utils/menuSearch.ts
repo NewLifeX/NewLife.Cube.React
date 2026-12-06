@@ -2,7 +2,8 @@
  * 菜单模糊搜索（对齐魔方菜单搜索口径）
  *
  * 数据来自 /Cube/MenuTree：后端按库中源文计算并下发 `pinYin`/`initials`，
- * 隐藏菜单也参与搜索（隐藏页可由链接打开，同样应能搜到），仅过滤无路径的分类节点。
+ * 隐藏菜单也参与搜索（隐藏页可由链接打开，同样应能搜到），
+ * 但后端声明 `searchable=false` 的页面只能从业务入口进入，不参与搜索；无路径的分类节点同样过滤。
  */
 import type { FlatMenuItem } from '@/stores/menu';
 
@@ -21,8 +22,9 @@ export function getSearchTokens(keyword?: string): string[] {
     .filter((token) => token.length > 0);
 }
 
-/** 是否参与搜索：隐藏菜单同样参与，后端区域根菜单（~）与无路径的分类节点不参与 */
+/** 是否参与搜索：隐藏菜单同样参与，但后端声明 searchable=false 的页面不参与；后端区域根菜单（~）与无路径的分类节点不参与 */
 export function isSearchableMenu(menu: FlatMenuItem): boolean {
+  if (menu.searchable === false) return false;
   const path = menu.path;
   return !!path && path !== '~' && !path.startsWith('~/');
 }

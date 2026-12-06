@@ -43,7 +43,7 @@ import FormDialog from '@/views/form/FormDialog';
 import DetailDialog from '@/views/form/DetailDialog';
 import { t } from '@/i18n';
 import PageHeader from '@/components/PageHeader';
-import { resolveMenuTitle, useMenuStore } from '@/stores/menu';
+import { resolveMenuRemark, resolveMenuTitle, useMenuStore } from '@/stores/menu';
 import { PlusOutlined } from '@ant-design/icons';
 import PermissionDialog from './components/PermissionDialog';
 
@@ -122,6 +122,8 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
     () => resolveMenuTitle(flatMenus, location.pathname, decodeURIComponent(location.pathname.split('/').filter(Boolean).pop() || '')),
     [flatMenus, location.pathname],
   );
+  // 页头右侧菜单描述：取 /Cube/MenuTree 的 remark，无描述时不展示
+  const pageRemark = useMemo(() => resolveMenuRemark(flatMenus, location.pathname), [flatMenus, location.pathname]);
 
   // 页面能力开关（呈现架构 §4.1 规则7）：与动作权限分离，只控制 UI 能力不代行权限
   const enableToolbar = pageSetting?.enableToolbar !== false;
@@ -1015,6 +1017,7 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
     <>
       <PageHeader
         title={pageTitle}
+        remark={pageRemark}
         description={pagination.totalCount > 0 ? t('共 {{count}} 条', { count: pagination.totalCount }) : undefined}
         extra={
           canAdd ? (

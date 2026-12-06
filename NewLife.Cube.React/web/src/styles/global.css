@@ -80,6 +80,17 @@ body[data-cube-mode='dark'] {
   min-width: 0;
 }
 
+/* 右侧区：菜单描述 + 页面级操作，窄屏时整体换行到标题下方 */
+.cube-page-head-side {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
+}
+
 .cube-page-title {
   margin: 0 0 2px;
   font-size: 20px;
@@ -98,6 +109,17 @@ body[data-cube-mode='dark'] {
   color: var(--cube-text-muted);
 }
 
+.cube-page-remark {
+  min-width: 0;
+  max-width: 360px;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--cube-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .cube-page-actions {
   display: flex;
   align-items: center;
@@ -112,6 +134,19 @@ body[data-cube-mode='dark'] {
     align-items: flex-start;
     flex-direction: column;
     gap: 10px;
+  }
+
+  .cube-page-head-side {
+    width: 100%;
+    align-items: flex-start;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    margin-left: 0;
+  }
+
+  .cube-page-remark {
+    max-width: 100%;
+    white-space: normal;
   }
 
   .cube-page-actions {

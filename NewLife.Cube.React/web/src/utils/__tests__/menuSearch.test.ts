@@ -35,6 +35,15 @@ const menus: FlatMenuItem[] = [
   }),
   menu({ id: 4, name: 'Group', title: '', path: '', children: [] }),
   menu({ id: 5, name: 'area-root', title: '区域', path: '~/Cube' }),
+  menu({
+    id: 6,
+    name: 'tenantUser',
+    title: '租户关系',
+    path: '/Admin/TenantUser',
+    parentId: 1,
+    visible: false,
+    searchable: false,
+  }),
 ];
 
 describe('getSearchTokens', () => {
@@ -49,6 +58,12 @@ describe('isSearchableMenu', () => {
     expect(isSearchableMenu(menus[2])).toBe(true);
     expect(isSearchableMenu(menus[3])).toBe(false);
     expect(isSearchableMenu(menus[4])).toBe(false);
+  });
+
+  it('显式 searchable=false 不参与，未标记或 searchable=true 沿用原行为', () => {
+    expect(isSearchableMenu(menus[5])).toBe(false);
+    expect(isSearchableMenu(menu({ id: 7, name: 'legacy', path: '/Admin/Legacy' }))).toBe(true);
+    expect(isSearchableMenu(menu({ id: 8, name: 'explicit', path: '/Admin/Explicit', searchable: true }))).toBe(true);
   });
 });
 
@@ -77,6 +92,12 @@ describe('searchMenus', () => {
 
   it('隐藏菜单参与搜索', () => {
     expect(searchMenus(menus, '在线').map((r) => r.menu.name)).toEqual(['hidden']);
+  });
+
+  it('显式 searchable=false 的菜单不参与搜索（含父级路径命中）', () => {
+    expect(searchMenus(menus, '租户')).toEqual([]);
+    expect(searchMenus(menus, '租户关系')).toEqual([]);
+    expect(searchMenus(menus, '系统 租户')).toEqual([]);
   });
 
   it('无路径节点与区域根菜单不参与', () => {
