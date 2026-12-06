@@ -500,6 +500,8 @@ export default {
   '格式化成功': 'Formaté',
   'JSON 格式不正确': 'JSON invalide',
   '格式化 JSON': 'Formater le JSON',
+  '压缩成功': 'Compacté',
+  '压缩 JSON': 'Compacter le JSON',
   '格式正确': 'Format valide',
   '预览': 'Aperçu',
   '搜索菜单': 'Rechercher un menu',

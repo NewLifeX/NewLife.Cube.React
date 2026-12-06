@@ -12,6 +12,7 @@ import { resolveListControl, isDateOnlyField } from '@/utils/fieldControl';
 import { toFieldMeta, type FieldMeta, type ListControlType } from '@/types/field';
 import { getFieldRenderer } from '@/rendering/fieldRenderers';
 import { getValueByKey, resolveUrl } from '@/utils/url';
+import { formatJsonText, jsonPreview } from '@/utils/json';
 import {
   formatDateTimeWithPattern,
   formatDecimal,
@@ -306,7 +307,16 @@ function CellRenderer({
     case 'image':
       return raw ? <img src={String(raw)} alt="" style={{ width: 40, height: 40, objectFit: 'cover', borderRadius: 4 }} /> : '-';
     case 'json':
-      return <span style={{ fontFamily: 'monospace', fontSize: 12 }}>{(raw ? String(raw) : '').slice(0, 60)}</span>;
+      return raw ? (
+        <Tooltip
+          title={<pre style={{ maxHeight: 320, overflow: 'auto', margin: 0, whiteSpace: 'pre-wrap', fontFamily: 'monospace', fontSize: 12 }}>{formatJsonText(raw)}</pre>}
+          overlayStyle={{ maxWidth: 520 }}
+        >
+          <span style={{ fontFamily: 'monospace', fontSize: 12 }}>{jsonPreview(raw, 60)}</span>
+        </Tooltip>
+      ) : (
+        '-'
+      );
     case 'html':
       return <span style={{ maxWidth: 200, display: 'inline-block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{(raw ? String(raw) : '').replace(/<[^>]+>/g, '').slice(0, 60)}</span>;
     case 'lov':

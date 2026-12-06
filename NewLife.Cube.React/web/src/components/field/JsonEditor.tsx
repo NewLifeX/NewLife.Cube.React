@@ -1,10 +1,11 @@
 /**
- * JSON 编辑器（文本域 + 格式化/校验）
+ * JSON 编辑器（文本域 + 格式化/压缩/校验）
  */
 import { useState } from 'react';
 import { t } from '@/i18n';
 import { App, Input, Space, Tooltip } from 'antd';
 import { CheckOutlined } from '@ant-design/icons';
+import { compactJsonText, formatJsonText, isValidJsonText } from '@/utils/json';
 
 export interface JsonEditorProps {
   value?: string;
@@ -19,15 +20,25 @@ export default function JsonEditor({ value, onChange, placeholder, disabled, row
   const [error, setError] = useState(false);
 
   const format = () => {
-    try {
-      const obj = JSON.parse(value ?? '');
-      onChange?.(JSON.stringify(obj, null, 2));
-      setError(false);
-      message.success(t('格式化成功'));
-    } catch {
+    if (!isValidJsonText(value ?? '')) {
       setError(true);
       message.error(t('JSON 格式不正确'));
+      return;
     }
+    onChange?.(formatJsonText(value ?? ''));
+    setError(false);
+    message.success(t('格式化成功'));
+  };
+
+  const compact = () => {
+    if (!isValidJsonText(value ?? '')) {
+      setError(true);
+      message.error(t('JSON 格式不正确'));
+      return;
+    }
+    onChange?.(compactJsonText(value ?? ''));
+    setError(false);
+    message.success(t('压缩成功'));
   };
 
   return (
@@ -55,6 +66,16 @@ export default function JsonEditor({ value, onChange, placeholder, disabled, row
           readOnly
           value="{}"
           onClick={format}
+          disabled={disabled}
+          style={{ width: 44, cursor: 'pointer', textAlign: 'center' }}
+        />
+      </Tooltip>
+      <Tooltip title={t('压缩 JSON')}>
+        <Input
+          type="button"
+          readOnly
+          value="⇥"
+          onClick={compact}
           disabled={disabled}
           style={{ width: 44, cursor: 'pointer', textAlign: 'center' }}
         />

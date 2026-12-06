@@ -8,6 +8,7 @@ import { Tag } from 'antd';
 import LovCell from '@/components/field/LovCell';
 import { t } from '@/i18n';
 import { resolveListControl } from '@/utils/fieldControl';
+import { formatJsonText } from '@/utils/json';
 import { sanitizeRichHtml } from '@/utils/safeLink';
 import {
   formatDateTimeWithPattern,
@@ -111,7 +112,26 @@ export function formatDetailValue(
       return <div dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(String(value)) }} />;
     }
     case 'json':
-      return <span style={{ fontFamily: 'monospace', fontSize: 12, wordBreak: 'break-all' }}>{String(value)}</span>;
+      return (
+        <pre
+          style={{
+            maxHeight: 320,
+            overflow: 'auto',
+            margin: 0,
+            padding: 8,
+            background: 'var(--cube-fill-lighter, #fafafa)',
+            border: '1px solid var(--cube-border-soft, #eee)',
+            borderRadius: 4,
+            fontFamily: 'Menlo, Monaco, Consolas, monospace',
+            fontSize: 12,
+            lineHeight: 1.5,
+            whiteSpace: 'pre-wrap',
+            wordBreak: 'break-all',
+          }}
+        >
+          {formatJsonText(value)}
+        </pre>
+      );
     case 'color':
       return (
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>

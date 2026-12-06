@@ -12,6 +12,7 @@ import type { RuleObject } from 'antd/es/form';
 import FieldControl from '@/components/field/FieldControl';
 import { t } from '@/i18n';
 import { isFullWidthControl, mapValueKey, resolveControl, resolveDescription } from '@/utils/fieldControl';
+import { isValidJsonText } from '@/utils/json';
 import type { FieldMeta } from '@/types/field';
 import { useReactSetting } from '@/stores/reactSetting';
 
@@ -56,6 +57,15 @@ function buildRules(meta: FieldMeta, required?: boolean): RuleObject[] {
   }
   if (meta.itemType === 'mobile') {
     rules.push({ pattern: /^1\d{10}$/, message: t('手机号格式不正确') });
+  }
+  if (meta.itemType?.toLowerCase() === 'json') {
+    rules.push({
+      validator: (_rule, value) => {
+        const text = value === null || value === undefined ? '' : String(value);
+        if (!text.trim() || isValidJsonText(text)) return Promise.resolve();
+        return Promise.reject(new Error(t('JSON 格式不正确')));
+      },
+    });
   }
   return rules;
 }
