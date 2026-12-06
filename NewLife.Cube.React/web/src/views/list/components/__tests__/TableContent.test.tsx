@@ -396,6 +396,135 @@ describe('TableContent 列呈现与数据动作（LIST-12/15/16）', () => {
   });
 });
 
+describe('TableContent 链接列（虚拟入口）', () => {
+  it('URL 列缺原始值时按 text > 行值 > displayName 生成链接文字，并替换行值占位符', () => {
+    const fields: FieldMapping[] = [
+      {
+        widget: 'text',
+        field: {
+          name: 'Members',
+          typeName: 'String',
+          displayName: 'Member',
+          url: '/Admin/TenantUser?tenantId={Id}',
+          target: '_self',
+          virtual: true,
+        },
+      },
+      {
+        widget: 'text',
+        field: {
+          name: 'Trace',
+          typeName: 'String',
+          displayName: 'Trace',
+          url: '/Admin/Log?linkId={Id}',
+          text: 'Trace {Id}',
+        },
+      },
+      {
+        widget: 'text',
+        field: { name: 'Name', typeName: 'String', displayName: '名称', url: '/Admin/User?id={Id}' },
+      },
+    ];
+    render(<TableContent fields={fields} data={[{ Id: 7, Name: '租户甲' }]} selectable={false} />);
+
+    // 虚拟入口列：行里没有 Members 原始值，链接文字回退到元数据 displayName
+    const member = screen.getByRole('link', { name: 'Member' }) as HTMLAnchorElement;
+    expect(member.getAttribute('href')).toBe('/Admin/TenantUser?tenantId=7');
+    expect(member.getAttribute('target')).toBe('_self');
+
+    // text 模板优先，并替换其中的行值占位符
+    const trace = screen.getByRole('link', { name: 'Trace 7' }) as HTMLAnchorElement;
+    expect(trace.getAttribute('href')).toBe('/Admin/Log?linkId=7');
+
+    // 有原始值时优先显示行值，不显示 displayName
+    const name = screen.getByRole('link', { name: '租户甲' }) as HTMLAnchorElement;
+    expect(name.getAttribute('href')).toBe('/Admin/User?id=7');
+    expect(screen.queryByRole('link', { name: '名称' })).toBeNull();
+  });
+
+  it('URL 模板缺少行值或普通字段为空时仍显示空值占位，不渲染链接', () => {
+    const fields: FieldMapping[] = [
+      {
+        widget: 'text',
+        field: {
+          name: 'Trace',
+          typeName: 'String',
+          displayName: 'Trace',
+          url: '/Admin/Log?traceId={TraceId}',
+          target: '_blank',
+        },
+      },
+      { widget: 'text', field: { name: 'Remark', typeName: 'String', displayName: '备注' } },
+    ];
+    const { container } = render(
+      <TableContent fields={fields} data={[{ Id: 1, Remark: '' }]} selectable={false} />,
+    );
+
+    const cells = container.querySelectorAll('.ant-table-tbody tr.ant-table-row td');
+    // 模板占位符取不到行值 → 维持原空值占位 '-'，不生成死链
+    expect(cells[0].querySelector('a')).toBeNull();
+    expect(cells[0].textContent).toBe('-');
+    // 普通空值仍为空单元格，不受链接列处理影响
+    expect(cells[1].querySelector('a')).toBeNull();
+    expect(cells[1].textContent).toBe('');
+  });
+
+  it('静态 URL 保持原行为：有原始值显示链接，空值显示占位', () => {
+    const fields: FieldMapping[] = [
+      { widget: 'text', field: { name: 'HomePage', typeName: 'String', displayName: '主页', url: 'https://example.com/docs' } },
+    ];
+    const { container } = render(
+      <TableContent fields={fields} data={[{ HomePage: '帮助文档' }, { HomePage: '' }]} selectable={false} />,
+    );
+
+    const rows = container.querySelectorAll('.ant-table-tbody tr.ant-table-row');
+    const link = rows[0].querySelector('a') as HTMLAnchorElement;
+    expect(link.getAttribute('href')).toBe('https://example.com/docs');
+    expect(link.textContent).toBe('帮助文档');
+
+    // 静态 URL 没有占位符，旧行为由原始值决定是否出链接；空值仍是 '-'
+    expect(rows[1].querySelector('a')).toBeNull();
+    expect(rows[1].querySelector('td')?.textContent).toBe('-');
+  });
+
+  it('多个行占位符必须全部有值，避免把缺失项替换成空串生成错误链接', () => {
+    const fields: FieldMapping[] = [
+      {
+        widget: 'text',
+        field: {
+          name: 'Jump',
+          typeName: 'String',
+          displayName: '跳转',
+          url: '/Admin/Log?linkId={Id}&userId={UserId}',
+          text: '查看',
+        },
+      },
+    ];
+    const { container } = render(
+      <TableContent
+        fields={fields}
+        data={[
+          { Id: 7, UserId: 8 },
+          { Id: 9, UserId: null },
+          { UserId: 10 },
+          { Id: 11, UserId: '' },
+        ]}
+        selectable={false}
+      />,
+    );
+
+    const rows = container.querySelectorAll('.ant-table-tbody tr.ant-table-row');
+    // 全部占位符有值 → 正常链接
+    expect(rows[0].querySelector('a')?.getAttribute('href')).toBe('/Admin/Log?linkId=7&userId=8');
+
+    // 任一缺失（null / 无键 / 空串）→ 不生成 `?linkId=9&userId=` 之类错误链接
+    for (const row of [rows[1], rows[2], rows[3]]) {
+      expect(row.querySelector('a')).toBeNull();
+      expect(row.querySelector('td')?.textContent).toBe('-');
+    }
+  });
+});
+
 describe('TableContent 统计行（LIST-5）', () => {
   const statFields: FieldMapping[] = [
     { widget: 'text', field: { name: 'Id', typeName: 'Int32', displayName: '编号', primaryKey: true } },

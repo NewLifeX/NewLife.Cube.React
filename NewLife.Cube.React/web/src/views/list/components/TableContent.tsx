@@ -232,6 +232,39 @@ function getCellValue(row: Record<string, unknown>, names: string[]): unknown {
   return undefined;
 }
 
+/** 链接模板是否声明了占位符（纯静态 URL 没有占位符） */
+function hasLinkPlaceholder(template: string): boolean {
+  return /\{(?:page:)?\w+\}/.test(template);
+}
+
+/**
+ * 链接模板的行占位符是否全部有值。
+ *
+ * 无行占位符时返回 true；含 `{TraceId}`、`{Id}` 等多个行占位符时，任一缺失都返回 false，
+ * 避免 resolveUrl 把缺失项替换成空串后生成错误链接（如 `?a=1&b=`）。
+ * `{page:参数名}` 属于可选下钻上下文，不计入行值校验，仍由 resolveUrl 按原契约解析。
+ */
+function linkTemplateHasValue(template: string, row: Record<string, unknown>): boolean {
+  const placeholders = Array.from(template.matchAll(/\{(?!page:)(\w+)\}/g), (m) => m[1]);
+  return placeholders.every((name) => {
+    const value = getValueByKey(row, name);
+    return value !== null && value !== undefined && value !== '';
+  });
+}
+
+/** 链接文字：text 模板 > 行值 > 列标签（header/displayName/name），缺原始值时用元数据文案兜底 */
+function resolveLinkText(
+  meta: ReturnType<typeof toFieldMeta>,
+  raw: unknown,
+  row: Record<string, unknown>,
+  pageQuery?: Record<string, unknown>,
+): string {
+  const text = meta.text ? resolveUrl(meta.text, row, pageQuery) : '';
+  if (text) return text;
+  if (raw !== null && raw !== undefined && raw !== '') return String(raw);
+  return meta.header || meta.displayName || meta.name;
+}
+
 /** 渲染单元格 */
 function CellRenderer({
   field,
@@ -332,32 +365,41 @@ function CellRenderer({
     case 'readonly':
     case 'text':
     default: {
-      // 链接字段（支持 {字段} 与 {page:参数} 占位符）。值为空时显示 '-'，不渲染链接
-      if (meta.url && raw != null && raw !== '') {
-        const href = resolveUrl(meta.url, row, pageQuery);
-        const title = meta.title ? resolveUrl(meta.title, row, pageQuery) : undefined;
-        // dataAction=action：点击走 AJAX 请求后刷新列表（对齐 MVC data-action），不跳页
-        if (meta.dataAction === 'action') {
+      // 链接字段（支持 {字段} 与 {page:参数} 占位符）。
+      // 静态 URL 保持原行为：有原始值才显示链接；模板 URL 的行占位符必须全部有值，
+      // 文字取 text > 行值 > 列标签，虚拟入口列（如租户成员）缺原始值时不至于退化成 '-'
+      if (meta.url) {
+        const templated = hasLinkPlaceholder(meta.url);
+        const linkable = templated
+          ? linkTemplateHasValue(meta.url, row)
+          : raw !== null && raw !== undefined && raw !== '';
+        if (linkable) {
+          const href = resolveUrl(meta.url, row, pageQuery);
+          const title = meta.title ? resolveUrl(meta.title, row, pageQuery) : undefined;
+          const text = resolveLinkText(meta, raw, row, pageQuery);
+          // dataAction=action：点击走 AJAX 请求后刷新列表（对齐 MVC data-action），不跳页
+          if (meta.dataAction === 'action') {
+            return (
+              <a
+                href={href}
+                title={title}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onDataAction?.(href);
+                }}
+              >
+                {text}
+              </a>
+            );
+          }
           return (
-            <a
-              href={href}
-              title={title}
-              onClick={(e) => {
-                e.preventDefault();
-                onDataAction?.(href);
-              }}
-            >
-              {meta.text || String(raw)}
+            <a href={href} target={meta.target || '_blank'} title={title} rel="noreferrer">
+              {text}
             </a>
           );
         }
-        return (
-          <a href={href} target={meta.target || '_blank'} title={title} rel="noreferrer">
-            {meta.text || String(raw)}
-          </a>
-        );
+        return <span>-</span>;
       }
-      if (meta.url && (raw == null || raw === '')) return <span>-</span>;
       return <span title={meta.title ? resolveUrl(meta.title, row, pageQuery) : undefined}>{String(raw ?? '')}</span>;
     }
   }
