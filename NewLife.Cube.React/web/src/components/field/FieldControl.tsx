@@ -15,6 +15,7 @@ import RichEditor from './RichEditor';
 import FocusClearInput from './FocusClearInput';
 import AreaCascader from './AreaCascader';
 import TimeSpanInput from './TimeSpanInput';
+import UserSearchSelect from '@/views/list/components/UserSearchSelect';
 import { resolveControl, isFullWidthControl, resolveNumberPrecision, resolveAreaMaxLevel, resolveUploadAccept, isNumericMapKey } from '@/utils/fieldControl';
 import { getFieldRenderer } from '@/rendering/fieldRenderers';
 import type { FieldMeta } from '@/types/field';
@@ -221,6 +222,16 @@ export default function FieldControl({ field, value, onChange, apiPrefix, record
             dataSource={field.dataSource}
             parent={parent}
             multiple
+            placeholder={placeholder}
+          />
+        );
+      case 'userSelect':
+        // 用户/大基数关联（ItemType=user）：远程模糊查询并选择，提交用户编号；无名称时显示编号
+        return (
+          <UserSearchSelect
+            {...commonProps}
+            value={value as number | string | null | undefined}
+            onChange={onChange}
             placeholder={placeholder}
           />
         );

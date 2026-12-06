@@ -27,6 +27,7 @@ import {
   isAttachmentItemType,
   mapValueKey,
   isNumericMapKey,
+  isEditableFormField,
 } from '@/utils/fieldControl';
 import { toFieldMeta } from '@/types/field';
 import type { FieldMeta } from '@/types/field';
@@ -165,6 +166,16 @@ describe('resolveControl 表单控件映射', () => {
   it('无后缀 area 等价三级（CubeNC `area3,area` 口径）', () => {
     expect(resolveControl(f({ typeName: 'Int32', itemType: 'area' }))).toBe('areaCascader');
     expect(resolveAreaMaxLevel(f({ typeName: 'Int32', itemType: 'area' }))).toBe(3);
+  });
+
+  it('用户/大基数关联（itemType=user）→ 远程用户选择（不落成数字输入）', () => {
+    expect(resolveControl(f({ typeName: 'Int32', itemType: 'user' }))).toBe('userSelect');
+    expect(resolveControl(f({ typeName: 'Int32', itemType: 'USER' }))).toBe('userSelect');
+    expect(
+      resolveControl(
+        f({ name: 'UserName', mapField: 'UserId', typeName: 'Int32', itemType: 'user' } as Partial<DataField>),
+      ),
+    ).toBe('userSelect');
   });
 
   it('Guid → readonly', () => {
@@ -340,6 +351,62 @@ describe('serializeSubmitModel 提交序列化', () => {
       { name: 'RoleIds', multiple: true, typeName: 'Int32', dataSource: { 1: '管理员', 3: '普通用户' } },
     ] as FieldMeta[];
     expect(serializeSubmitModel({ RoleIds: ['1', '3'] }, fields).RoleIds).toBe('1,3');
+  });
+
+  it('用户关联清空：非空数值列提交 0（可空列提交 null），不会静默保留旧编号', () => {
+    const fields = [f({ name: 'UserId', typeName: 'Int32', itemType: 'user' })];
+    expect(serializeSubmitModel({ UserId: undefined }, fields)).toEqual({ UserId: 0 });
+    expect(serializeSubmitModel({ UserId: '' }, fields)).toEqual({ UserId: 0 });
+    expect(serializeSubmitModel({ UserId: null }, fields)).toEqual({ UserId: 0 });
+    const nullable = [f({ name: 'UserId', typeName: 'Int32', itemType: 'user', nullable: true })];
+    expect(serializeSubmitModel({ UserId: undefined }, nullable)).toEqual({ UserId: null });
+  });
+
+  it('普通可空用户字段初值 0 未修改时保持 0，不转 null', () => {
+    const fields = [f({ name: 'UserId', typeName: 'Int32', itemType: 'user', nullable: true })];
+    expect(serializeSubmitModel({ UserId: 0 }, fields)).toEqual({ UserId: 0 });
+    expect(pickChangedModel({ UserId: 0 }, { UserId: 0 }, fields)).toEqual({});
+  });
+
+  it('整对象绑定下空用户关联省略键，不据 nullable 猜测 null', () => {
+    const fields = [f({ name: 'UserId', typeName: 'Int32', itemType: 'user', nullable: true })];
+    const out = serializeSubmitModel({ UserId: undefined }, fields, { userClear: 'object' });
+    expect(out).not.toHaveProperty('UserId');
+    expect(JSON.stringify(out)).toBe('{}');
+  });
+
+  it('mapField 初始 null 未修改时不触发清空阻断', () => {
+    const fields = [
+      f({ name: 'UserName', mapField: 'UserId', typeName: 'Int32', itemType: 'user' } as Partial<DataField>),
+    ];
+    expect(() => pickChangedModel({ UserId: null }, { UserId: null }, fields)).not.toThrow();
+    expect(pickChangedModel({ UserId: null }, { UserId: null }, fields)).toEqual({});
+  });
+
+  it('用户关联选中：提交选中的用户编号（数字）', () => {
+    const fields = [f({ name: 'UserId', typeName: 'Int32', itemType: 'user' })];
+    expect(serializeSubmitModel({ UserId: 7 }, fields)).toEqual({ UserId: 7 });
+    expect(serializeSubmitModel({ UserId: '7' }, fields)).toEqual({ UserId: 7 });
+  });
+
+  it('用户关联带 mapField 时按关联键提交；清空值不凭显示字段 nullable 推断', () => {
+    const fields = [
+      f({ name: 'UserName', mapField: 'UserId', typeName: 'Int32', itemType: 'user' } as Partial<DataField>),
+    ];
+    expect(serializeSubmitModel({ UserId: 7 }, fields)).toEqual({ UserId: 7 });
+    // 关联键可空性未下发：不能把显示字段 nullable 当成关联键可空性，保持键缺省
+    const cleared = serializeSubmitModel({ UserId: undefined }, fields);
+    expect(cleared.UserId).toBeUndefined();
+    expect(JSON.stringify(cleared)).toBe('{}');
+  });
+
+  it('映射用户字段编辑态清空时明确阻止保存', () => {
+    const fields = [
+      f({ name: 'UserName', mapField: 'UserId', typeName: 'Int32', itemType: 'user' } as Partial<DataField>),
+    ];
+    expect(() => pickChangedModel({ UserId: undefined }, { UserId: 7 }, fields)).toThrow(
+      '暂不支持清空映射用户关联',
+    );
   });
 });
 
@@ -685,6 +752,33 @@ describe('serializeSubmitModel 虚拟字段（FORM-10）', () => {
     const out = serializeSubmitModel({ Name: 'a', OrgRange: '1-9', RoleIds: ['1', '2'] }, fields);
     expect(out).toEqual({ Name: 'a', RoleIds: '1,2' });
     expect(out.OrgRange).toBeUndefined();
+  });
+});
+
+describe('isEditableFormField 映射显示字段 readOnly 与关联键可编辑', () => {
+  it('普通只读字段不进入表单', () => {
+    expect(isEditableFormField(f({ name: 'UserId', typeName: 'Int32', itemType: 'user', readOnly: true }))).toBe(false);
+  });
+
+  it('映射显示字段只读但关联键为数值/有数据源时可编辑', () => {
+    expect(
+      isEditableFormField(
+        f({ name: 'UserName', mapField: 'UserId', mapTypeName: 'Int32', typeName: 'String', readOnly: true } as Partial<DataField>),
+      ),
+    ).toBe(true);
+    expect(
+      isEditableFormField(
+        f({ name: 'RoleName', mapField: 'RoleId', typeName: 'String', readOnly: true, dataSource: { 1: '管理员' } } as Partial<DataField>),
+      ),
+    ).toBe(true);
+  });
+
+  it('映射显示字段只读且关联键能力未知时保持只读', () => {
+    expect(
+      isEditableFormField(
+        f({ name: 'UserName', mapField: 'UserId', typeName: 'String', readOnly: true } as Partial<DataField>),
+      ),
+    ).toBe(false);
   });
 });
 

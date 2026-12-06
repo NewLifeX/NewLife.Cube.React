@@ -15,6 +15,7 @@ import {
   groupByCategory,
   findPresetPatch,
   applyPresetDefaults,
+  isEditableFormField,
   mapDataToFormValues,
   pickChangedModel,
   resolveFormLayout,
@@ -62,9 +63,9 @@ export default function FormPage({ title }: FormPageProps) {
   const detailRef = useRef<Record<string, unknown> | null>(null);
 
   const fields = isEdit && editFields.length ? editFields : addFields;
-  // 过滤主键与只读字段（编辑时主键已随详情 setFieldsValue 保留）
+  // 过滤主键与只读字段（映射显示字段只读但关联键可编辑时保留；编辑时主键已随详情 setFieldsValue 保留）
   const metas = useMemo(
-    () => fields.map((f) => toFieldMeta(f.field)).filter((f) => !f.primaryKey && !f.readOnly),
+    () => fields.map((f) => toFieldMeta(f.field)).filter((f) => isEditableFormField(f)),
     [fields],
   );
 

@@ -32,6 +32,7 @@ export type ControlType =
   | 'timeSpan' // 时长（时:分:秒 分栏输入，ItemType=TimeSpan，值仍是整数秒/毫秒…）
   | 'mapSelect' // 映射字段下拉（RoleName→RoleId 等，按关联表数据源选择并提交关联键）
   | 'mapInput' // 映射键值输入（关联表过大、无数据源时退回）
+  | 'userSelect' // 用户/大基数关联远程模糊选择（ItemType=user，提交用户编号）
   | 'password' // 密码（遮蔽显示，ItemType=password/secret）
   | 'readonly'; // 只读文本（Guid 等）
 

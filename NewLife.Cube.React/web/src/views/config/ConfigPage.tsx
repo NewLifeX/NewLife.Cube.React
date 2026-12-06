@@ -12,14 +12,14 @@
  * 字段布局（对齐 MVC _Form_Item）：每行一个配置项——左侧标签 + 中间控件 + 右侧 Description，
  * 保证配置说明始终可见。
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { App, Button, Card, Form, Spin, Tabs } from 'antd';
 import type { DataField } from '@newlifex/cube';
 import FieldControl from '@/components/field/FieldControl';
 import { t } from '@/i18n';
-import { groupByCategory, isFullWidthControl, resolveControl, serializeSubmitModel } from '@/utils/fieldControl';
+import { groupByCategory, isEditableFormField, isFullWidthControl, isUserField, mapValueKey, resolveControl, serializeSubmitModel } from '@/utils/fieldControl';
 import { toFieldMeta, type FieldMeta } from '@/types/field';
-import { getValueByKey } from '@/utils/url';
+import { getValueByKey, setValueByKey } from '@/utils/url';
 import { api } from '@/api';
 import { useAiFillForm } from '@/hooks/useAiFillForm';
 
@@ -35,6 +35,13 @@ function normalizeValue(v: unknown): unknown {
   return v;
 }
 
+/** 用户关联是否有值（0/null/空串视为无值） */
+function hasUserValue(v: unknown): boolean {
+  if (v === null || v === undefined || v === '') return false;
+  const id = Number(v);
+  return Number.isFinite(id) ? id > 0 : true;
+}
+
 export default function ConfigPage({ type }: ConfigPageProps) {
   const { message } = App.useApp();
   const [form] = Form.useForm();
@@ -44,12 +51,15 @@ export default function ConfigPage({ type }: ConfigPageProps) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  // 配置页初始值（按提交键）：用于识别用户是否真的把用户关联从有值清空
+  const initialValuesRef = useRef<Record<string, unknown>>({});
 
   // 加载字段元数据 + 当前配置值
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setError('');
+    initialValuesRef.current = {};
     Promise.all([
       // ObjectController.Meta 只返回 setting 与 editForm（配置页只有编辑表单）
       api.page.getPage(type).catch(() => null),
@@ -63,19 +73,20 @@ export default function ConfigPage({ type }: ConfigPageProps) {
           setError(t('无法获取配置字段，请确认 {{type}} 为配置控制器（ConfigController）', { type }));
           return;
         }
-        // 过滤只读字段（主键/只读不参与编辑）
-        const metas = fieldList
-          .map((f) => toFieldMeta(f))
-          .filter((f) => !f.primaryKey && !f.readOnly);
+        // 过滤只读字段（映射显示字段只读但关联键可编辑时保留）
+        const metas = fieldList.map((f) => toFieldMeta(f)).filter((f) => isEditableFormField(f));
         setFields(metas);
 
         // 回填当前值（布尔串转布尔；配置对象键与字段名大小写可能不一致，按字段名大小写不敏感取值）
         const values = (objRes?.data?.data ?? objRes?.data ?? {}) as Record<string, unknown>;
         const normalized: Record<string, unknown> = {};
         for (const f of metas) {
-          const v = getValueByKey(values, f.name);
-          if (v !== undefined) normalized[f.name] = normalizeValue(v);
+          // 映射字段按关联键回填（UserName→UserId），与 Form.Item name 保持一致
+          const key = mapValueKey(f);
+          const v = getValueByKey(values, key);
+          if (v !== undefined) normalized[key] = normalizeValue(v);
         }
+        initialValuesRef.current = normalized;
         form.setFieldsValue(normalized);
       })
       .finally(() => {
@@ -92,7 +103,33 @@ export default function ConfigPage({ type }: ConfigPageProps) {
   const handleSave = useCallback(async () => {
     try {
       const values = await form.validateFields();
-      const model = serializeSubmitModel(values, fields);
+      // 整对象绑定下省略键只会落到模型/构造器默认值，不能保证清空；
+      // 配置用户字段真正从有值清空时明确阻止，避免误报保存成功。
+      const userFields = fields.filter((field) => isUserField(field));
+      const clearedUser = userFields.find((field) => {
+        const key = mapValueKey(field);
+        return hasUserValue(initialValuesRef.current[key]) && !hasUserValue(getValueByKey(values, key));
+      });
+      if (clearedUser) throw new Error(t('暂不支持清空用户关联，请恢复原值'));
+
+      // 初始键缺失时无法确认模型默认值；整对象绑定下省略可能把 null 改成非空默认值
+      const unknownInitial = userFields.find((field) => {
+        const key = mapValueKey(field);
+        return !Object.prototype.hasOwnProperty.call(initialValuesRef.current, key) &&
+          !hasUserValue(getValueByKey(values, key));
+      });
+      if (unknownInitial) throw new Error(t('无法确认配置用户关联初始值，暂不支持保存'));
+
+      // ObjectController 为整对象绑定：空用户关联按实际加载值原样提交（null 不能省略），
+      // 避免构造器默认值覆盖原 null；从有值清空已在上面显式阻断。
+      const model = serializeSubmitModel(values, fields, { userClear: 'object' });
+      for (const field of userFields) {
+        const key = mapValueKey(field);
+        if (!Object.prototype.hasOwnProperty.call(initialValuesRef.current, key)) continue;
+        const initial = initialValuesRef.current[key];
+        const current = getValueByKey(values, key);
+        if (!hasUserValue(initial) && !hasUserValue(current)) setValueByKey(model, key, initial);
+      }
       setSaving(true);
       await api.client.put(type, model);
       message.success(t('保存成功'));
@@ -141,7 +178,7 @@ export default function ConfigPage({ type }: ConfigPageProps) {
                     return (
                       <div className="cube-config-row" key={meta.name}>
                         <Form.Item
-                          name={meta.name}
+                          name={mapValueKey(meta)}
                           label={meta.displayName || meta.name}
                           labelCol={{ flex: '0 0 200px' }}
                           // 控件列固定 340px 不收缩（0 0），描述列吸收剩余空间 → 各条配置描述左对齐，

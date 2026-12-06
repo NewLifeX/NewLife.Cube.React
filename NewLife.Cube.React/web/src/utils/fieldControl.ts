@@ -36,6 +36,11 @@ const NUMERIC_TYPE_NAMES: ReadonlySet<string> = new Set(
   ['int16', 'int32', 'int64', 'uint16', 'uint32', 'uint64', 'byte', 'sbyte', 'single', 'double', 'decimal', 'float'],
 );
 
+/** 是否用户/大基数关联字段（ItemType=user，提交用户编号） */
+export function isUserField(field: FieldMeta): boolean {
+  return (field.itemType ?? '').trim().toLowerCase() === 'user';
+}
+
 /** 后端是否下发了取值字典（枚举 / 关联表） */
 export function hasDataSource(field: FieldMeta): boolean {
   return !!field.dataSource && Object.keys(field.dataSource).length > 0;
@@ -83,6 +88,23 @@ export function mapValueKey(field: FieldMeta): string {
  */
 export function isNumericMapKey(field: FieldMeta): boolean {
   return NUMERIC_TYPE_NAMES.has((field.mapTypeName ?? '').trim().toLowerCase());
+}
+
+/**
+ * 字段在表单中是否可编辑。
+ *
+ * 映射显示字段（RoleName→RoleId）本身常标记 readOnly，但表单实际提交关联键；
+ * 与后端 PageMetaBuilder.IsEditableFormField 的映射回退口径一致：关联键有 LOV、
+ * 数据源或数值类型时可编辑，否则按只读处理。
+ *
+ * @param field 字段元数据
+ * @returns 是否应渲染为可编辑控件
+ */
+export function isEditableFormField(field: FieldMeta): boolean {
+  if (field.primaryKey) return false;
+  if (!field.readOnly) return true;
+  if (!field.mapField) return false;
+  return !!field.lovCode || hasDataSource(field) || isNumericMapKey(field);
 }
 
 /** 已知基元类型集合。不在其中的 typeName 视为枚举（选项由后端 dataSource 下发，对齐 MVC _Form_Int） */
@@ -135,6 +157,8 @@ const ITEM_TYPE_TO_CONTROL: Record<string, ControlType> = {
   password: 'password',
   // 敏感字段（*Password / AppSecret 等）：一律遮蔽输入，避免明文回显在表单里
   secret: 'password',
+  // 用户/大基数关联（ItemType=user）：远程模糊选择，提交用户编号
+  user: 'userSelect',
   singleselect: 'lov',
   multipleselect: 'lovMulti',
   lovtable: 'lov',
@@ -689,6 +713,19 @@ export function resolveNumberPrecision(field: FieldMeta): number | undefined {
 }
 
 /**
+ * 提交序列化选项
+ */
+export interface SubmitModelOptions {
+  /**
+   * 用户关联清空策略。
+   * - entity：实体部分更新（PUT {type}/{id}），按真实字段 nullable 生成显式 0/null；
+   * - object：ObjectController 整对象绑定，空键由模型/构造器默认值处理；不保证清空，
+   *   ConfigPage 会对“从有值清空”显式阻断（ConfigController 会把 nullable 全置 true）。
+   */
+  userClear?: 'entity' | 'object';
+}
+
+/**
  * 提交前序列化：将多选字段（后端以 String 列存储）的 string[] 合并为逗号分隔字符串，
  * 避免 System.Text.Json 将数组绑定到 String 属性时报错。
  *
@@ -697,11 +734,13 @@ export function resolveNumberPrecision(field: FieldMeta): number | undefined {
  *
  * @param model 表单数据对象
  * @param fields 字段元数据（用于判定哪些字段是多选）
+ * @param options 提交上下文选项
  * @returns 序列化后的提交对象（多选字段已转为逗号分隔字符串）
  */
 export function serializeSubmitModel(
   model: Record<string, unknown>,
   fields: FieldMeta[],
+  options: SubmitModelOptions = {},
 ): Record<string, unknown> {
   const multiNames = new Set(
     fields
@@ -715,10 +754,34 @@ export function serializeSubmitModel(
     fields.filter((f) => f.mapField).map((f) => f.name.toLowerCase()),
   );
   const fieldByName = new Map(fields.map((f) => [f.name.toLowerCase(), f]));
+  // 普通用户字段清空：空值归一为 null（可空列）或 0/空串（非空列），保证 PUT 部分更新能真正清掉旧值
+  // 同时登记字段名与 mapField 关联键（表单实际读写关联键，如 UserName→UserId）
+  const userFields = new Map<string, FieldMeta>();
+  for (const field of fields) {
+    if (!isUserField(field)) continue;
+    userFields.set(field.name.toLowerCase(), field);
+    userFields.set(mapValueKey(field).toLowerCase(), field);
+  }
+  const userClear = options.userClear ?? 'entity';
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(model)) {
     const lk = k.toLowerCase();
     if (virtualNames.has(lk) || mapDisplayNames.has(lk)) continue;
+    const userField = userFields.get(lk);
+    if (userField && (v == null || v === '')) {
+      if (userClear === 'object') {
+        // 整对象绑定：省略空用户键，由模型默认值（非可空数值=0、可空=null）完成清空
+        continue;
+      }
+      if (userField.mapField) {
+        // 映射字段的 nullable 属于显示属性，关联键可空性未下发，不能据此生成清空值。
+        // 保持键缺省（JSON 省略），由 pickChangedModel 在编辑态清空时明确阻止保存。
+        out[k] = undefined;
+      } else {
+        out[k] = userField.nullable === true ? null : NUMERIC_TYPES.has(userField.typeName) ? 0 : '';
+      }
+      continue;
+    }
     if (multiNames.has(lk) && Array.isArray(v)) {
       out[k] = (v as unknown[]).map(String).join(',');
       continue;
@@ -782,6 +845,17 @@ export function pickChangedModel(
       .map((f) => f.name.toLowerCase()),
   );
   const initialMap = new Map(Object.entries(initial).map(([k, v]) => [k.toLowerCase(), v]));
+  // 映射用户字段的关联键可空性不在 /meta 中（nullable 属于显示字段），无法安全生成清空值；
+  // 编辑态从有值清空时明确阻止，避免省略键导致后端保留旧值而界面误以为已清空。
+  for (const field of fields) {
+    if (!isUserField(field) || !field.mapField) continue;
+    const key = mapValueKey(field);
+    const before = initialMap.get(key.toLowerCase());
+    const current = getValueByKey(model, key);
+    if (!isEmptyFieldValue(before) && isEmptyFieldValue(current)) {
+      throw new Error(t('暂不支持清空映射用户关联'));
+    }
+  }
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(model)) {
     const lk = k.toLowerCase();

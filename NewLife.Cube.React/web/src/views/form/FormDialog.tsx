@@ -11,6 +11,7 @@ import {
   groupByCategory,
   findPresetPatch,
   applyPresetDefaults,
+  isEditableFormField,
   mapDataToFormValues,
   pickChangedModel,
   resolveFormLayout,
@@ -58,12 +59,12 @@ export default function FormDialog({
   // AI 填表：弹窗打开时监听 AiAssistant 派发的 cube:ai-fill-form 事件
   useAiFillForm(form, open);
 
-  // 表单字段元数据（过滤主键与只读字段；编辑时主键已通过 setFieldsValue(row) 保留在表单中）
+  // 表单字段元数据（过滤主键与只读字段；映射显示字段只读但关联键可编辑时保留，编辑时主键由 setFieldsValue(row) 保留）
   const metas = useMemo(
     () =>
       fields
         .map((f) => toFieldMeta(f.field))
-        .filter((f) => !f.primaryKey && !f.readOnly),
+        .filter((f) => isEditableFormField(f)),
     [fields],
   );
   // 主键字段名（元数据大小写可能变化，统一按 FieldMeta 读取）

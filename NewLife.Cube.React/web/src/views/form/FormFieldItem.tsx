@@ -11,7 +11,7 @@ import { Col, Form } from 'antd';
 import type { RuleObject } from 'antd/es/form';
 import FieldControl from '@/components/field/FieldControl';
 import { t } from '@/i18n';
-import { isFullWidthControl, mapValueKey, resolveControl, resolveDescription } from '@/utils/fieldControl';
+import { isFullWidthControl, isUserField, mapValueKey, resolveControl, resolveDescription } from '@/utils/fieldControl';
 import { isValidJsonText } from '@/utils/json';
 import type { FieldMeta } from '@/types/field';
 import { useReactSetting } from '@/stores/reactSetting';
@@ -42,6 +42,8 @@ export interface FormFieldItemProps {
  */
 function needsRequiredRule(meta: FieldMeta, required?: boolean): boolean {
   if (required !== undefined) return required;
+  // 用户/大基数关联（ItemType=user）以编号存储，数值类型也要按元数据必填，避免空选提交 0/不传
+  if (isUserField(meta)) return meta.required === true;
   return meta.required === true && meta.typeName === 'String';
 }
 
@@ -50,7 +52,19 @@ function buildRules(meta: FieldMeta, required?: boolean): RuleObject[] {
   const rules: RuleObject[] = [];
   const label = meta.displayName || meta.name;
   if (needsRequiredRule(meta, required)) {
-    rules.push({ required: true, message: t('请输入{{name}}', { name: label }) });
+    if (isUserField(meta)) {
+      // Ant Form 把数字 0 视为有效值；用户编号 0 表示未选择，必须额外拦截
+      rules.push({
+        validator: (_rule, value) => {
+          const id = Number(value);
+          return Number.isFinite(id) && id > 0
+            ? Promise.resolve()
+            : Promise.reject(new Error(t('请输入{{name}}', { name: label })));
+        },
+      });
+    } else {
+      rules.push({ required: true, message: t('请输入{{name}}', { name: label }) });
+    }
   }
   if (meta.itemType === 'mail') {
     rules.push({ type: 'email', message: t('邮箱格式不正确') });

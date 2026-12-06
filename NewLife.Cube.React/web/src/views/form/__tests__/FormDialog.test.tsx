@@ -7,11 +7,16 @@
  * 注：FieldControl 不透传 id，Form.Item 标签无法用 getByLabelText 关联定位，
  * 因此用 role/displayValue 等不依赖 label-for 关联的查询。
  */
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { App } from 'antd';
 import FormDialog from '../FormDialog';
 import type { DataField, FieldMapping } from '@newlifex/cube';
+import { searchUsers } from '@/api/userSearch';
+
+vi.mock('@/api/userSearch', () => ({ searchUsers: vi.fn() }));
+
+const mockSearchUsers = vi.mocked(searchUsers);
 
 /** 构造字段映射（widget 固定 text，按字段元数据驱动渲染） */
 function mapping(name: string, partial: Partial<DataField> = {}): FieldMapping {
@@ -19,6 +24,10 @@ function mapping(name: string, partial: Partial<DataField> = {}): FieldMapping {
 }
 
 describe('FormDialog 表单弹窗', () => {
+  beforeEach(() => {
+    mockSearchUsers.mockReset();
+  });
+
   it('字段带 Category → auto 模式渲染分区区块（不强制 Tabs）', () => {
     render(
       <FormDialog
@@ -191,6 +200,257 @@ describe('FormDialog 表单弹窗', () => {
     fireEvent.click(screen.getByRole('button', { name: /保\s*存/ }));
     expect((await screen.findAllByText('请输入名称')).length).toBeGreaterThan(0);
     expect(submitted).toBeNull();
+    unmount();
+  });
+
+  it('用户关联必填且未选择时拦截提交', async () => {
+    mockSearchUsers.mockResolvedValue([]);
+    let submitted: Record<string, unknown> | null = null;
+    const { unmount } = render(
+      <App>
+        <FormDialog
+          open
+          mode="add"
+          fields={[mapping('UserId', { typeName: 'Int32', itemType: 'user', required: true, displayName: '用户' })]}
+          onSubmit={async (data) => {
+            submitted = data;
+          }}
+        />
+      </App>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /保\s*存/ }));
+    expect((await screen.findAllByText('请输入用户')).length).toBeGreaterThan(0);
+    expect(submitted).toBeNull();
+    unmount();
+  });
+
+  it('选择用户后保存提交用户编号', async () => {
+    mockSearchUsers.mockResolvedValue([{ id: 9, name: '李四' }]);
+    let submitted: Record<string, unknown> | null = null;
+    const { unmount } = render(
+      <FormDialog
+        open
+        mode="add"
+        fields={[mapping('UserId', { typeName: 'Int32', itemType: 'user', displayName: '用户' })]}
+        onSubmit={async (data) => {
+          submitted = data;
+        }}
+      />,
+    );
+    fireEvent.mouseDown(document.querySelector('.ant-select-content')!);
+    await waitFor(() => expect(screen.getByText('李四')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('李四'));
+    fireEvent.click(screen.getByRole('button', { name: /保\s*存/ }));
+    await waitFor(() => expect(submitted).toEqual({ UserId: 9 }));
+    unmount();
+  });
+
+  it('必填用户字段初值为 0 时拦截提交', async () => {
+    mockSearchUsers.mockResolvedValue([]);
+    let submitted: Record<string, unknown> | null = null;
+    const { unmount } = render(
+      <App>
+        <FormDialog
+          open
+          mode="edit"
+          fields={[
+            mapping('Id', { typeName: 'Int32', primaryKey: true }),
+            mapping('UserId', { typeName: 'Int32', itemType: 'user', required: true, displayName: '用户' }),
+          ]}
+          row={{ id: 1, userId: 0 }}
+          onSubmit={async (data) => {
+            submitted = data;
+          }}
+        />
+      </App>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /保\s*存/ }));
+    expect((await screen.findAllByText('请输入用户')).length).toBeGreaterThan(0);
+    expect(submitted).toBeNull();
+    unmount();
+  });
+
+  it('mapField 用户字段选择后保存关联键', async () => {
+    mockSearchUsers.mockResolvedValue([{ id: 9, name: '李四' }]);
+    let submitted: Record<string, unknown> | null = null;
+    const { unmount } = render(
+      <FormDialog
+        open
+        mode="add"
+        fields={[
+          mapping('UserName', {
+            mapField: 'UserId',
+            mapTypeName: 'Int32',
+            typeName: 'String',
+            itemType: 'user',
+            readOnly: true,
+          } as Partial<DataField>),
+        ]}
+        onSubmit={async (data) => {
+          submitted = data;
+        }}
+      />,
+    );
+    fireEvent.mouseDown(document.querySelector('.ant-select-content')!);
+    await waitFor(() => expect(screen.getByText('李四')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('李四'));
+    fireEvent.click(screen.getByRole('button', { name: /保\s*存/ }));
+    await waitFor(() => expect(submitted).toEqual({ UserId: 9 }));
+    unmount();
+  });
+
+  it('可空用户字段初值 0 未触碰时保持原值，不提交 null', async () => {
+    mockSearchUsers.mockResolvedValue([]);
+    let submitted: Record<string, unknown> | null = null;
+    const { unmount } = render(
+      <FormDialog
+        open
+        mode="edit"
+        fields={[
+          mapping('Id', { typeName: 'Int32', primaryKey: true }),
+          mapping('UserId', { typeName: 'Int32', itemType: 'user', nullable: true, displayName: '用户' }),
+        ]}
+        row={{ id: 1, userId: 0 }}
+        onSubmit={async (data) => {
+          submitted = data;
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /保\s*存/ }));
+    await waitFor(() => expect(submitted).toEqual({ Id: 1 }));
+    expect(submitted).not.toHaveProperty('UserId');
+    unmount();
+  });
+
+  it('映射用户字段初始 null 未触碰时不误拦截保存', async () => {
+    mockSearchUsers.mockResolvedValue([]);
+    let submitted: Record<string, unknown> | null = null;
+    const { unmount } = render(
+      <FormDialog
+        open
+        mode="edit"
+        fields={[
+          mapping('Id', { typeName: 'Int32', primaryKey: true }),
+          mapping('UserName', {
+            mapField: 'UserId',
+            mapTypeName: 'Int32',
+            typeName: 'String',
+            itemType: 'user',
+            readOnly: true,
+          } as Partial<DataField>),
+        ]}
+        row={{ id: 1, userId: null, userName: '' }}
+        onSubmit={async (data) => {
+          submitted = data;
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /保\s*存/ }));
+    await waitFor(() => expect(submitted).toEqual({ Id: 1 }));
+    unmount();
+  });
+
+  it('编辑态清空普通用户字段时按真实 PUT 契约提交关联键 0', async () => {
+    mockSearchUsers.mockResolvedValue([{ id: 7, name: '张三' }]);
+    let submitted: Record<string, unknown> | null = null;
+    const { unmount } = render(
+      <FormDialog
+        open
+        mode="edit"
+        fields={[
+          mapping('Id', { typeName: 'Int32', primaryKey: true }),
+          mapping('UserId', { typeName: 'Int32', itemType: 'user', displayName: '用户' }),
+        ]}
+        row={{ id: 1, userId: 7 }}
+        onSubmit={async (data) => {
+          submitted = data;
+        }}
+      />,
+    );
+    await waitFor(() => expect(screen.getByText('张三')).toBeInTheDocument());
+    fireEvent.click(document.querySelector('.ant-select-clear')!);
+    fireEvent.click(screen.getByRole('button', { name: /保\s*存/ }));
+    await waitFor(() => expect(submitted).toEqual({ UserId: 0, Id: 1 }));
+    unmount();
+  });
+
+  it('映射用户字段编辑态清空时阻止保存并提示原因', async () => {
+    mockSearchUsers.mockResolvedValue([{ id: 7, name: '张三' }]);
+    let submitted: Record<string, unknown> | null = null;
+    const { unmount } = render(
+      <App>
+        <FormDialog
+          open
+          mode="edit"
+          fields={[
+            mapping('Id', { typeName: 'Int32', primaryKey: true }),
+            mapping('UserName', {
+              mapField: 'UserId',
+              mapTypeName: 'Int32',
+              typeName: 'String',
+              itemType: 'user',
+              readOnly: true,
+            } as Partial<DataField>),
+          ]}
+          row={{ id: 1, userId: 7, userName: '张三' }}
+          onSubmit={async (data) => {
+            submitted = data;
+          }}
+        />
+      </App>,
+    );
+    await waitFor(() => expect(screen.getByText('张三')).toBeInTheDocument());
+    fireEvent.click(document.querySelector('.ant-select-clear')!);
+    fireEvent.click(screen.getByRole('button', { name: /保\s*存/ }));
+    expect((await screen.findAllByText('暂不支持清空映射用户关联')).length).toBeGreaterThan(0);
+    expect(submitted).toBeNull();
+    unmount();
+  });
+
+  it('mapField 必填用户字段初值 0 时拦截提交', async () => {
+    mockSearchUsers.mockResolvedValue([]);
+    let submitted: Record<string, unknown> | null = null;
+    const { unmount } = render(
+      <App>
+        <FormDialog
+          open
+          mode="edit"
+          fields={[
+            mapping('Id', { typeName: 'Int32', primaryKey: true }),
+            mapping('UserName', {
+              mapField: 'UserId',
+              mapTypeName: 'Int32',
+              typeName: 'String',
+              itemType: 'user',
+              readOnly: true,
+              required: true,
+              displayName: '用户',
+            } as Partial<DataField>),
+          ]}
+          row={{ id: 1, userId: 0, userName: '' }}
+          onSubmit={async (data) => {
+            submitted = data;
+          }}
+        />
+      </App>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /保\s*存/ }));
+    expect((await screen.findAllByText('请输入用户')).length).toBeGreaterThan(0);
+    expect(submitted).toBeNull();
+    unmount();
+  });
+
+  it('只读用户字段不渲染可编辑选择器', () => {
+    mockSearchUsers.mockResolvedValue([]);
+    const { container, unmount } = render(
+      <FormDialog
+        open
+        mode="add"
+        fields={[mapping('UserId', { typeName: 'Int32', itemType: 'user', readOnly: true, displayName: '用户' })]}
+      />,
+    );
+    expect(container.querySelector('.ant-select')).toBeNull();
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     unmount();
   });
 

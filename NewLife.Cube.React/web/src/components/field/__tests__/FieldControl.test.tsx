@@ -4,12 +4,17 @@
  * 覆盖：input / inputNumber / switch / readonly / email 等控件渲染、
  * 值变更回调、禁用态透传。
  */
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import FieldControl from '../FieldControl';
 import { toFieldMeta, type FieldMeta } from '@/types/field';
 import { clearFieldRenderers, registerFieldRenderer } from '@/rendering/fieldRenderers';
 import type { DataField } from '@newlifex/cube';
+import { searchUsers } from '@/api/userSearch';
+
+vi.mock('@/api/userSearch', () => ({ searchUsers: vi.fn() }));
+
+const mockSearchUsers = vi.mocked(searchUsers);
 
 /** 构造字段元数据 */
 function f(partial: Partial<DataField>): FieldMeta {
@@ -78,5 +83,68 @@ describe('FieldControl 字段级渲染器（META-4）', () => {
     render(<FieldControl field={f({ name: 'Name', view: 'missing' })} value="张三" />);
     expect(screen.getByRole('textbox')).toHaveValue('张三');
     warn.mockRestore();
+  });
+});
+
+describe('FieldControl 用户/大基数关联（itemType=user）', () => {
+  beforeEach(() => {
+    mockSearchUsers.mockReset();
+  });
+
+  it('远程搜索控件回显选中用户名称，提交编号', async () => {
+    mockSearchUsers.mockResolvedValue([{ id: 7, code: 'zhangsan', name: '张三' }]);
+    const onChange = vi.fn();
+    render(<FieldControl field={f({ name: 'UserId', typeName: 'Int32', itemType: 'user' })} value={7} onChange={onChange} />);
+    await waitFor(() => expect(screen.getByText('张三（zhangsan）')).toBeInTheDocument());
+    expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('搜索结果为空时回显用户编号，不伪造名称', async () => {
+    mockSearchUsers.mockResolvedValue([]);
+    const { container } = render(
+      <FieldControl field={f({ name: 'UserId', typeName: 'Int32', itemType: 'user' })} value={42} />,
+    );
+    await waitFor(() => expect(container.querySelector('.ant-select-content')).toHaveTextContent('#42'));
+  });
+
+  it('搜索失败时保留当前编号，不伪造搜索结果', async () => {
+    mockSearchUsers.mockRejectedValue(new Error('network down'));
+    const { container } = render(
+      <FieldControl field={f({ name: 'UserId', typeName: 'Int32', itemType: 'user' })} value={42} />,
+    );
+    await waitFor(() => expect(container.querySelector('.ant-select-content')).toHaveTextContent('#42'));
+    expect(screen.queryByText('张三')).not.toBeInTheDocument();
+  });
+
+  it('模糊查询后选择用户，onChange 回传数字编号', async () => {
+    mockSearchUsers.mockResolvedValue([{ id: 9, name: '李四' }]);
+    const onChange = vi.fn();
+    const { container } = render(
+      <FieldControl field={f({ name: 'UserId', typeName: 'Int32', itemType: 'user' })} onChange={onChange} />,
+    );
+    fireEvent.mouseDown(container.querySelector('.ant-select-content')!);
+    await waitFor(() => expect(screen.getByText('李四')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('李四'));
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith(9));
+  });
+
+  it('清空选中用户时 onChange 回传 undefined', async () => {
+    mockSearchUsers.mockResolvedValue([{ id: 7, name: '张三' }]);
+    const onChange = vi.fn();
+    const { container } = render(
+      <FieldControl field={f({ name: 'UserId', typeName: 'Int32', itemType: 'user' })} value={7} onChange={onChange} />,
+    );
+    await waitFor(() => expect(screen.getByText('张三')).toBeInTheDocument());
+    fireEvent.click(container.querySelector('.ant-select-clear')!);
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith(undefined));
+  });
+
+  it('禁用态透传到用户选择器', () => {
+    mockSearchUsers.mockResolvedValue([]);
+    const { container } = render(
+      <FieldControl field={f({ name: 'UserId', typeName: 'Int32', itemType: 'user' })} disabled />,
+    );
+    expect(container.querySelector('.ant-select-disabled')).toBeInTheDocument();
   });
 });
