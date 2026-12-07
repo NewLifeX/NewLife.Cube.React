@@ -66,7 +66,7 @@ body[data-cube-mode='dark'] {
 }
 
 /* ============================================================
-   页面标题栏（对齐设计稿 page-head：标题 + 描述/权限位 + 页面级操作）
+   页面标题栏（对齐设计稿 page-head：标题 + 描述 + 页面级操作）
    ============================================================ */
 .cube-page-head {
   display: flex;
@@ -96,35 +96,6 @@ body[data-cube-mode='dark'] {
   font-size: 12px;
   line-height: 1.6;
   color: var(--cube-text-muted);
-}
-
-.cube-page-perms {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.cube-page-perms .cube-page-perm.ant-tag {
-  margin: 0;
-  font-size: 11px;
-  line-height: 18px;
-  padding-inline: 6px;
-  border-radius: 4px;
-  font-family: var(--cube-font-mono, ui-monospace, SFMono-Regular, Consolas, monospace);
-}
-
-.cube-page-perms .cube-page-perm:not(.is-on).ant-tag {
-  color: var(--cube-text-muted);
-  border-color: var(--cube-border-soft);
-  background: transparent;
-}
-
-/* 已授权权限位：浅蓝底 + 蓝边（对齐设计稿的弱化状态胶囊，不用实心主色压过标题） */
-.cube-page-perms .cube-page-perm.is-on.ant-tag {
-  color: var(--cube-primary-strong);
-  border-color: var(--cube-primary-border, #91caff);
-  background: var(--cube-primary-soft);
 }
 
 .cube-page-actions {

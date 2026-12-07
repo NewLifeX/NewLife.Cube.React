@@ -41,6 +41,11 @@ test.describe('通用列表页（/Admin/User）', () => {
 
     await page.goto('/Admin/User');
     await expect(page.locator(ROW).first()).toBeVisible({ timeout: TABLE_TIMEOUT });
+    const header = page.locator('.cube-page-head');
+    await expect(header.locator('.cube-page-title')).toBeVisible();
+    await expect(header.locator('.cube-page-desc')).toContainText(/共\s*\d+\s*条/);
+    await expect(header).not.toContainText(/0x(?:01|02|04|08|20)/i);
+    await expect(header.getByRole('button', { name: /新增/ })).toBeVisible();
     expect(errors.filter((e) => !e.includes('favicon')), `控制台错误: ${errors.join('; ')}`).toEqual([]);
   });
 

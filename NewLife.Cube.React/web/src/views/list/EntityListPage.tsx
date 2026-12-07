@@ -42,7 +42,7 @@ import ChartView from './components/ChartView';
 import FormDialog from '@/views/form/FormDialog';
 import DetailDialog from '@/views/form/DetailDialog';
 import { t } from '@/i18n';
-import PageHeader, { buildListPermissions } from '@/components/PageHeader';
+import PageHeader from '@/components/PageHeader';
 import { resolveMenuTitle, useMenuStore } from '@/stores/menu';
 import { PlusOutlined } from '@ant-design/icons';
 import PermissionDialog from './components/PermissionDialog';
@@ -1016,7 +1016,6 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
       <PageHeader
         title={pageTitle}
         description={pagination.totalCount > 0 ? t('共 {{count}} 条', { count: pagination.totalCount }) : undefined}
-        permissions={buildListPermissions({ canView, canAdd, canEdit, canDelete, canExport })}
         extra={
           canAdd ? (
             <Button type="primary" icon={<PlusOutlined />} onClick={handleNew}>
