@@ -7,6 +7,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   createWorkbenchLoader,
+  WORKBENCH_DASHBOARD_ACTION,
+  WORKBENCH_TYPE,
   type MonitorPoint,
   type WorkbenchData,
   type WorkbenchKpi,
@@ -53,12 +55,26 @@ export type DashboardWidget = WorkbenchWidget;
 /** 工作台聚合数据（共享契约 `WorkbenchData`） */
 export type DashboardData = WorkbenchData;
 
+/** 当前在线会话（LoginLog 部件 onlines 节点，服务器信息页「会话」区块使用） */
+export interface DashboardSession {
+  /** 行键 */
+  key: string;
+  /** 用户账号 */
+  name?: string;
+  /** 上线时间 */
+  createTime?: string;
+  /** 登录方式 */
+  provider?: string;
+}
+
 export interface UseDashboardResult {
   data: DashboardData | null;
   loading: boolean;
   reload: () => Promise<void>;
   /** 拉取一次监控快照（共享 loader，已解析为 `MonitorPoint`） */
   pollMonitor: () => Promise<MonitorPoint | null>;
+  /** 当前在线会话 */
+  sessions: DashboardSession[];
 }
 
 /**
@@ -87,7 +103,36 @@ export function useDashboard(): UseDashboardResult {
     void load();
   }, [load]);
 
-  return { data, loading, reload: load, pollMonitor: loader.pollMonitor };
+  // 当前在线会话（K-05 服务器信息页「会话」区块）。后端工作台聚合 `Admin/Index/Dashboard`
+  // 的 LoginLog 部件同时下发最近登录与在线列表；共享 loader 未暴露该节点，这里按同一端点补充读取，
+  // 失败时保持空数组（会话区块显示「暂无数据」），不影响工作台与服务器信息其余区块。
+  const [sessions, setSessions] = useState<DashboardSession[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    api.client
+      .get(`${WORKBENCH_TYPE}/${WORKBENCH_DASHBOARD_ACTION}`)
+      .then((res) => {
+        if (cancelled) return;
+        const body = res?.data as { data?: DashboardData } | DashboardData | undefined;
+        const dashboard = (body && 'data' in body ? body.data : body) as DashboardData | undefined;
+        const loginLog = (dashboard?.widgets ?? []).find((w) => w.name === 'LoginLog');
+        const onlines = (loginLog?.data as DashboardLoginLog | null | undefined)?.onlines ?? [];
+        setSessions(
+          onlines.map((o, i) => ({
+            key: `${o.name ?? ''}-${o.createTime ?? ''}-${i}`,
+            name: o.name,
+            createTime: o.createTime,
+            provider: o.oAuthProvider,
+          })),
+        );
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return { data, loading, reload: load, pollMonitor: loader.pollMonitor, sessions };
 }
 
 export default useDashboard;
