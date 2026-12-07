@@ -32,3 +32,17 @@ export function isSpecialApiPath(pathname: string): boolean {
   const lower = (pathname || '').toLowerCase();
   return SPECIAL_SUFFIXES.some((suffix) => lower.endsWith(suffix));
 }
+
+/**
+ * 是否为租户成员管理页（K-03）
+ *
+ * 租户关系（TenantUser）列表只允许从租户列表行「成员」进入，后端要求带 `tenantId` 查询参数，
+ * 缺少参数时直接抛业务错误。该页由三级路由渲染，因此路由层判定必须先去掉 `/Edit|/Add|/Detail` 后缀。
+ *
+ * @param pathname 当前路由路径（可带表单后缀）
+ * @returns 命中租户成员页返回 true
+ */
+export function isTenantMemberPath(pathname: string): boolean {
+  const base = (pathname || '').replace(/\/+(edit|add|new|detail)$/i, '');
+  return /\/admin\/tenantuser\/?$/i.test(base);
+}

@@ -2,7 +2,7 @@
  * 特殊页路径判定单元测试
  */
 import { describe, expect, it } from 'vitest';
-import { isSpecialApiPath } from '@/utils/specialPage';
+import { isSpecialApiPath, isTenantMemberPath } from '@/utils/specialPage';
 
 describe('isSpecialApiPath', () => {
   it('已知特殊页命中（服务器信息/数据库/部件/值集）', () => {
@@ -28,5 +28,21 @@ describe('isSpecialApiPath', () => {
 
   it('空路径不命中', () => {
     expect(isSpecialApiPath('')).toBe(false);
+  });
+});
+
+describe('isTenantMemberPath', () => {
+  it('租户成员页（含表单后缀）命中', () => {
+    expect(isTenantMemberPath('/Admin/TenantUser')).toBe(true);
+    expect(isTenantMemberPath('/admin/tenantuser')).toBe(true);
+    expect(isTenantMemberPath('/Admin/TenantUser/Edit')).toBe(true);
+    expect(isTenantMemberPath('/Admin/TenantUser/')).toBe(true);
+  });
+
+  it('租户列表与其他实体页不命中', () => {
+    expect(isTenantMemberPath('/Admin/Tenant')).toBe(false);
+    expect(isTenantMemberPath('/Admin/TenantUserLog')).toBe(false);
+    expect(isTenantMemberPath('/Admin/User')).toBe(false);
+    expect(isTenantMemberPath('')).toBe(false);
   });
 });
