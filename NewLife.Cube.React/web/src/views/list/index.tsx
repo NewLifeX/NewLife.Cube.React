@@ -16,6 +16,7 @@ import { routeToApiPrefix } from '@/utils/url';
 import { isEntityMeta } from '@/utils/pageMeta';
 import { isSpecialApiPath } from '@/utils/specialPage';
 import { api } from '@/api';
+import { t } from '@/i18n';
 import EntityListPage from './EntityListPage';
 import ConfigPage from '@/views/config/ConfigPage';
 import DbPage from '@/views/db/DbPage';
@@ -25,6 +26,7 @@ import ServerInfoPage from '@/views/serverinfo/ServerInfoPage';
 import LovPage from '@/views/lov/LovPage';
 import FilePage from '@/views/file/FilePage';
 import NotificationSendPage from '@/views/notificationsend/NotificationSendPage';
+import ExplainPage from '@/views/common/ExplainPage';
 
 /** 页面种类：探测中 / 实体页 / 非实体页（配置或特殊页） */
 type PageKind = 'probe' | 'entity' | 'special';
@@ -81,6 +83,10 @@ export default function DefaultListPage() {
     if (type.toLowerCase().endsWith('/admin/notificationsend')) {
       return <NotificationSendPage type={type} />;
     }
+    // `/Admin/Index` 为首页控制器，API 版仅 `/Main` 返回服务器信息，其余路径走降级说明页
+    if (type.toLowerCase().endsWith('/admin/index')) {
+      return <ExplainPage title={t('首页接口')} />;
+    }
     return <ConfigPage type={type} />;
   }
 
@@ -99,3 +105,6 @@ export default function DefaultListPage() {
     </Card>
   );
 }
+
+/** 供特殊页降级说明页复用的提示（H-07/SPA-54） */
+export { ExplainPage };

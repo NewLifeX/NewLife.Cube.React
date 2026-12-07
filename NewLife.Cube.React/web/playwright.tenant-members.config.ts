@@ -11,19 +11,19 @@ import { defineConfig, devices } from '@playwright/test';
  */
 export default defineConfig({
   testDir: './e2e',
-  testMatch: /tenant-members\.mock\.spec\.ts/,
+  testMatch: /(tenant-members|special-pages)\.mock\.spec\.ts/,
   timeout: 30_000,
   workers: 1,
   fullyParallel: false,
   reporter: [['list']],
   webServer: {
-    command: 'pnpm exec vite preview --port 4183 --strictPort --outDir ../../.tmp/tenant-members-web-dist',
-    url: 'http://localhost:4183',
+    command: 'pnpm exec vite preview --host 127.0.0.1 --port 5183 --strictPort --outDir ../../.tmp/tenant-members-web-dist',
+    url: 'http://localhost:5183',
     reuseExistingServer: false,
     timeout: 120_000,
   },
   use: {
-    baseURL: 'http://localhost:4183',
+    baseURL: 'http://localhost:5183',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     locale: 'zh-CN',

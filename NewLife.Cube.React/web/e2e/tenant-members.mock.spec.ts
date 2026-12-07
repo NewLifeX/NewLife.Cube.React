@@ -11,7 +11,7 @@
  */
 import { expect, test, type Page, type Route } from '@playwright/test';
 
-const ORIGIN = 'http://localhost:4183';
+const ORIGIN = 'http://localhost:5183';
 
 interface MockState {
   tenantListRequests: string[];
@@ -147,12 +147,14 @@ async function mockBackend(page: Page, state: MockState) {
 }
 
 async function openTenantList(page: Page, state: MockState) {
-  await page.addInitScript(() => {
+  // addInitScript 必须早于任何导航注册（经 page.route 内部导航不受影响）
+  await page.goto('/__blank__').catch(() => undefined);
+  await page.evaluate(() => {
     localStorage.setItem('token', 'mock-token');
     localStorage.setItem('cube-language', 'zh-CN');
   });
   await mockBackend(page, state);
-  await page.goto('/Admin/Tenant');
+  await page.goto('/Admin/Tenant', { waitUntil: 'networkidle' });
   await expect(page.getByText('租户甲', { exact: true })).toBeVisible({ timeout: 15_000 });
 }
 
