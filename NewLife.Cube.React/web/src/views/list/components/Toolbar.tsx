@@ -39,6 +39,10 @@ export interface ToolbarProps {
   /** 删除当前查询的全部数据（高级菜单） */
   onDeleteAll?: () => void;
   onExport?: (format: string) => void;
+  /** 分享当前查询条件（K-01/SPA-61，高级菜单） */
+  onShare?: () => void;
+  /** 打开页面定制抽屉（K-07/SPA-67，开发模式+系统管理员，高级菜单） */
+  onCustomize?: () => void;
   onImport?: () => void;
   /** 备份全表到服务器（高级菜单，开发模式） */
   onBackup?: () => void;
@@ -119,6 +123,8 @@ export default function Toolbar({
   onNew,
   onDeleteAll,
   onExport,
+  onShare,
+  onCustomize,
   onImport,
   onBackup,
   onRestore,
@@ -202,6 +208,7 @@ export default function Toolbar({
         onClick: () => onExport?.(f.key),
       })),
     );
+    advItems.push({ key: 'share', label: t('分享当前查询'), onClick: () => onShare?.() });
   }
   if (canImport) {
     advItems.push({ key: 'import', label: t('导入 Excel/Json/Zip'), onClick: () => onImport?.() });
@@ -220,6 +227,7 @@ export default function Toolbar({
   }
   if (canDevelop) {
     advItems.push({ type: 'divider' });
+    advItems.push({ key: 'customize', label: t('页面定制'), onClick: () => onCustomize?.() });
     advItems.push({ key: 'backup', label: t('备份'), onClick: () => onBackup?.() });
     advItems.push({ key: 'restore', label: t('还原'), onClick: () => onRestore?.() });
     advItems.push({ key: 'backupExport', label: t('备份导出'), onClick: () => onBackupExport?.() });

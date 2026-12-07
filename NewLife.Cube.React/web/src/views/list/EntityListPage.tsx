@@ -46,6 +46,8 @@ import PageHeader from '@/components/PageHeader';
 import { resolveMenuRemark, resolveMenuTitle, useMenuStore } from '@/stores/menu';
 import { PlusOutlined } from '@ant-design/icons';
 import PermissionDialog from './components/PermissionDialog';
+import CustomizeDrawer from './components/CustomizeDrawer';
+import { buildShareUrl, copyText } from '@/utils/shareLink';
 
 export interface EntityListPageProps {
   /** 实体路径前缀，如 '/Admin/User'、'/Cube/App' */
@@ -458,6 +460,32 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
 
   const handleImport = () => importInputRef.current?.click();
 
+  /** 分享当前查询条件（K-01/SPA-61）：复制含查询参数的站内链接；后端未提供限时分享接口时如实说明 */
+  const [customizeOpen, setCustomizeOpen] = useState(false);
+  const handleShare = async () => {
+    const url = buildShareUrl(location.pathname, withFixed(searchParams));
+    const ok = await copyText(url);
+    if (!ok) {
+      modal.info({
+        title: t('分享当前查询'),
+        content: (
+          <div>
+            <div style={{ marginBottom: 8 }}>{t('复制失败，请手动复制下面的地址：')}</div>
+            <pre style={{ margin: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-all', fontSize: 12 }}>{url}</pre>
+          </div>
+        ),
+      });
+      return;
+    }
+    message.success(t('已复制分享链接'));
+    // 现有接口不支持限时失效，明确告知适用范围，避免被误解为可公开访问的临时链接
+    modal.info({
+      title: t('分享当前查询'),
+      content: t('链接沿用当前查询条件，仅对具备该页面权限的登录用户有效；当前后端未提供限时失效能力。'),
+      okText: t('确定'),
+    });
+  };
+
   /** dataAction=action 的链接点击：发请求后刷新列表（对齐 MVC data-action），业务错误由 api-core 统一提示 */
   const handleDataAction = useCallback(
     async (url: string) => {
@@ -849,6 +877,8 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
           onDelete={handleDeleteSelected}
           onDeleteAll={handleDeleteAll}
           onExport={handleExport}
+          onShare={() => void handleShare()}
+          onCustomize={() => setCustomizeOpen(true)}
           onImport={handleImport}
           onBackup={handleBackup}
           onRestore={handleRestore}
@@ -954,6 +984,9 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
 
       {/* 导入：隐藏文件选择框 */}
       <input ref={importInputRef} type="file" accept=".xls,.xlsx,.csv,.json,.zip" style={{ display: 'none' }} onChange={onImportFileChange} />
+
+      {/* 页面开发与定制（K-07/SPA-67）：仅开发模式 + 系统管理员可用 */}
+      {canDevelop && !embedded && <CustomizeDrawer open={customizeOpen} type={type} onClose={() => setCustomizeOpen(false)} />}
 
       {/* 新增/编辑弹窗：页面扩展提供自定义表单体时替换默认内容（META-6 M2） */}
       {dialog.open && extension?.renderForm ? (

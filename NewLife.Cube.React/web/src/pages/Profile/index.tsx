@@ -23,6 +23,7 @@ import {
 } from 'antd';
 import {
   DisconnectOutlined,
+  CloudDownloadOutlined,
   LinkOutlined,
   LogoutOutlined,
   SafetyOutlined,
@@ -38,6 +39,8 @@ import { useDashboard } from '@/hooks/useDashboard';
 import { normalizeRoles, type BindsResult, type UserInfo } from '@newlifex/cube';
 import PageHeader from '@/components/PageHeader';
 import TenantSummary from './TenantSummary';
+import { saveBlob } from '@/api/admin';
+import { resolveApiErrorMessage } from '@/utils/apiError';
 
 /** 性别枚举（对齐 XCode SexKinds：0 未知 / 1 男 / 2 女，标签按当前语言生成） */
 const sexOptions = () => [
@@ -66,6 +69,8 @@ export default function ProfilePage() {
   // 第三方授权
   const [binds, setBinds] = useState<BindsResult | null>(null);
   const [unbinding, setUnbinding] = useState<string | null>(null);
+  // 数据导出（K-04）：正在导出的类型
+  const [exporting, setExporting] = useState<'profile' | 'loginlog' | null>(null);
 
   // 用户卡数据：工作台接口优先，降级 userInfo / profile
   const user = wb?.user;
@@ -187,6 +192,41 @@ export default function ProfilePage() {
     // 服务端页面按 lang 参数/文化 Cookie 选择语言，显式携带当前语言避免回退到浏览器语言
     const lang = encodeURIComponent(getCurrentLanguage());
     window.open(`${window.location.origin}/Sso/Bind/${name}?lang=${lang}`, '_blank', 'noopener');
+  };
+
+  /**
+   * 导出本人数据（K-04/SPA-64）
+   *
+   * 资料导出复用当前用户信息接口，登录记录复用本人账号的日志列表接口（按当前用户名过滤），
+   * 两者都只返回本人可见数据；浏览器下载失败（含后端错误信封）时统一提示。
+   *
+   * @param kind `profile` 资料 / `loginlog` 登录记录
+   */
+  const handleExport = async (kind: 'profile' | 'loginlog') => {
+    const userId = profile?.id ?? userInfo?.id;
+    if (!userId) {
+      message.error(t('未获取到当前用户信息，无法导出'));
+      return;
+    }
+    setExporting(kind);
+    try {
+      const me = await api.user.profile();
+      const data =
+        kind === 'profile'
+          ? me.data
+          : (
+              await api.client.get('/Admin/Log', {
+                params: { category: 'Login', userId, pageIndex: 1, pageSize: 1000 },
+              })
+            ).data;
+      const json = JSON.stringify({ exportedAt: new Date().toISOString(), type: kind, data }, null, 2);
+      saveBlob(new Blob([json], { type: 'application/json;charset=utf-8' }), `my-${kind}-${userId}.json`);
+      message.success(t('导出成功'));
+    } catch (err) {
+      message.error(resolveApiErrorMessage(err, t('导出失败')));
+    } finally {
+      setExporting(null);
+    }
   };
 
   const connects = binds?.connects ?? [];
@@ -368,6 +408,29 @@ export default function ProfilePage() {
           </Button>
           <Button danger icon={<LogoutOutlined />} onClick={() => void logoutAndRedirect()}>
             {t('退出登录')}
+          </Button>
+        </Space>
+      </Card>
+
+      {/* 数据导出（K-04/SPA-64）：导出本人资料与本人登录记录，不暴露其他用户数据 */}
+      <Card title={t('数据导出')} style={{ marginTop: 16 }}>
+        <div style={{ color: 'var(--cube-text-muted)', fontSize: 12, marginBottom: 12 }}>
+          {t('导出本人在本系统的资料与登录记录，仅包含你自己的数据。')}
+        </div>
+        <Space wrap>
+          <Button
+            icon={<CloudDownloadOutlined />}
+            loading={exporting === 'profile'}
+            onClick={() => void handleExport('profile')}
+          >
+            {t('导出我的资料')}
+          </Button>
+          <Button
+            icon={<CloudDownloadOutlined />}
+            loading={exporting === 'loginlog'}
+            onClick={() => void handleExport('loginlog')}
+          >
+            {t('导出我的登录记录')}
           </Button>
         </Space>
       </Card>
