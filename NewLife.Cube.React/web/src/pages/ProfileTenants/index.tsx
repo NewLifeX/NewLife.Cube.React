@@ -7,7 +7,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, App, Button, Card, Empty, Space, Spin, Table, Tag, type TableProps } from 'antd';
-import { ArrowLeftOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, TeamOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import PageHeader from '@/components/PageHeader';
 import {
@@ -71,6 +71,7 @@ export default function ProfileTenantsPage() {
 
   const items = data?.items ?? [];
   const currentName = data ? currentTenantName(data) : '';
+  const isSystemAdmin = data?.isSystemAdmin === true;
 
   const columns: TableProps<TenantMembership>['columns'] = [
     {
@@ -109,13 +110,12 @@ export default function ProfileTenantsPage() {
     {
       title: t('操作'),
       key: 'actions',
-      width: 160,
-      render: (_, item) => {
-        if (item.isCurrent) {
-          return <span style={{ color: 'var(--cube-text-muted)' }}>{t('当前租户')}</span>;
-        }
-        if (canSwitchTenant(item)) {
-          return (
+      width: 220,
+      render: (_, item) => (
+        <Space size={4} wrap>
+          {item.isCurrent ? (
+            <span style={{ color: 'var(--cube-text-muted)' }}>{t('当前租户')}</span>
+          ) : canSwitchTenant(item) ? (
             <Button
               type="link"
               size="small"
@@ -124,14 +124,24 @@ export default function ProfileTenantsPage() {
             >
               {t('切换租户')}
             </Button>
-          );
-        }
-        return (
-          <span style={{ color: 'var(--cube-text-muted)' }}>
-            {!item.tenantEnable ? t('租户已停用') : !item.enable ? t('成员已停用') : t('不可切换')}
-          </span>
-        );
-      },
+          ) : (
+            <span style={{ color: 'var(--cube-text-muted)' }}>
+              {!item.tenantEnable ? t('租户已停用') : !item.enable ? t('成员已停用') : t('不可切换')}
+            </span>
+          )}
+          {/* K-03：系统管理员可从本人租户列表直接进入成员管理（后端要求带 tenantId） */}
+          {isSystemAdmin && item.tenantId > 0 ? (
+            <Button
+              type="link"
+              size="small"
+              icon={<TeamOutlined />}
+              onClick={() => navigate(`/Admin/TenantUser?tenantId=${item.tenantId}`)}
+            >
+              {t('成员')}
+            </Button>
+          ) : null}
+        </Space>
+      ),
     },
   ];
 

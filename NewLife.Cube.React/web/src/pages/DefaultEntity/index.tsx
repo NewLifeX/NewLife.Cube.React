@@ -10,13 +10,14 @@ import { Card, Spin } from 'antd';
 import { useMenuStore } from '@/stores/menu';
 import DefaultListPage from '@/views/list';
 import FormPage from '@/views/form/FormPage';
-import NotFoundPage from '@/pages/NotFound';
+import ExplainPage from '@/views/common/ExplainPage';
 import ConfigNav, { findConfigCenter } from '@/views/config/ConfigNav';
 import { routeToApiPrefix } from '@/utils/url';
 import { isEntityMeta } from '@/utils/pageMeta';
-import { isSpecialApiPath } from '@/utils/specialPage';
+import { isSpecialApiPath, isTenantMemberPath } from '@/utils/specialPage';
 import { isFormPath } from '@/utils/route';
 import { api } from '@/api';
+import TenantMemberPage from '@/views/tenant/TenantMemberPage';
 
 export default function DefaultEntityPage() {
   const location = useLocation();
@@ -39,6 +40,11 @@ export default function DefaultEntityPage() {
   const [probe, setProbe] = useState<'idle' | 'ok' | 'none'>('idle');
   useEffect(() => {
     if (matched || config) return;
+    // 租户成员管理（K-03）：菜单默认隐藏且 Searchable=false，只能从租户页进入，直接放行
+    if (isTenantMemberPath(basePath)) {
+      setProbe('ok');
+      return;
+    }
     // 已知特殊页（如服务器信息 /Admin/Index/Main）：不探测 meta，直接放行给 DefaultListPage 按路径分发
     if (isSpecialApiPath(location.pathname)) {
       setProbe('ok');
@@ -61,6 +67,11 @@ export default function DefaultEntityPage() {
     };
   }, [matched, config, basePath, location.pathname]);
 
+  // 租户成员管理页（K-03/SPA-63）：必须在 hook 之后无条件判定，不额外探测实体 meta
+  if (isTenantMemberPath(basePath)) {
+    return <TenantMemberPage key={location.search} />;
+  }
+
   if (!matched && !config) {
     // 探测中：加载占位
     if (probe === 'idle') {
@@ -70,8 +81,8 @@ export default function DefaultEntityPage() {
         </Card>
       );
     }
-    // 后端无此实体 → 404
-    if (probe === 'none') return <NotFoundPage />;
+    // 后端无此实体：接口型/无元数据控制器走降级说明页（H-07/SPA-54），不再白屏或裸 404
+    if (probe === 'none') return <ExplainPage />;
     // 隐藏菜单实体页命中（meta 返回 JSON）或特殊页放行 → 按列表页渲染（DefaultListPage 内部再探测分发）
   }
 
