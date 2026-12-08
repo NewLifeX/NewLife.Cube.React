@@ -13,6 +13,7 @@ import FieldControl from '@/components/field/FieldControl';
 import { t } from '@/i18n';
 import { isFullWidthControl, isUserField, mapValueKey, resolveControl, resolveDescription } from '@/utils/fieldControl';
 import { isValidJsonText } from '@/utils/json';
+import { validateCronDetail } from '@/utils/cron';
 import type { FieldMeta } from '@/types/field';
 import { useReactSetting } from '@/stores/reactSetting';
 
@@ -78,6 +79,31 @@ function buildRules(meta: FieldMeta, required?: boolean): RuleObject[] {
         const text = value === null || value === undefined ? '' : String(value);
         if (!text.trim() || isValidJsonText(text)) return Promise.resolve();
         return Promise.reject(new Error(t('JSON 格式不正确')));
+      },
+    });
+  }
+  // Cron（itemType=cron）：段数不足或任一段越界都要拦在提交前，不能只靠编辑器里的黄色提示
+  if (resolveControl(meta) === 'cron') {
+    rules.push({
+      validator: (_rule, value) => {
+        const text = value === null || value === undefined ? '' : String(value).trim();
+        // 非必填时允许留空
+        if (!text) return Promise.resolve();
+        const { valid, count, error } = validateCronDetail(text);
+        if (valid) return Promise.resolve();
+        if (!error) {
+          return Promise.reject(new Error(t('Cron 表达式需要六段：秒 分 时 日 月 周（当前 {{count}} 段）', { count })));
+        }
+        return Promise.reject(
+          new Error(
+            t('第 {{index}} 段（{{label}}）的值 {{value}} 超出范围 {{range}}', {
+              index: error.index + 1,
+              label: t(error.label),
+              value: error.value,
+              range: error.range,
+            }),
+          ),
+        );
       },
     });
   }

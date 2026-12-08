@@ -96,11 +96,108 @@ export function joinCron(parts: string[]): string {
   return normalizeCronWeek(merged.join(' '));
 }
 
+/** 每段允许的数值区间（星期 0/7 都表示周日） */
+const SEGMENT_BOUNDS: Record<CronSegment, [number, number]> = {
+  second: [0, 59],
+  minute: [0, 59],
+  hour: [0, 23],
+  day: [1, 31],
+  month: [1, 12],
+  week: [0, 7],
+};
+
+/** 单段非法详情 */
+export interface CronSegmentError {
+  /** 段序号（0 起） */
+  index: number;
+  /** 段名 */
+  segment: CronSegment;
+  /** 段的中文名（秒/分/时/日/月/周），用于提示 */
+  label: string;
+  /** 出错的 token（如 99） */
+  value: string;
+  /** 该段允许范围（如 0-59） */
+  range: string;
+}
+
+/** 段名 → 中文名（与编辑器分栏标签一致） */
+const SEGMENT_NAMES: Record<CronSegment, string> = {
+  second: '秒',
+  minute: '分',
+  hour: '时',
+  day: '日',
+  month: '月',
+  week: '周',
+};
+
+/** 解析一个数字 token：纯数字返回数字，其它（L/W#/等扩展语法）返回 null 表示不校验 */
+function parseNumericToken(token: string): number | null {
+  return /^\d+$/.test(token) ? Number(token) : null;
+}
+
+/**
+ * 校验单段取值是否越界（覆盖 `n`、`a-b`、`a,b`、`*\/n` 四种写法）
+ *
+ * 无法识别的扩展语法（L、W、#）不判越界，避免误伤 Cron 高级用法。
+ *
+ * @param segment 段名
+ * @param raw 段值
+ * @returns 越界的 token；合法返回 null
+ */
+export function findOutOfRange(segment: CronSegment, raw: string): string | null {
+  const [min, max] = SEGMENT_BOUNDS[segment];
+  const check = (token: string): boolean => {
+    const num = parseNumericToken(token);
+    // 步进 `*/n` 的 n 也要在 1..max 内，否则永远不触发
+    return num === null ? false : num < min || num > max;
+  };
+
+  const value = (raw ?? '').trim();
+  if (!value || value === '*' || value === '?') return null;
+
+  const step = /^\*\/(\d+)$/.exec(value);
+  if (step) return check(step[1]) || Number(step[1]) === 0 ? step[1] : null;
+
+  const range = /^(\d+)-(\d+)$/.exec(value);
+  if (range) return check(range[1]) || check(range[2]) ? `${range[1]}-${range[2]}` : null;
+
+  for (const token of value.split(',')) {
+    if (check(token)) return token;
+  }
+  return null;
+}
+
+/**
+ * 完整校验：段数必须为 6，且每段取值在允许范围内
+ *
+ * @param expression 表达式
+ * @returns 是否有效、段数、第一处越界
+ */
+export function validateCronDetail(expression: string | null | undefined): {
+  valid: boolean;
+  count: number;
+  error?: CronSegmentError;
+} {
+  const { parts, count, complete } = splitCron(expression);
+  if (!complete) return { valid: false, count };
+  for (let index = 0; index < CRON_SEGMENTS.length; index++) {
+    const segment = CRON_SEGMENTS[index];
+    const bad = findOutOfRange(segment, parts[index]);
+    if (bad)
+      return {
+        valid: false,
+        count,
+        error: { index, segment, label: SEGMENT_NAMES[segment], value: bad, range: CRON_RANGES[segment] },
+      };
+  }
+  return { valid: true, count };
+}
+
 /**
  * 段数校验
  *
  * @param expression 表达式
- * @returns 实际段数与是否恰好六段
+ * @returns 实际段数与是否恰好六段（仅段数，不含越界判断，越界见 validateCronDetail）
  */
 export function validateCron(expression: string | null | undefined): { valid: boolean; count: number } {
   const { count, complete } = splitCron(expression);

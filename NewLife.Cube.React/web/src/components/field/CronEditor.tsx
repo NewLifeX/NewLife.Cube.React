@@ -17,6 +17,7 @@ import {
   describeCron,
   normalizeCronWeek,
   splitCron,
+  validateCronDetail,
   type CronSegment,
   type CronSegmentText,
 } from '@/utils/cron';
@@ -80,7 +81,9 @@ export function cronSummary(expression: string | null | undefined): string {
 export default function CronEditor({ value, onChange, disabled, placeholder }: CronEditorProps) {
   const text = normalizeCronWeek(value ?? '');
   const { parts, complete } = splitCron(text);
-  const summary = complete ? cronSummary(text) : '';
+  const detail = validateCronDetail(text);
+  // 空表达式不预览也不告警（非必填字段）
+  const summary = detail.valid && text.trim() ? cronSummary(text) : '';
 
   /**
    * 提交新表达式：星期归一后再回写，避免后端解析器不认 MON
@@ -119,21 +122,27 @@ export default function CronEditor({ value, onChange, disabled, placeholder }: C
         className="cube-cron-segments"
         style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 6, marginTop: 8 }}
       >
-        {CRON_SEGMENTS.map((segment, index) => (
-          <div key={segment} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              {t(SEGMENT_LABELS[segment])}
-            </Typography.Text>
-            <Input
-              size="small"
-              aria-label={t(SEGMENT_LABELS[segment])}
-              disabled={disabled}
-              placeholder={CRON_RANGES[segment]}
-              value={parts[index]}
-              onChange={(e) => onSegment(index, e.target.value)}
-            />
-          </div>
-        ))}
+        {CRON_SEGMENTS.map((segment, index) => {
+          // 越界段标红（提交校验在 FormFieldItem，这里只做即时视觉反馈）
+          const invalid = !detail.valid && (detail.error ? detail.error.index === index : false);
+          return (
+            <div key={segment} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                {t(SEGMENT_LABELS[segment])}
+              </Typography.Text>
+              <Input
+                size="small"
+                aria-label={t(SEGMENT_LABELS[segment])}
+                aria-invalid={invalid || undefined}
+                status={invalid ? 'error' : undefined}
+                disabled={disabled}
+                placeholder={CRON_RANGES[segment]}
+                value={parts[index]}
+                onChange={(e) => onSegment(index, e.target.value)}
+              />
+            </div>
+          );
+        })}
       </div>
 
       <Input
@@ -155,7 +164,14 @@ export default function CronEditor({ value, onChange, disabled, placeholder }: C
         </Typography.Text>
       ) : text.trim() ? (
         <Typography.Text type="warning" style={{ display: 'block', marginTop: 6, fontSize: 12 }} role="alert" data-testid="cron-warning">
-          {t('Cron 表达式需要六段：秒 分 时 日 月 周（当前 {{count}} 段）', { count: splitCron(text).count })}
+          {detail.error
+            ? t('第 {{index}} 段（{{label}}）的值 {{value}} 超出范围 {{range}}', {
+                index: detail.error.index + 1,
+                label: t(detail.error.label),
+                value: detail.error.value,
+                range: detail.error.range,
+              })
+            : t('Cron 表达式需要六段：秒 分 时 日 月 周（当前 {{count}} 段）', { count: detail.count })}
         </Typography.Text>
       ) : null}
     </div>

@@ -8,10 +8,12 @@ import {
   CRON_PRESETS,
   describeCron,
   describeCronSegment,
+  findOutOfRange,
   joinCron,
   normalizeCronWeek,
   splitCron,
   validateCron,
+  validateCronDetail,
 } from '../cron';
 import { serializeSubmitModel, resolveControl } from '@/utils/fieldControl';
 import type { FieldMeta } from '@/types/field';
@@ -63,6 +65,36 @@ describe('Cron 表达式工具', () => {
     for (const preset of CRON_PRESETS) {
       expect(validateCron(preset.value).valid, preset.name).toBe(true);
     }
+  });
+});
+
+describe('Cron 越界校验（提交前必须阻断）', () => {
+  it('单段越界被识别：秒=99、月=13', () => {
+    expect(findOutOfRange('second', '99')).toBe('99');
+    expect(findOutOfRange('month', '13')).toBe('13');
+    expect(findOutOfRange('second', '59')).toBeNull();
+    expect(findOutOfRange('month', '12')).toBeNull();
+  });
+
+  it('区间 / 枚举 / 步进写法同样校验边界', () => {
+    expect(findOutOfRange('hour', '8-25')).toBe('8-25');
+    expect(findOutOfRange('hour', '1,2,99')).toBe('99');
+    // 步进返回越界的步长本身
+    expect(findOutOfRange('minute', '*/90')).toBe('90');
+    expect(findOutOfRange('minute', '*/5')).toBeNull();
+    // 高级语法不误伤
+    expect(findOutOfRange('day', 'L')).toBeNull();
+    expect(findOutOfRange('week', 'MON')).toBeNull();
+  });
+
+  it('validateCronDetail 同时管段数与越界，并给出首个出错段', () => {
+    expect(validateCronDetail('0 0 9 * * *')).toEqual({ valid: true, count: 6 });
+    expect(validateCronDetail('0 0 9 * *')).toEqual({ valid: false, count: 5 });
+    const bad = validateCronDetail('99 0 9 * * *');
+    expect(bad.valid).toBe(false);
+    expect(bad.error).toEqual({ index: 0, segment: 'second', label: '秒', value: '99', range: '0-59' });
+    const badMonth = validateCronDetail('0 0 9 1 13 *');
+    expect(badMonth.error).toMatchObject({ index: 4, segment: 'month', label: '月', range: '1-12' });
   });
 });
 

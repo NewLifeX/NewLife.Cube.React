@@ -37,6 +37,19 @@ describe('CronEditor 六段编辑器', () => {
     expect(screen.queryByTestId('cron-summary')).not.toBeInTheDocument();
   });
 
+  it('越界段标红并给出范围提示（秒=99）', () => {
+    render(<CronEditor value="99 0 9 * * *" />);
+    expect(screen.getByLabelText('秒')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByTestId('cron-warning')).toHaveTextContent('99');
+    expect(screen.queryByTestId('cron-summary')).not.toBeInTheDocument();
+  });
+
+  it('月份越界（13）同样被拦下，合法段不标红', () => {
+    render(<CronEditor value="0 0 9 1 13 *" />);
+    expect(screen.getByLabelText('月')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('秒')).not.toHaveAttribute('aria-invalid');
+  });
+
   it('星期输入 MON 即归一为数字，提交不出现英文缩写', () => {
     const onChange = vi.fn();
     render(<CronEditor value="0 0 9 ? * *" onChange={onChange} />);
