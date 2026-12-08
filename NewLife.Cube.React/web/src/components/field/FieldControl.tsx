@@ -15,7 +15,9 @@ import RichEditor from './RichEditor';
 import FocusClearInput from './FocusClearInput';
 import AreaCascader from './AreaCascader';
 import TimeSpanInput from './TimeSpanInput';
+import CronEditor from './CronEditor';
 import UserSearchSelect from '@/views/list/components/UserSearchSelect';
+import MapSelect from '@/views/list/components/MapSelect';
 import { resolveControl, isFullWidthControl, resolveNumberPrecision, resolveAreaMaxLevel, resolveUploadAccept, isNumericMapKey } from '@/utils/fieldControl';
 import { getFieldRenderer } from '@/rendering/fieldRenderers';
 import type { FieldMeta } from '@/types/field';
@@ -151,6 +153,16 @@ export default function FieldControl({ field, value, onChange, apiPrefix, record
             onChange={(v) => onChange?.(v)}
           />
         );
+      case 'cron':
+        // Cron 表达式（ItemType=cron）：六段输入 + 模板 + 人话预览，星期缩写输入即归一（SPA-34r）
+        return (
+          <CronEditor
+            {...commonProps}
+            value={value as string}
+            onChange={(v) => onChange?.(v)}
+            placeholder={placeholder}
+          />
+        );
       case 'mapSelect':
         // 映射字段（RoleName→RoleId）：显示关联表名称，提交关联键
         return (
@@ -226,13 +238,33 @@ export default function FieldControl({ field, value, onChange, apiPrefix, record
           />
         );
       case 'userSelect':
-        // 用户/大基数关联（ItemType=user）：远程模糊查询并选择，提交用户编号；无名称时显示编号
+        // 用户/大基数关联（ItemType=user）：远程模糊查询并选择，提交用户编号
         return (
           <UserSearchSelect
             {...commonProps}
             value={value as number | string | null | undefined}
             onChange={onChange}
             placeholder={placeholder}
+          />
+        );
+      case 'mapRemote':
+        // 关联表映射但无数据源（mapProvider）：远程模糊查询关联表，提交关联键（SPA-20r）；
+        // 理论上 resolveControl 已保证 mapProvider 存在，这里兜底为键值输入而不是白屏
+        return field.mapProvider ? (
+          <MapSelect
+            {...commonProps}
+            provider={field.mapProvider}
+            value={value as number | string | null | undefined}
+            onChange={onChange}
+            placeholder={placeholder}
+          />
+        ) : (
+          <InputNumber
+            {...commonProps}
+            value={typeof value === 'number' ? value : value != null && value !== '' ? Number(value) : undefined}
+            onChange={(v) => onChange?.(v)}
+            placeholder={placeholder}
+            style={{ width: '100%' }}
           />
         );
       case 'areaCascader':

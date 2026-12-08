@@ -16,6 +16,7 @@ import type { FieldPresetPatch, PagePreset, WidgetType } from '@newlifex/cube';
 import type { FieldMeta, ControlType, SearchControlType, ListControlType } from '@/types/field';
 import { t } from '@/i18n';
 import { getValueByKey, setValueByKey } from '@/utils/url';
+import { normalizeCronWeek } from '@/utils/cron';
 
 /** 数值类型集合 */
 const NUMERIC_TYPES: ReadonlySet<string> = new Set([
@@ -211,6 +212,8 @@ const ITEM_TYPE_TO_CONTROL: Record<string, ControlType> = {
   date: 'date',
   // 时长（ItemType=TimeSpan / TimeSpan:<格式>）：值仍是整数，单位由描述推断，编辑走「时:分:秒」分栏
   timespan: 'timeSpan',
+  // Cron 表达式（ItemType=cron）：六段输入 + 常用模板 + 人话预览，星期缩写提交前归一
+  cron: 'cron',
   // MVC FormField.Type 同义写法：select/radio 单选下拉、checkbox 多选、files 多附件
   select: 'lov',
   radio: 'lov',
@@ -307,6 +310,9 @@ function normalizeItemType(field: FieldMeta): string {
  * @returns 控件类型（ControlType）
  */
 export function resolveControl(field: FieldMeta): ControlType {
+  // 0. Cron 表达式优先：字段名常为 Cron，不能被下面的 dataSource/枚举分支抢走（SPA-34r）
+  if ((field.itemType ?? '').trim().toLowerCase() === 'cron') return 'cron';
+
   // 1. ItemType 优先（decimal(p,s) 按基名识别）
   const itemType = itemTypeBase(field);
   if (itemType && ITEM_TYPE_TO_CONTROL[itemType]) {
@@ -401,6 +407,7 @@ export function widgetToControl(widget: WidgetType): ControlType {
     lovMulti: 'lovMulti',
     area: 'areaCascader',
     timeSpan: 'timeSpan',
+    cron: 'cron',
     mapSelect: 'mapSelect',
     mapInput: 'mapInput',
   };
@@ -440,6 +447,9 @@ export function resolveSearchControl(field: FieldMeta): SearchControlType {
 
   // 省市区级联选择（itemType=area/area1~4，层级由后缀指定）
   if (itemType === 'area' || /^area[1-4]$/.test(itemType)) return 'areaCascader';
+
+  // Cron 表达式与其他文本类搜索项无异：按关键字模糊匹配
+  if (itemType === 'cron') return 'text';
 
   // 大基数关联（用户等）：远程模糊选择，提交关联编号
   if (itemType === 'user') return 'user';
@@ -779,6 +789,8 @@ const FULL_WIDTH_CONTROLS: ReadonlySet<ControlType> = new Set([
   'upload',
   'image',
   'lovMulti',
+  // Cron 编辑器：六段分栏 + 模板 + 预览，半宽会被挤成两行
+  'cron',
 ]);
 
 /** 判断某控件是否应占满整行 */
@@ -891,6 +903,11 @@ export function serializeSubmitModel(
     const field = fieldByName.get(lk);
     if (field && !multiNames.has(lk) && isNumericOptionField(field) && typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v)) {
       out[k] = Number(v);
+      continue;
+    }
+    // Cron 表达式：提交前把星期英文缩写（MON 等）归一为数字，与后端解析器口径一致
+    if (field && (field.itemType ?? '').trim().toLowerCase() === 'cron' && typeof v === 'string') {
+      out[k] = normalizeCronWeek(v);
       continue;
     }
     out[k] = v;
