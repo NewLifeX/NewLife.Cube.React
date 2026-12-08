@@ -247,16 +247,19 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
     prevLoadingRef.current = loading;
   }, [loading, onLoaded, pagination.totalCount]);
 
-  // 图表能力探测：加载一次，无图表数据的页面不显示 表格/图表 视图切换（§7.6）
+  // 图表能力探测（SPA-30r）：挂载时探测 {prefix}/charts，无数据不显示图表按钮，避免每个列表多一个空入口
   useEffect(() => {
     let cancelled = false;
+    setCanChart(false);
     store
       .getState()
       .loadChart()
       .then((list) => {
-        if (!cancelled) setCanChart(list.length > 0);
+        if (!cancelled) setCanChart(Array.isArray(list) && list.length > 0);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setCanChart(false);
+      });
     return () => {
       cancelled = true;
     };
@@ -384,8 +387,14 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
   const handlePermRow = (row: Record<string, unknown>) => setPermDialog({ open: true, row });
 
   // 行操作：内置（角色页「权限」/用户页「详情」）+ 页面扩展追加（META-6）
+  // base 的 onClick 统一接收行数据，由下面的按行封装透传（TableContent 调用时只传行，不传事件）
   const rowActions = useMemo(() => {
-    const base = [
+    const base: Array<{
+      key: string;
+      label: React.ReactNode;
+      className?: string;
+      onClick: (row: Record<string, unknown>) => void;
+    }> = [
       ...(isRole
         ? [
             {
@@ -408,11 +417,17 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
         : []),
     ];
     const ext = extension?.rowActions;
-    if (!ext) return base.length ? base : undefined;
-    return (row: Record<string, unknown>) => [
-      ...base,
-      ...(ext({ ...extensionCtx, row }) ?? []),
-    ];
+    // 内置按钮的 onClick 直接接收 row；扩展按钮的 onClick 是行无关回调，
+    // 这里统一封装成按行函数，否则「成员」「详情」等入口拿到的是事件对象而不是行数据
+    const mapBase = (row: Record<string, unknown>) =>
+      base.map((item) => ({ ...item, onClick: () => item.onClick(row) }));
+    if (!ext) {
+      return base.length
+        ? (row: Record<string, unknown>) =>
+            base.map((item) => ({ ...item, onClick: () => item.onClick(row) }))
+        : undefined;
+    }
+    return (row: Record<string, unknown>) => [...mapBase(row), ...(ext({ ...extensionCtx, row }) ?? [])];
   }, [isRole, extension, extensionCtx, openRowLink]);
 
   const handleRestoreRow = (row: Record<string, unknown>) => {
@@ -720,10 +735,18 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
   const handleViewChange = (v: ListViewMode) => {
     setView(v);
     if (v === 'chart') {
-      void store.getState().loadChart().then((list) => {
-        if (list.length) setCanChart(true);
-        else setCanChart(false);
-      });
+      void store
+        .getState()
+        .loadChart()
+        .then((list) => {
+          // 图表数据为空时回到表格视图，避免停在一个空图表页（SPA-30r）
+          if (Array.isArray(list) && list.length) setCanChart(true);
+          else {
+            setCanChart(false);
+            setView('table');
+          }
+        })
+        .catch(() => setView('table'));
     }
   };
 
@@ -1015,6 +1038,8 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
           row={dialog.row}
           apiPrefix={type}
           formPreset={pagePreset?.form}
+          // 新增弹窗用地址栏参数预填（如 ?tenantId=5 进入租户关系新增，SPA-63r）
+          initialQuery={dialog.mode === 'add' ? urlQuery : undefined}
           submitting={formLoading}
           onSubmit={handleFormSubmit}
           onCancel={closeDialog}
