@@ -11,6 +11,7 @@ import { useEffect, useRef } from 'react';
 import { Empty, Spin } from 'antd';
 import * as echarts from 'echarts';
 import { t } from '@/i18n';
+import { buildMapOption, ensureChinaMap, hasMapSeries, type ChartOptionLike } from '../utils/chartMap';
 
 export interface ChartViewProps {
   /** ECharts 配置数组 */
@@ -34,8 +35,10 @@ function ChartPanel({ option, full }: { option: unknown; full?: boolean }) {
 
   useEffect(() => {
     if (!ref.current || !option || typeof option !== 'object') return;
+    // series.type=map：注册随包发布的离线中国地图，按数量 visualMap 着色（SPA-30r，不引用在线地图服务）
+    if (hasMapSeries(option)) ensureChinaMap((name, geo) => echarts.registerMap(name, geo as never));
     const chart = echarts.init(ref.current);
-    chart.setOption(option as echarts.EChartsOption);
+    chart.setOption(buildMapOption(option as ChartOptionLike) as echarts.EChartsOption);
     const resize = () => chart.resize();
     window.addEventListener('resize', resize);
     return () => {
