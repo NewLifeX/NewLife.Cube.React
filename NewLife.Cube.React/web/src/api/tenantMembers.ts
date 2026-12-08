@@ -31,11 +31,13 @@ export interface TenantMember {
   createTime?: string;
 }
 
-/** 分页信息（对齐 ApiListResponse.pager） */
+/** 分页信息（对齐 ApiListResponse.page） */
 export interface TenantMemberPager {
   pageIndex?: number;
   pageSize?: number;
   totalCount?: number;
+  /** XCode 分页的 Int64 总数（大表时 totalCount 可能截断，优先读它） */
+  longTotalCount?: string | number;
 }
 
 /** 成员列表查询参数 */
@@ -66,16 +68,31 @@ function dataOf<T>(res: { data?: unknown }): T {
   return body as T;
 }
 
-/** 从列表响应中取出 pager（后端可能放在 data 同级或行内） */
-function pagerOf(res: { data?: unknown }, listLen: number, query: TenantMemberQuery): TenantMemberPager {
-  const body = res?.data as { pager?: TenantMemberPager } | undefined;
-  return (
-    body?.pager ?? {
+/**
+ * 从列表响应中取出分页信息
+ *
+ * 实测响应：`{ code: 0, data: [...], page: { pageIndex, pageSize, totalCount, longTotalCount } }`。
+ * 分页在 **`page`** 字段（不是 `pager`）；两者都读，避免老版本后端只有其一。
+ *
+ * @param res axios 原始响应
+ * @param listLen 本次取回的行数
+ * @param query 查询条件
+ * @returns 分页信息（totalCount 缺失时退回行数，并标记为「估算」）
+ */
+export function pagerOf(res: { data?: unknown }, listLen: number, query: TenantMemberQuery): TenantMemberPager {
+  const body = res?.data as { page?: TenantMemberPager; pager?: TenantMemberPager } | undefined;
+  const raw = body?.page ?? body?.pager;
+  if (!raw) {
+    return {
       pageIndex: query.pageIndex ?? 1,
       pageSize: query.pageSize ?? listLen,
       totalCount: listLen,
-    }
-  );
+      longTotalCount: listLen,
+    };
+  }
+  const longTotal = raw.longTotalCount !== undefined ? Number(raw.longTotalCount) : undefined;
+  const total = Number.isFinite(longTotal as number) && longTotal !== undefined ? longTotal : Number(raw.totalCount ?? listLen);
+  return { ...raw, totalCount: Number.isFinite(total) ? total : listLen, longTotalCount: raw.longTotalCount };
 }
 
 /**

@@ -65,6 +65,44 @@ export function extractDataSource(field: unknown): RoleOption[] | null {
 }
 
 /**
+ * 从 /meta 响应中读取某个表单段的字段数组
+ *
+ * 共享包 `getPage` 已把响应展开成 `{ data: pageMeta }`；本函数再兼容
+ * 「fields 直接是数组」与「{ fields: [...] }」两种写法，并同时认 `form` / `editForm`。
+ *
+ * @param meta 页面元数据（res.data）
+ * @param preferred 首选段名（如 form）
+ * @returns 字段数组；缺失时空数组
+ */
+export function readMetaFields(meta: Record<string, unknown> | undefined, preferred: 'form' | 'editForm'): unknown[] {
+  if (!meta) return [];
+  const candidates = preferred === 'form' ? ['form', 'editForm'] : ['editForm', 'form'];
+  for (const key of candidates) {
+    const section = getFieldValue(meta, key) as unknown;
+    if (Array.isArray(section)) return section;
+    const fields = getFieldValue((section ?? {}) as Record<string, unknown>, 'fields') as unknown;
+    if (Array.isArray(fields)) return fields;
+  }
+  return [];
+}
+
+/**
+ * 按租户收口角色候选
+ *
+ * 后端角色字典是全租户的缓存，直接列出来会看到其它租户甚至系统角色。
+ * 已知成员用到的角色集合是当前租户的真实角色，优先只保留它们；
+ * 已知集合为空（如新租户还没有成员）时保留全量，否则租户管理员无从选第一个成员的角色。
+ *
+ * @param all 角色候选（来自 meta dataSource）
+ * @param known 当前租户成员已使用的角色编号
+ * @returns 过滤后的角色候选
+ */
+export function filterTenantRoles(all: RoleOption[], known: Set<number>): RoleOption[] {
+  if (known.size === 0) return all;
+  return all.filter((role) => known.has(role.value));
+}
+
+/**
  * 从成员行中拆分角色编号（后端 RoleIds 为逗号分隔字符串）
  *
  * @param row 成员行
@@ -94,6 +132,8 @@ export default function TenantMemberPage() {
   const [enableFilter, setEnableFilter] = useState<'all' | 'enabled' | 'disabled'>('all');
   const [selected, setSelected] = useState<number[]>([]);
   const [acting, setActing] = useState('');
+  /** 成员总数（后端 page.totalCount）；大于已加载行数时提示「已加载前 N 条」 */
+  const [totalCount, setTotalCount] = useState(0);
 
   const [roles, setRoles] = useState<RoleOption[]>([]);
   const [editing, setEditing] = useState<TenantMember | null>(null);
@@ -113,8 +153,10 @@ export default function TenantMemberPage() {
     setLoading(true);
     setError('');
     try {
+      // 后端分页字段是 page.totalCount（实测）；一次取 500 行，超出时提示只显示了前 N 条
       const page = await fetchTenantMembers({ tenantId: resolvedTenantId, pageIndex: 1, pageSize: 500 });
       setRows(page.list);
+      setTotalCount(Number(page.pager.totalCount ?? page.list.length));
       setSelected([]);
     } catch (err) {
       setError(resolveApiErrorMessage(err, t('加载租户成员失败')));
@@ -123,24 +165,32 @@ export default function TenantMemberPage() {
     }
   }, [resolvedTenantId]);
 
-  // 角色数据源：meta 的 RoleIds/RoleId 字段下发角色缓存字典
+  // 角色数据源：/meta 的 form 里 RoleIds/RoleId 字段的 dataSource
+  //
+  // api.page.getPage 返回的是 axios 响应 `{ data: pageMeta, ... }`（共享包已把 envelope 展开，
+  // 不会再多套一层 data.data）。实测 meta 的键是 `form`（不是 editForm），列表是 `list`。
   useEffect(() => {
     if (!resolvedTenantId) return;
     api.page
       .getPage('/Admin/TenantUser')
       .then((res) => {
         const meta = res?.data as Record<string, unknown> | undefined;
-        const editForm = getFieldValue(meta as Record<string, unknown>, 'editForm') as unknown;
-        const fields = Array.isArray(editForm)
-          ? editForm
-          : ((getFieldValue((editForm ?? {}) as Record<string, unknown>, 'fields') as unknown[] | undefined) ?? []);
+        const formFields = readMetaFields(meta, 'form');
         const roleField =
-          fields.find((f) => String(getFieldValue(f as Record<string, unknown>, 'name')) === 'RoleIds') ??
-          fields.find((f) => String(getFieldValue(f as Record<string, unknown>, 'name')) === 'RoleId');
-        setRoles(extractDataSource(roleField) ?? []);
+          formFields.find((f) => String(getFieldValue(f as Record<string, unknown>, 'name')) === 'RoleIds') ??
+          formFields.find((f) => String(getFieldValue(f as Record<string, unknown>, 'name')) === 'RoleId');
+        // 角色缓存的字典是全租户的：按成员行里出现过的角色集合收口，避免把其它租户/系统角色列给租户管理员
+        const knownRoleIds = new Set<number>();
+        for (const row of rows) {
+          for (const id of parseRoleIds(row)) knownRoleIds.add(id);
+          if (row.roleId) knownRoleIds.add(Number(row.roleId));
+        }
+        setRoles(filterTenantRoles(extractDataSource(roleField) ?? [], knownRoleIds));
       })
       .catch(() => setRoles([]));
-  }, [resolvedTenantId]);
+    // rows 只用于角色集合收口；角色字典本身不随行变化
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resolvedTenantId, rows.length]);
 
   useEffect(() => {
     void load();
@@ -334,6 +384,18 @@ export default function TenantMemberPage() {
                 {t('批量移除')}
               </Button>
             </Space>
+            {totalCount > rows.length && !loading ? (
+              <Alert
+                type="warning"
+                showIcon
+                style={{ marginBottom: 12 }}
+                data-testid="member-truncated"
+                title={t('成员较多：当前只加载了前 {{loaded}} 条（共 {{total}} 条），请用关键字筛选缩小范围', {
+                  loaded: rows.length,
+                  total: totalCount,
+                })}
+              />
+            ) : null}
             {selected.length > 0 && (
               <Alert
                 type="info"
