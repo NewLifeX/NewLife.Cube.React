@@ -30,12 +30,15 @@ import { api } from '@/api';
 import { isEnableField, isEnabledValue } from '../utils/enableStatus';
 import LovCell from '@/components/field/LovCell';
 import { t } from '@/i18n';
+import { auditColumnKind, type AuditColumnKind } from '@/utils/audit';
 
 export interface TableContentProps {
   fields: FieldMapping[];
   data: Record<string, unknown>[];
   loading?: boolean;
   pkField?: string;
+  /** 日志审计页（SPA-66r）：结论列居中醒目、详情列给足宽度 */
+  auditMode?: boolean;
   canView?: boolean;
   canEdit?: boolean;
   canDelete?: boolean;
@@ -135,6 +138,8 @@ interface ColumnPresentation {
   label: string;
   /** 列宽区间（后端 MinWidth/ColumnMaxWidth）；命中时表格切换为 auto 列宽，交给浏览器按内容在区间内撑开 */
   widthRange?: { min: number; max: number; auto: boolean };
+  /** 日志页列角色（SPA-66r）：结论列醒目、详情列给足宽度；非日志页为空 */
+  auditKind?: AuditColumnKind;
 }
 
 /**
@@ -216,7 +221,7 @@ export function resolveColumnWidthRange(field: FieldMeta): { min: number; max: n
 }
 
 /** 解析字段的列呈现信息（列宽规范 §7.5、对齐规则 §7.4） */
-function resolveColumnPresentation(field: FieldMapping): ColumnPresentation {
+function resolveColumnPresentation(field: FieldMapping, audit = false): ColumnPresentation {
   const meta = toFieldMeta(field.field);
   const control = resolveListControl(meta);
 
@@ -259,7 +264,25 @@ function resolveColumnPresentation(field: FieldMapping): ColumnPresentation {
   const widthRange = resolveColumnWidthRange(meta);
   if (widthRange) width = widthRange.auto ? undefined : widthRange.min;
 
-  return { meta, control, width, align, label, widthRange };
+  // 日志页：结论列居中醒目，详情列给足宽度并可换行（SPA-66r）
+  const auditKind = audit ? auditColumnKind(meta.name) : '';
+  if (auditKind === 'conclusion') {
+    return { meta, control, width, align: 'center', label, widthRange, auditKind };
+  }
+  if (auditKind === 'detail') {
+    // 详情至少 320px 起步，未声明区间时按 320~640 自适应，避免像普通列一样被挤到看不全
+    return {
+      meta,
+      control,
+      width,
+      align,
+      label,
+      widthRange: widthRange ?? { min: 320, max: 640, auto: true },
+      auditKind,
+    };
+  }
+
+  return { meta, control, width, align, label, widthRange, auditKind };
 }
 
 /**
@@ -642,9 +665,10 @@ export default function TableContent({
   type,
   readOnly = false,
   onToggled,
+  auditMode = false,
 }: TableContentProps) {
   // 表头与统计行共用同一套列呈现信息，保证统计值严格对齐到对应列
-  const presentations = fields.map(resolveColumnPresentation);
+  const presentations = fields.map((f) => resolveColumnPresentation(f, auditMode));
   // 存在列宽区间的列时切到 auto 表格布局：固定布局会把 width 当成硬约束，内容无法按区间撑开
   const hasWidthRange = presentations.some((p) => !!p.widthRange?.auto);
   const tableLayout = hasWidthRange ? 'auto' : undefined;

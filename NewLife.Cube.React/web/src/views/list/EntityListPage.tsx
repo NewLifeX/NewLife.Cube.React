@@ -25,6 +25,7 @@ import {
 import { getValueByKey, parseUrlQuery } from '@/utils/url';
 import { mapUrlParamsToSearchValues } from '@/utils/fieldControl';
 import { toFieldMeta } from '@/types/field';
+import { isAuditLogPage } from '@/utils/audit';
 import { api } from '@/api';
 import { usePageStore } from '@/hooks/usePageStore';
 import SearchBar from './components/SearchBar';
@@ -186,6 +187,8 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
   });
   // 角色页权限配置弹窗（操作列「权限」按钮，对齐 MVC 角色授权）
   const isRole = type.toLowerCase().endsWith('/role');
+  /** 日志审计页：结论列醒目、详情列给足宽度（SPA-66r） */
+  const auditMode = useMemo(() => isAuditLogPage(undefined, type), [type]);
   const [permDialog, setPermDialog] = useState<{ open: boolean; row?: Record<string, unknown> | null }>({
     open: false,
     row: null,
@@ -959,6 +962,7 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
       ) : (
         <>
           <TableContent
+            auditMode={auditMode}
             fields={displayFields}
             data={tableData}
             loading={loading}
