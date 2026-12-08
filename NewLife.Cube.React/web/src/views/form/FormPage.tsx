@@ -17,6 +17,7 @@ import {
   applyPresetDefaults,
   isEditableFormField,
   mapDataToFormValues,
+  mapUrlParamsToFormDefaults,
   pickChangedModel,
   resolveFormLayout,
   serializeSubmitModel,
@@ -119,12 +120,17 @@ export default function FormPage({ title }: FormPageProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [type, isEdit, params.get('id')]);
 
-  // 新增模式：字段元数据就绪后应用 preset 默认值作为初值
+  // 新增模式：字段元数据就绪后应用 preset 默认值，再用 URL 查询参数预填
+  // （如从租户列表「成员管理」带 ?tenantId=5 进入关系新增页，直接把租户填好；SPA-63r）
   useEffect(() => {
     if (isEdit || !metas.length) return;
     const defaults: Record<string, unknown> = {};
     applyPresetDefaults(defaults, metas, pagePreset?.form?.patch);
-    if (Object.keys(defaults).length) form.setFieldsValue(defaults);
+    const query = Object.fromEntries(params.entries());
+    const prefilled = mapUrlParamsToFormDefaults(query, metas, pagePreset?.form?.patch);
+    const values = { ...defaults, ...prefilled };
+    if (Object.keys(values).length) form.setFieldsValue(values);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEdit, metas, pagePreset, form]);
 
   // 字段元数据就绪后的字段级错误订阅：后端 fieldErrors 就地显示到字段下方

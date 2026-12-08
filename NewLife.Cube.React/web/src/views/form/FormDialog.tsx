@@ -13,6 +13,7 @@ import {
   applyPresetDefaults,
   isEditableFormField,
   mapDataToFormValues,
+  mapUrlParamsToFormDefaults,
   pickChangedModel,
   resolveFormLayout,
   serializeSubmitModel,
@@ -38,6 +39,8 @@ export interface FormDialogProps {
   onCancel?: () => void;
   /** 页面呈现配置的表单段（列数/分组/字段补丁） */
   formPreset?: PagePreset['form'] | null;
+  /** 新增模式的 URL 查询参数预填（如从租户列表带 tenantId 进入关系新增，SPA-63r） */
+  initialQuery?: Record<string, unknown>;
 }
 
 export default function FormDialog({
@@ -51,6 +54,7 @@ export default function FormDialog({
   onSubmit,
   onCancel,
   formPreset,
+  initialQuery,
 }: FormDialogProps) {
   const { message, modal } = App.useApp();
   const [form] = Form.useForm();
@@ -93,11 +97,14 @@ export default function FormDialog({
       const values = mapDataToFormValues(row, fields.map((f) => toFieldMeta(f.field)));
       form.setFieldsValue(values);
     } else if (mode === 'add') {
-      // 新增表单初值：preset.form.patch[字段].defaultValue
+      // 新增表单初值：preset.form.patch[字段].defaultValue，再用 URL 查询参数预填
+      // （如从租户列表带 ?tenantId=5 进入关系新增，直接把租户填好；SPA-63r）
       const defaults: Record<string, unknown> = {};
       applyPresetDefaults(defaults, metas, formPreset?.patch);
-      if (Object.keys(defaults).length) form.setFieldsValue(defaults);
+      const values = { ...defaults, ...mapUrlParamsToFormDefaults(initialQuery, metas, formPreset?.patch) };
+      if (Object.keys(values).length) form.setFieldsValue(values);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, mode, row, form, fields, metas, formPreset]);
 
   const handleOk = async () => {
