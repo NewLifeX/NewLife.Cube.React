@@ -18,6 +18,7 @@ import LovSelect from '@/components/field/LovSelect';
 import FocusClearInput from '@/components/field/FocusClearInput';
 import AreaCascader from '@/components/field/AreaCascader';
 import UserSearchSelect from './UserSearchSelect';
+import MapSelect from './MapSelect';
 import { resolveSearchControl, resolveAreaMaxLevel } from '@/utils/fieldControl';
 import { toFieldMeta } from '@/types/field';
 import { getFieldRenderer } from '@/rendering/fieldRenderers';
@@ -175,6 +176,26 @@ function SearchControl({
           placeholder={placeholder}
         />
       );
+    case 'map':
+      // 关联表映射（mapProvider）：远程模糊选择，提交关联键，不退化成数值区间（SPA-20r）
+      return meta.mapProvider ? (
+        <MapSelect
+          provider={meta.mapProvider}
+          value={value as number | string | null | undefined}
+          onChange={onChange}
+          placeholder={placeholder}
+        />
+      ) : (
+        <FocusClearInput
+          showClear={inputClear}
+          placeholder={placeholder}
+          value={(value as string) ?? ''}
+          onChange={(e) => onChange(e.target.value || undefined)}
+        />
+      );
+    case 'hidden':
+      // 无数据源、无映射的纯数值列：按约定不提供该搜索项
+      return null;
     case 'areaCascader':
       // 省市区级联选择：层级由后端 ItemType 后缀（area1~4）推导，值提交最后选中的地区编号
       return (
@@ -278,6 +299,8 @@ export default function SearchBar({ fields, onSearch, onReset, initialValues, ex
     const list: SearchCell[] = [];
     for (const fm of groups.normals) {
       const control = resolveSearchControl(toFieldMeta(fm.field));
+      // hidden：无数据源、无映射的纯数值列，不渲染该搜索项（也不占折叠格子）
+      if (control === 'hidden') continue;
       list.push({ fm, wide: isRangeControl(control), range: false });
     }
     for (const fm of groups.ranges) list.push({ fm, wide: true, range: true });

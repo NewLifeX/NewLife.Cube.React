@@ -56,9 +56,12 @@ describe('ItemType 数值/压缩包映射（META-7）', () => {
     expect(resolveListControl(f({ itemType: 'file-zip' }))).toBe('file');
   });
 
-  it('搜索控件：数值类走范围、压缩包走存在性', () => {
-    expect(resolveSearchControl(f({ itemType: 'percent', typeName: 'Double' }))).toBe('numberRange');
-    expect(resolveSearchControl(f({ itemType: 'money', typeName: 'Decimal' }))).toBe('numberRange');
+  it('搜索控件：显式数值 ItemType 走范围、纯计数列不提供搜索项、压缩包走存在性', () => {
+    // SPA-20r：无数据源、无映射的「普通」数值列（计数/金额/百分比）区间查询没有意义，不渲染该搜索项
+    expect(resolveSearchControl(f({ itemType: 'percent', typeName: 'Double', name: 'Rate' }))).toBe('hidden');
+    expect(resolveSearchControl(f({ itemType: 'money', typeName: 'Decimal', name: 'Amount' }))).toBe('hidden');
+    // 外键/编号类列仍保留区间兜底
+    expect(resolveSearchControl(f({ itemType: 'money', typeName: 'Decimal', name: 'OrderId' }))).toBe('numberRange');
     expect(resolveSearchControl(f({ itemType: 'file-zip' }))).toBe('fileExists');
   });
 });
@@ -211,7 +214,7 @@ describe('resolveControl 表单控件映射', () => {
 
 describe('resolveSearchControl 搜索控件映射', () => {
   it('范围类控件', () => {
-    expect(resolveSearchControl(f({ typeName: 'Int32' }))).toBe('numberRange');
+    expect(resolveSearchControl(f({ typeName: 'Int32', name: 'OrderId' }))).toBe('numberRange');
     expect(resolveSearchControl(f({ typeName: 'DateTime' }))).toBe('datetimeRange');
     expect(resolveSearchControl(f({ typeName: 'TimeSpan' }))).toBe('timeRange');
   });

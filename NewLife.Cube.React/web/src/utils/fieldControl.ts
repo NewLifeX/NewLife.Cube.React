@@ -46,6 +46,50 @@ export function hasDataSource(field: FieldMeta): boolean {
   return !!field.dataSource && Object.keys(field.dataSource).length > 0;
 }
 
+/**
+ * 是否带关联表信息（后端 `mapProvider`）的映射字段
+ *
+ * 关联表过大（用户、海量租户）时后端不下发 `dataSource`，只给 `mapProvider`，
+ * 搜索区据此改走远程模糊选择而不是「最小值/最大值」数字区间。
+ *
+ * @param field 字段元数据
+ * @returns 是否可用远程关联选择
+ */
+export function hasMapProvider(field: FieldMeta): boolean {
+  return !!field.mapField && !!field.mapProvider?.entity;
+}
+
+/** 数值类型名（小写），用于判定映射键是否数值类型 */
+const NUMERIC_TYPE_LOWER: ReadonlySet<string> = new Set(
+  [...NUMERIC_TYPES].map((name) => name.toLowerCase()).concat(['float', 'uint16']),
+);
+
+/** 外键/编号类字段名：以 Id/Ids/UserId/TenantId 等结尾（Id 本身也算） */
+const ID_FIELD = /(^id$|ids?$|^.*(id|ids)$)/i;
+
+/**
+ * 是否外键/编号类数值列（`DepartmentId`、`CreateUserId`…）
+ *
+ * 这类列在后端没配置数据源时仍可能是筛选入口，搜索区保留区间兜底；
+ * 反过来说，`Logins` 这种纯计数列不该出现「最小值/最大值」。
+ *
+ * @param field 字段元数据
+ * @returns 是否编号类字段
+ */
+export function isNumericIdField(field: FieldMeta): boolean {
+  return ID_FIELD.test((field.name ?? '').trim());
+}
+
+/**
+ * 是否数值型映射键（无数据源时用于决定搜索/编辑控件）
+ *
+ * @param field 字段元数据
+ * @returns 关联键是否为数值类型
+ */
+export function isNumericMapType(field: FieldMeta): boolean {
+  return NUMERIC_TYPE_LOWER.has((field.mapTypeName ?? '').trim().toLowerCase());
+}
+
 /** 取值字典是否全为数字键（枚举/数据源以数字存储） */
 function hasNumericDataSource(field: FieldMeta): boolean {
   const keys = Object.keys(field.dataSource ?? {});
@@ -270,10 +314,12 @@ export function resolveControl(field: FieldMeta): ControlType {
   }
 
   // 2. 映射字段（RoleName→RoleId 等）：虚拟属性在元数据里可能是只读，必须在只读判定之前处理，
-  //    否则关联表下拉永远不会出现。有 lovCode 走值集，有 dataSource 走本地下拉，整型键无数据源退回键值输入。
+  //    否则关联表下拉永远不会出现。有 lovCode 走值集，有 dataSource 走本地下拉，
+  //    只有 mapProvider（关联表大、无选项）走远程模糊选择并提交关联键，其余退回键值输入/只读。
   if (field.mapField) {
     if (field.lovCode) return field.multiple ? 'lovMulti' : 'lov';
     if (hasDataSource(field)) return 'mapSelect';
+    if (hasMapProvider(field)) return 'mapRemote';
     return isNumericMapKey(field) ? 'mapInput' : 'readonly';
   }
 
@@ -403,6 +449,16 @@ export function resolveSearchControl(field: FieldMeta): SearchControlType {
 
   const typeName = field.typeName;
 
+  // 关联表映射（mapField + mapProvider）：小表由后端下发 dataSource 走下拉（下面 hasOptions 分支），
+  // 大表（用户、海量租户）没有选项，改走远程模糊选择，提交关联键，绝不退化成数值区间；
+  // 两者都没有时按普通字段继续推断（编号类数值列仍给区间兜底）。
+  if (field.mapField) {
+    if (field.lovCode || hasDataSource(field)) {
+      return field.multiple ? 'lovMulti' : 'lov';
+    }
+    if (hasMapProvider(field)) return 'map';
+  }
+
   // Guid / 主键：上游已过滤，这里兜底不进搜索
   if (typeName === 'Guid') return 'text';
 
@@ -423,7 +479,9 @@ export function resolveSearchControl(field: FieldMeta): SearchControlType {
   if (typeName === 'Boolean') return 'switch';
   if (typeName === 'DateTime') return isDateOnlyField(field) ? 'dateRange' : 'datetimeRange';
   if (typeName === 'TimeSpan') return 'timeRange';
-  if (NUMERIC_TYPES.has(typeName)) return 'numberRange';
+  // 无数据源、无映射的「普通」数值列（计数、数量、登录次数…）：区间查询对运维没有意义，按约定不渲染该搜索项。
+  // 外键/编号类列（DepartmentId/CreateUserId 等）：后端未配置数据源时仍给区间兜底，避免搜索项直接消失。
+  if (NUMERIC_TYPES.has(typeName)) return isNumericIdField(field) ? 'numberRange' : 'hidden';
 
   // 枚举类型名（非标准基元，如 SexKinds，选项由后端 dataSource 下发）→ 下拉
   if (typeName === 'Enum' || (typeName && !PRIMITIVE_TYPES.has(typeName))) return 'lov';
@@ -649,6 +707,50 @@ export function applyPresetDefaults(
     if (cur === undefined || cur === null || cur === '') setValueByKey(model, field.name, dv);
   }
   return model;
+}
+
+/**
+ * 由 URL 查询参数生成新增表单的预填值
+ *
+ * 典型场景：从租户列表「成员管理」带 `?tenantId=5` 进入租户关系新增页，
+ * 表单应直接把租户填好，而不是让用户再选一次。规则：
+ * - 只预填表单里真实存在的字段（大小写不敏感，兼容 PascalCase/camelCase）；
+ * - 已声明 preset 默认值的字段不覆盖（默认值代表业务意图更强的初值）；
+ * - 布尔字段把 `'true'/'false'/'1'/'0'` 转成布尔，多选字段按逗号拆数组，其余原样字符串。
+ *
+ * @param params URL 查询参数（已解析为对象）
+ * @param fields 表单字段元数据
+ * @param patch preset.form.patch（声明默认值的字段不预填）
+ * @returns 表单字段名 → 值；无可用参数时返回空对象
+ */
+export function mapUrlParamsToFormDefaults(
+  params: Record<string, unknown> | undefined | null,
+  fields: FieldMeta[],
+  patch?: Record<string, FieldPresetPatch> | null,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if (!params) return out;
+
+  for (const field of fields) {
+    if (field.primaryKey) continue;
+    const key = Object.keys(params).find((k) => k.toLowerCase() === field.name.toLowerCase());
+    if (!key) continue;
+    const raw = params[key];
+    if (raw === undefined || raw === null || raw === '' || Array.isArray(raw)) continue;
+    if (findPresetPatch(patch ?? undefined, field.name)?.defaultValue !== undefined) continue;
+
+    const text = String(raw);
+    if (field.typeName === 'Boolean') {
+      out[field.name] = text === 'true' || text === '1';
+      continue;
+    }
+    if (field.multiple || (field.itemType ?? '').toLowerCase() === 'multipleselect') {
+      out[field.name] = text.split(',').map((item) => item.trim()).filter(Boolean);
+      continue;
+    }
+    out[field.name] = text;
+  }
+  return out;
 }
 
 /**

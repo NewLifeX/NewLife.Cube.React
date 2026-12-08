@@ -30,8 +30,10 @@ export type ControlType =
   | 'url' // 网址（带校验）
   | 'areaCascader' // 省市区级联选择（省/市/区/乡镇，层级由 itemType 后缀 1~4 指定）
   | 'timeSpan' // 时长（时:分:秒 分栏输入，ItemType=TimeSpan，值仍是整数秒/毫秒…）
+  | 'cron' // Cron 表达式（ItemType=cron，六段输入 + 模板 + 人话预览）
   | 'mapSelect' // 映射字段下拉（RoleName→RoleId 等，按关联表数据源选择并提交关联键）
-  | 'mapInput' // 映射键值输入（关联表过大、无数据源时退回）
+  | 'mapInput' // 映射键值输入（关联表过大、无数据源且无 mapProvider 时退回）
+  | 'mapRemote' // 映射远程选择（有 mapProvider、无数据源时按关键字检索关联表，提交关联键）
   | 'userSelect' // 用户/大基数关联远程模糊选择（ItemType=user，提交用户编号）
   | 'password' // 密码（遮蔽显示，ItemType=password/secret）
   | 'readonly'; // 只读文本（Guid 等）
@@ -46,9 +48,11 @@ export type SearchControlType =
   | 'lov' // 值集单选
   | 'lovMulti' // 值集多选
   | 'user' // 大基数关联（用户）：远程模糊选择，提交用户编号
+  | 'map' // 关联表远程模糊选择（mapProvider：实体/键/显示字段），提交关联键
   | 'switch' // 布尔（是 / 否）
   | 'fileExists' // 附件存在性（有 / 无）
-  | 'areaCascader'; // 省市区级联选择（省/市/区/乡镇，层级由 itemType 后缀 1~4 指定）
+  | 'areaCascader' // 省市区级联选择（省/市/区/乡镇，层级由 itemType 后缀 1~4 指定）
+  | 'hidden'; // 不渲染的搜索项（无数据源、无映射的纯数值列）
 
 /** 列表单元格渲染类型（对齐 Vue ListControlType） */
 export type ListControlType =
@@ -71,6 +75,18 @@ export type ListControlType =
   | 'timestamp' // Unix 秒时间戳（数值列 Time / Time:<格式>）
   | 'gmk' // 容量（GMK，1024 进制 K/M/G…）
   | 'readonly'; // 只读文本（Guid）
+
+/** 关联表信息（后端 `/meta` 的 `mapProvider`，用于远程模糊选择关联键） */
+export interface MapProviderMeta {
+  /** 关联实体名（如 User / Tenant / Department） */
+  entity?: string;
+  /** 关联键字段名（如 UserId / TenantId）；缺省时前端按 Id 读取 */
+  key?: string;
+  /** 关联表主显示字段名（显示在下拉候选里）；缺省时前端按 Name/DisplayName 兜底 */
+  display?: string;
+  /** 关联表名，用于兜底接口地址 */
+  table?: string;
+}
 
 /** 选项 */
 export interface FieldOption {
@@ -115,6 +131,13 @@ export interface FieldMeta {
   mapField?: string;
   /** 映射键的 CLR 类型名（如 RoleId → Int32）；无数据源时据此决定退回数字输入还是只读 */
   mapTypeName?: string;
+  /**
+   * 关联表信息（后端 `/meta` 的 `mapProvider`）。
+   *
+   * 关联表很大（用户、海量租户）时后端不下发 `dataSource`，搜索区据此改走远程模糊搜索，
+   * 提交的是关联键而不是显示名。
+   */
+  mapProvider?: MapProviderMeta;
   /** 选项（LOV 模式一般留空，由接口拉取） */
   options?: FieldOption[];
   /** 链接 URL（支持变量替换 {Id} 等） */
@@ -139,6 +162,10 @@ export interface FieldMeta {
   textAlign?: string | number;
   /** 最大宽度（超长文本截断的字符数） */
   maxWidth?: number;
+  /** 列最小宽度（像素，后端 ListField.MinWidth）。与 columnMaxWidth 搭配时列宽在区间内随内容撑开 */
+  minWidth?: number;
+  /** 列上限宽度（像素，后端 ListField.ColumnMaxWidth）。超出后省略并悬浮查看全文 */
+  columnMaxWidth?: number;
   /** 单元格样式类 */
   class?: string;
   /** 非实体列（虚拟字段，不参与实体提交） */
@@ -155,6 +182,36 @@ export interface FieldMeta {
   field?: string;
   /** 级联父字段名（父变过滤子，如 OrderType → Section） */
   parentField?: string;
+}
+
+/**
+ * 读取正整数字段值（列宽等），非法/缺失返回 undefined
+ *
+ * @param value 原始值（可能是数字、数字字符串或空）
+ * @returns 大于 0 的整数；否则 undefined
+ */
+function toPositiveInt(value: unknown): number | undefined {
+  if (value === null || value === undefined || value === '') return undefined;
+  const num = Number(value);
+  return Number.isFinite(num) && num > 0 ? Math.round(num) : undefined;
+}
+
+/**
+ * 归一后端下发的关联表信息（`mapProvider`）
+ *
+ * 字段名可能为 PascalCase/camelCase 混用，统一按大小写不敏感读取；
+ * 无有效实体名时视为未下发（避免渲染一个永远搜不到东西的搜索项）。
+ *
+ * @param value 后端原始 mapProvider
+ * @returns 归一后的关联表信息；缺失或无效时 undefined
+ */
+export function toMapProvider(value: unknown): MapProviderMeta | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const p = caseInsensitive(value as Record<string, unknown>);
+  const text = (v: unknown) => (v === null || v === undefined ? undefined : String(v).trim() || undefined);
+  const entity = text(p.entity);
+  if (!entity) return undefined;
+  return { entity, key: text(p.key), display: text(p.display), table: text(p.table) };
 }
 
 /**
@@ -188,6 +245,8 @@ export function toFieldMeta(field: DataField): FieldMeta {
     // 映射字段（RoleName→RoleId）：当前发布版 @newlifex/cube 的 DataField 类型未必带 mapTypeName，按结构读取
     mapField: f.mapField,
     mapTypeName: (f as DataField & { mapTypeName?: string }).mapTypeName,
+    // 关联表信息同样不在共享包类型里；后端可能给 PascalCase 或 camelCase，统一走 caseInsensitive 读取
+    mapProvider: toMapProvider((f as DataField & { mapProvider?: unknown }).mapProvider),
     url: f.url,
     target: f.target,
     text: f.text,
@@ -199,6 +258,8 @@ export function toFieldMeta(field: DataField): FieldMeta {
     dataAction: f.dataAction,
     textAlign: f.textAlign,
     maxWidth: f.maxWidth,
+    minWidth: toPositiveInt((f as DataField & { minWidth?: unknown }).minWidth),
+    columnMaxWidth: toPositiveInt((f as DataField & { columnMaxWidth?: unknown }).columnMaxWidth),
     class: f.class,
     virtual: f.virtual,
     view: f.view,
