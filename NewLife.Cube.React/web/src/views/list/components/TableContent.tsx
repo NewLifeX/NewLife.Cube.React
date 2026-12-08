@@ -137,8 +137,33 @@ interface ColumnPresentation {
   widthRange?: { min: number; max: number; auto: boolean };
 }
 
-/** 布尔结论字段名（成功/失败、启用/停用等）：审计类页面据此突出结论列，取值文案见 resolveBooleanText */
-const OUTCOME_FIELD = /^(success|failed?|isok|enable|enabled|passed?|valid)$/i;
+/**
+ * 结论类布尔字段的语义分类。
+ *
+ * ⚠️ 必须按**字段名**判定，不能按 displayName：后端会把 `Success` 的显示名改成 `Result`，
+ * 但真实字段名仍是 `Success`（订单类还有 Passed / Valid 这类语义完全不同的布尔列）。
+ */
+export type OutcomeKind = 'result' | 'passed' | 'valid' | 'enable';
+
+/** 字段名 → 结论语义 */
+const OUTCOME_RULES: Array<{ kind: OutcomeKind; pattern: RegExp }> = [
+  { kind: 'result', pattern: /^(success|failed?|isok|isokay|ok)$/i },
+  { kind: 'passed', pattern: /^(passed|ispass|pass)$/i },
+  { kind: 'valid', pattern: /^(valid|isvalid|invalid)$/i },
+  { kind: 'enable', pattern: /^(enabled?|isenabled?)$/i },
+];
+
+/**
+ * 结论字段语义分类（不是结论列返回 undefined）
+ *
+ * @param field 字段元数据
+ * @returns 结论语义；普通布尔列（如 Deleted）返回 undefined
+ */
+export function resolveOutcomeKind(field: FieldMeta): OutcomeKind | undefined {
+  if (field.typeName !== 'Boolean') return undefined;
+  const name = (field.name ?? '').trim();
+  return OUTCOME_RULES.find((rule) => rule.pattern.test(name))?.kind;
+}
 
 /**
  * 是否结论类布尔字段（SPA-66r：日志等审计页面把「成功/失败」做成醒目结论列）
@@ -147,18 +172,28 @@ const OUTCOME_FIELD = /^(success|failed?|isok|enable|enabled|passed?|valid)$/i;
  * @returns 是否结论列
  */
 export function isOutcomeField(field: FieldMeta): boolean {
-  return field.typeName === 'Boolean' && OUTCOME_FIELD.test(field.name ?? '');
+  return resolveOutcomeKind(field) !== undefined;
 }
 
+/** 结论语义 → [真, 假] 文案词条 */
+const OUTCOME_TEXT: Record<OutcomeKind, [string, string]> = {
+  result: ['成功', '失败'],
+  passed: ['通过', '未通过'],
+  valid: ['有效', '无效'],
+  enable: ['是', '否'],
+};
+
 /**
- * 结论字段取值 → 文案（成功/失败/是/否/启用/停用）
+ * 结论字段取值 → 文案（按字段语义分派：成功/失败、通过/未通过、有效/无效、是/否）
  *
  * @param value 原始值（布尔或 'true'/'false'/'1'/'0'）
+ * @param kind 结论语义；缺省按「成功/失败」
  * @returns 本地化文案
  */
-export function resolveOutcomeText(value: unknown): string {
+export function resolveOutcomeText(value: unknown, kind: OutcomeKind = 'result'): string {
   const on = value === true || value === 'true' || value === 1 || value === '1';
-  return on ? t('成功') : t('失败');
+  const [yes, no] = OUTCOME_TEXT[kind];
+  return on ? t(yes) : t(no);
 }
 
 /**
@@ -442,13 +477,17 @@ function CellRenderer({
           />
         );
       }
-      // 结论列（成功/失败）：醒目着色便于审计扫读；启用列保持「是/否」标签
-      if (isOutcomeField(meta) && !/^enable/i.test(meta.name)) {
-        return (
-          <Tag color={isEnabledValue(raw) ? 'success' : 'error'} data-testid="cube-outcome">
-            {resolveOutcomeText(raw)}
-          </Tag>
-        );
+      // 结论列：按字段语义给文案（成功/失败、通过/未通过、有效/无效），醒目着色便于审计扫读；
+      // 启用列保持「是/否」标签
+      {
+        const kind = resolveOutcomeKind(meta);
+        if (kind === 'result' || kind === 'passed' || kind === 'valid') {
+          return (
+            <Tag color={isEnabledValue(raw) ? 'success' : 'error'} data-testid="cube-outcome">
+              {resolveOutcomeText(raw, kind)}
+            </Tag>
+          );
+        }
       }
       return <Tag color={isEnabledValue(raw) ? 'success' : 'default'}>{isEnabledValue(raw) ? t('是') : t('否')}</Tag>;
     case 'date': {
@@ -623,17 +662,27 @@ export default function TableContent({
       key: meta.name,
       width,
       align,
-      className: [meta.class, ...(isOutcomeField(meta) ? ['cube-outcome-cell', meta.class ? `cube-outcome-${meta.class}` : ''] : [])]
-        .filter(Boolean)
-        .join(' ') || undefined,
+      className:
+        [meta.class, ...(isOutcomeField(meta) ? ['cube-outcome-cell', meta.class ? `cube-outcome-${meta.class}` : ''] : [])]
+          .filter(Boolean)
+          .join(' ') || undefined,
       // 列设置固定列（C-04）：固定左侧/右侧，固定列背景由表格样式保证
       fixed: fixedFields?.[meta.name.toLowerCase()],
-      // 宽度约束：
-      // - 列宽区间（SPA-21s）：最小/上限像素 + 超长省略，配合 auto 布局按内容在区间内撑开；
+      // 宽度约束（SPA-21s）：
+      // - 声明区间的列同时设置 style.width（下限）与 min/max：auto 布局下 style.width 作为首选宽度，
+      //   内容短时不会缩到下限以下，长内容到上限后省略，悬浮由 ellipsis 显示全文；
       // - 最大宽度（对齐 MVC ListField.MaxWidth）：字符宽度截断。
       onCell: () =>
         widthRange
-          ? { style: { minWidth: widthRange.min, maxWidth: widthRange.max, overflow: 'hidden', textOverflow: 'ellipsis' } }
+          ? {
+              style: {
+                width: widthRange.min,
+                minWidth: widthRange.min,
+                maxWidth: widthRange.max,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              },
+            }
           : meta.maxWidth
             ? { style: { maxWidth: meta.maxWidth } }
             : {},
