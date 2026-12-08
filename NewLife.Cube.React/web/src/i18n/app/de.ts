@@ -911,5 +911,11 @@ export default {
   "表达式": "Ausdruck",
   "六段 Cron：秒 分 时 日 月 周": "6-Feld-Cron: Sek Min Std Tag Monat Woche",
   "Cron 表达式需要六段：秒 分 时 日 月 周（当前 {{count}} 段）": "Ein Cron-Ausdruck braucht 6 Felder: Sek Min Std Tag Monat Woche (aktuell {{count}})",
+  "通过": "Bestanden",
+  "未通过": "Nicht bestanden",
+  "有效": "Gültig",
+  "当前账号是租户管理员，「全部/只读/清空」只改动你拥有的权限位，系统管理员授予的其它权限位保持原样。": "Dieses Konto ist Mandantenadministrator: Alle / Nur Lesen / Löschen ändern nur Ihre eigenen Berechtigungen; von Systemadministratoren vergebene bleiben unverändert.",
+  "第 {{index}} 段（{{label}}）的值 {{value}} 超出范围 {{range}}": "Feld {{index}} ({{label}}) mit {{value}} liegt außerhalb von {{range}}",
+  "成员较多：当前只加载了前 {{loaded}} 条（共 {{total}} 条），请用关键字筛选缩小范围": "Viele Mitglieder: Nur die ersten {{loaded}} von {{total}} sind geladen. Filtern Sie mit einem Stichwort.",
   ...lovTranslations['de-DE'],
 };

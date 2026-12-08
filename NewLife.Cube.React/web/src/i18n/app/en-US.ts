@@ -911,5 +911,11 @@ export default {
   "表达式": "Expression",
   "六段 Cron：秒 分 时 日 月 周": "6-field cron: sec min hour day month week",
   "Cron 表达式需要六段：秒 分 时 日 月 周（当前 {{count}} 段）": "A cron expression needs 6 fields: sec min hour day month week (currently {{count}})",
+  "通过": "Passed",
+  "未通过": "Not passed",
+  "有效": "Valid",
+  "当前账号是租户管理员，「全部/只读/清空」只改动你拥有的权限位，系统管理员授予的其它权限位保持原样。": "This account is a tenant administrator: All / Read-only / Clear only change permissions you own; permissions granted by system administrators stay unchanged.",
+  "第 {{index}} 段（{{label}}）的值 {{value}} 超出范围 {{range}}": "Field {{index}} ({{label}}) value {{value}} is out of range {{range}}",
+  "成员较多：当前只加载了前 {{loaded}} 条（共 {{total}} 条），请用关键字筛选缩小范围": "Many members: only the first {{loaded}} of {{total}} are loaded. Use the keyword filter to narrow the list.",
   ...lovTranslations['en-US'],
 };
