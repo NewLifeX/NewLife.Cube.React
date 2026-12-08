@@ -32,7 +32,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- NewLife 系跟随本仓皮肤批次升级；AI/Stardust 显式引用以锁定最新预发布，避免被 Cube 传递依赖拉回旧版 -->
+    <PackageReference Include="NewLife.AI" Version="1.8.2026.1206-beta1800" />
     <PackageReference Include="NewLife.MySql" Version="1.7.2026.1201" />
+    <PackageReference Include="NewLife.Stardust" Version="3.11.2026.1204-beta1131" />
+    <PackageReference Include="NewLife.Stardust.Extensions" Version="3.11.2026.1204-beta1131" />
   </ItemGroup>
 
 </Project>
