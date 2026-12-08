@@ -133,6 +133,51 @@ interface ColumnPresentation {
   width?: number;
   align: 'left' | 'center' | 'right';
   label: string;
+  /** 列宽区间（后端 MinWidth/ColumnMaxWidth）；命中时表格切换为 auto 列宽，交给浏览器按内容在区间内撑开 */
+  widthRange?: { min: number; max: number; auto: boolean };
+}
+
+/** 布尔结论字段名（成功/失败、启用/停用等）：审计类页面据此突出结论列，取值文案见 resolveBooleanText */
+const OUTCOME_FIELD = /^(success|failed?|isok|enable|enabled|passed?|valid)$/i;
+
+/**
+ * 是否结论类布尔字段（SPA-66r：日志等审计页面把「成功/失败」做成醒目结论列）
+ *
+ * @param field 字段元数据
+ * @returns 是否结论列
+ */
+export function isOutcomeField(field: FieldMeta): boolean {
+  return field.typeName === 'Boolean' && OUTCOME_FIELD.test(field.name ?? '');
+}
+
+/**
+ * 结论字段取值 → 文案（成功/失败/是/否/启用/停用）
+ *
+ * @param value 原始值（布尔或 'true'/'false'/'1'/'0'）
+ * @returns 本地化文案
+ */
+export function resolveOutcomeText(value: unknown): string {
+  const on = value === true || value === 'true' || value === 1 || value === '1';
+  return on ? t('成功') : t('失败');
+}
+
+/**
+ * 解析列宽区间（SPA-21s）
+ *
+ * 后端 `ListField.MinWidth` / `ColumnMaxWidth` 声明的列，宽度应随内容在区间内自适应：
+ * 内容短时按最小值，长时撑到上限后省略（悬浮看全文）；未声明的列返回 undefined，保持原定宽。
+ *
+ * @param field 字段元数据
+ * @returns 列宽区间；未声明时 undefined
+ */
+export function resolveColumnWidthRange(field: FieldMeta): { min: number; max: number; auto: boolean } | undefined {
+  const min = field.minWidth && field.minWidth > 0 ? field.minWidth : undefined;
+  const max = field.columnMaxWidth && field.columnMaxWidth > 0 ? field.columnMaxWidth : undefined;
+  if (!min && !max) return undefined;
+  const lower = min ?? max ?? 0;
+  const upper = max ?? min ?? 0;
+  // 区间相等即等价固定宽度，无需 auto 布局
+  return { min: Math.min(lower, upper), max: Math.max(lower, upper), auto: lower !== upper };
 }
 
 /** 解析字段的列呈现信息（列宽规范 §7.5、对齐规则 §7.4） */
@@ -175,7 +220,11 @@ function resolveColumnPresentation(field: FieldMapping): ColumnPresentation {
   // 列头：header 优先于 displayName；headerTitle 以悬浮提示呈现
   const label = meta.header || meta.displayName || meta.name;
 
-  return { meta, control, width, align, label };
+  // 列宽区间（SPA-21s）：声明区间的列切换到 auto 列宽，按内容在最小/最大之间撑开
+  const widthRange = resolveColumnWidthRange(meta);
+  if (widthRange) width = widthRange.auto ? undefined : widthRange.min;
+
+  return { meta, control, width, align, label, widthRange };
 }
 
 /**
@@ -393,6 +442,14 @@ function CellRenderer({
           />
         );
       }
+      // 结论列（成功/失败）：醒目着色便于审计扫读；启用列保持「是/否」标签
+      if (isOutcomeField(meta) && !/^enable/i.test(meta.name)) {
+        return (
+          <Tag color={isEnabledValue(raw) ? 'success' : 'error'} data-testid="cube-outcome">
+            {resolveOutcomeText(raw)}
+          </Tag>
+        );
+      }
       return <Tag color={isEnabledValue(raw) ? 'success' : 'default'}>{isEnabledValue(raw) ? t('是') : t('否')}</Tag>;
     case 'date': {
       // 纯日期字段（ItemType=date 或字段名以 Date/day 结尾）只显示日期，其余显示完整时间
@@ -549,7 +606,10 @@ export default function TableContent({
 }: TableContentProps) {
   // 表头与统计行共用同一套列呈现信息，保证统计值严格对齐到对应列
   const presentations = fields.map(resolveColumnPresentation);
-  const columns: ColumnsType<Record<string, unknown>> = presentations.map(({ meta, width, align, label }, i) => {
+  // 存在列宽区间的列时切到 auto 表格布局：固定布局会把 width 当成硬约束，内容无法按区间撑开
+  const hasWidthRange = presentations.some((p) => !!p.widthRange?.auto);
+  const tableLayout = hasWidthRange ? 'auto' : undefined;
+  const columns: ColumnsType<Record<string, unknown>> = presentations.map(({ meta, width, align, label, widthRange }, i) => {
     const field = fields[i];
     // 行内跳转：仅对未自带链接的字段生效，避免 <a> 嵌套交互元素
     const activatable =
@@ -563,11 +623,20 @@ export default function TableContent({
       key: meta.name,
       width,
       align,
-      className: meta.class,
+      className: [meta.class, ...(isOutcomeField(meta) ? ['cube-outcome-cell', meta.class ? `cube-outcome-${meta.class}` : ''] : [])]
+        .filter(Boolean)
+        .join(' ') || undefined,
       // 列设置固定列（C-04）：固定左侧/右侧，固定列背景由表格样式保证
       fixed: fixedFields?.[meta.name.toLowerCase()],
-      // 最大宽度：超长文本截断到指定字符宽度（对齐 MVC ListField.MaxWidth）
-      onCell: () => (meta.maxWidth ? { style: { maxWidth: meta.maxWidth } } : {}),
+      // 宽度约束：
+      // - 列宽区间（SPA-21s）：最小/上限像素 + 超长省略，配合 auto 布局按内容在区间内撑开；
+      // - 最大宽度（对齐 MVC ListField.MaxWidth）：字符宽度截断。
+      onCell: () =>
+        widthRange
+          ? { style: { minWidth: widthRange.min, maxWidth: widthRange.max, overflow: 'hidden', textOverflow: 'ellipsis' } }
+          : meta.maxWidth
+            ? { style: { maxWidth: meta.maxWidth } }
+            : {},
       // 主键列同样可排序（自增 Id 常用：新数据 Id 更大）；不省略，雪花 ID 按内容自适应列宽。
       // 虚拟字段（头像/快捷链接等 AddListField 列）没有实体字段，后端无法按它排序
       ellipsis: meta.primaryKey ? false : true,
@@ -767,6 +836,8 @@ export default function TableContent({
       loading={loading}
       size="medium"
       scroll={{ x: 'max-content' }}
+      // 列宽区间（SPA-21s）：有声明区间的列时切 auto 布局，未声明的列仍按 width 定宽
+      tableLayout={tableLayout}
       rowClassName={rowClassName ? (row, index) => rowClassName(row, index) : undefined}
       // 有统计行时启用 antd sticky：表头随内容区滚动固定，统计行固定在表格底部（不随行滚动）
       sticky={hasStatData}

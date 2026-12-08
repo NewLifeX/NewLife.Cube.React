@@ -46,6 +46,20 @@
   border-bottom-color: var(--cube-border-soft);
 }
 
+/* 审计结论列（SPA-66r）：成功/失败是扫读第一落点，标签加粗并略放大 */
+.cube-outcome-cell .ant-tag {
+  font-weight: 600;
+  min-width: 48px;
+  text-align: center;
+}
+
+/* Cron 编辑器（SPA-34r）：六段分栏在窄屏退化为两列，避免输入框被挤到无法阅读 */
+@media (max-width: 720px) {
+  .cube-cron-segments {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
 .cube-search-panel {
   margin-bottom: 10px;
   padding: 10px 16px;
