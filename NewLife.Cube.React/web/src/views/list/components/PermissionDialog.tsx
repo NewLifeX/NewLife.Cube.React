@@ -8,16 +8,22 @@
  *
  * SPA-49r：弹窗顶部提供「全部权限 / 只读权限 / 清空权限」整菜单快捷操作；
  * 后端返回 `restricted=true`（租户管理员）时只能改动自己拥有的权限位，并给出说明。
+ *
+ * 受限模式的判定口径（实测后端）：响应里没有 `owned`，可授予集合就是预过滤后的 `flags`；
+ * 快捷操作一律以当前 `grantedMap` 为基线合并，**绝不整体替换为空**，否则会把
+ * 系统管理员授予的权限位一并清掉。
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, App, Button, Checkbox, Modal, Space, Table, Tooltip, Typography } from 'antd';
+import { Alert, App, Button, Checkbox, Modal, Space, Table, Typography } from 'antd';
 import { api } from '@/api';
 import { t } from '@/i18n';
 import {
+  PERMISSION_ALL,
+  applyRestrictedGrant,
   buildQuickGranted,
   collectSubtreeIds,
-  editableFlags,
   flattenPermissionTree,
+  isRestrictedFlag,
   serializePermissions,
   type PermissionNode,
   type QuickMode,
@@ -46,23 +52,26 @@ export default function PermissionDialog({ open, roleId, roleName, onClose, onSa
   useEffect(() => {
     if (!open || !roleId) return;
     setLoading(true);
+    // 换角色时先清空上一角色的树与勾选，避免半秒内看到旧数据或误存到新角色
+    setTree([]);
+    setGrantedMap({});
+    setRestricted(false);
     api.client
       .get('/Admin/Role/PermissionTree', { params: { roleId } })
       .then((res) => {
         // api.client 为原始 axios（不解包），后端返回 { code, data: { role, restricted, tree } }
-        const body = res.data as { data?: { tree?: PermissionNode[]; restricted?: boolean } };
+        // 实测：restricted 是 JSON 布尔；tree 节点只有 id/name/displayName/flags/granted/children（没有 owned）
+        const body = res.data as { data?: { tree?: PermissionNode[]; restricted?: unknown } };
         const data = body?.data?.tree ?? [];
         setTree(data);
-        setRestricted(body?.data?.restricted === true);
+        setRestricted(isRestrictedFlag(body?.data?.restricted));
         // 扁平化收集已授权位；展开键保持空（默认折叠仅显示一级菜单）。
-        // 受限模式只保留自己拥有的权限位，避免越权位被带到保存串里
+        // ⚠️ 受限模式也必须保留完整 granted：保存会被后端按「只改自己拥有的位」处理，
+        // 前端一旦提前裁剪，会把系统管理员授予的位从保存串里丢掉（下次保存即被清除）。
         const map: Record<number, number> = {};
-        const restrict = body?.data?.restricted === true;
         const walk = (nodes: PermissionNode[]) => {
           for (const n of nodes) {
-            const owned = restrict ? (n.owned ?? 0) : -1;
-            const granted = restrict ? (n.granted ?? 0) & (owned | 0) : (n.granted ?? 0);
-            if (granted) map[n.id] = granted;
+            if (n.granted) map[n.id] = n.granted;
             if (n.children?.length) walk(n.children);
           }
         };
@@ -87,47 +96,62 @@ export default function PermissionDialog({ open, roleId, roleName, onClose, onSa
     });
   };
 
+  /**
+   * 将一次快捷操作的「目标授权位」应用到一个菜单条目
+   *
+   * 统一口径：受限模式只改 flags 内的位，flags 外的位原样保留；非受限模式整体覆盖。
+   *
+   * @param current 当前已授权位
+   * @param target 目标位（受限模式已按基线合并）
+   * @param emptyAsDelete 目标为 0 时是否删除条目
+   * @returns 新授权位（0 表示删除）
+   */
+  const mergeEntry = (current: number, target: number, emptyAsDelete: boolean): number => {
+    if (restricted) return target;
+    return emptyAsDelete && !target ? 0 : target;
+  };
+
   /** 快捷设置：只读=查看(1)、全部=全部权限位(0xFFFFFFFF)、无权限=0。父级级联到当前+所有子孙，叶子仅自身 */
   const handleQuick = (row: PermissionNode, mode: QuickMode) => {
-    const granted = buildQuickGranted(tree, row.id, mode, restricted);
-    const ids = Object.keys(granted).map(Number);
     setGrantedMap((prev) => {
       const copy = { ...prev };
-      if (mode === 'none') {
-        // 清空只作用于当前菜单子树；受限模式下同样只清自己拥有的位（非自有位本就不在字典里）
-        for (const id of collectSubtreeIds(tree, row.id)) delete copy[id];
-      } else {
-        Object.assign(copy, granted);
+      const granted = buildQuickGranted(tree, row.id, mode, restricted, prev);
+      for (const id of collectSubtreeIds(tree, row.id)) {
+        // 未出现在结果里 = 该菜单无可授予位（受限）或非受限清空 → 保持原值/删除
+        const target = granted[id] ?? (restricted ? (prev[id] ?? 0) : 0);
+        const next = mergeEntry(prev[id] ?? 0, target, mode === 'none');
+        if (next) copy[id] = next;
+        else delete copy[id];
       }
       return copy;
     });
-    // 受限模式下「全部/只读」可能因没有对应权限位而什么都不做，给出明确提示而不是静默
-    if (restricted && mode !== 'none' && ids.length === 0) message.info(t('受限模式下没有可授予的权限位'));
   };
 
   /**
    * 整菜单快捷操作（SPA-49r）：对全部菜单做「全部权限 / 只读权限 / 清空权限」
    *
+   * 受限模式以现有 grantedMap 为基线逐菜单合并，绝不清空整体——
+   * flags 之外的位（系统管理员授予的）必须原样保留。
+   *
    * @param mode 快捷模式
    */
   const handleGlobal = (mode: QuickMode) => {
-    const nodes = flattenPermissionTree(tree);
-    if (mode === 'none') {
-      setGrantedMap({});
-      return;
-    }
-    const next: Record<number, number> = {};
-    for (const node of nodes) {
-      if (mode === 'all') {
-        const owned = restricted ? (node.owned ?? 0) : 0xffffffff;
-        if (owned) next[node.id] = owned;
-        continue;
+    setGrantedMap((prev) => {
+      const next: Record<number, number> = { ...prev };
+      for (const node of flattenPermissionTree(tree)) {
+        const current = prev[node.id] ?? 0;
+        if (restricted) {
+          const merged = applyRestrictedGrant(node, current, mode);
+          if (merged) next[node.id] = merged;
+          else delete next[node.id];
+          continue;
+        }
+        if (mode === 'all') next[node.id] = PERMISSION_ALL;
+        else if (mode === 'readonly') next[node.id] = 1;
+        else delete next[node.id];
       }
-      // 只读：仅在该菜单支持「查看」时授予查看位
-      const flags = editableFlags(node, restricted);
-      if (flags.includes(1) || (!restricted && (node.flags ?? []).length === 0)) next[node.id] = 1;
-    }
-    setGrantedMap(next);
+      return next;
+    });
   };
 
   const handleSave = async () => {
@@ -159,31 +183,20 @@ export default function PermissionDialog({ open, roleId, roleName, onClose, onSa
       // 父级行（含子菜单）：仅提供级联快捷，避免表单拉长
       if (row.children?.length) return quick;
       if (!row.flags?.length) return <span className="cube-perm-na">-</span>;
-      const editable = editableFlags(row, restricted);
+      // 受限模式后端已把 flags 预过滤成「当前用户拥有的位」，这些位全部可勾选；
+      // 不再需要（也不能）用不存在的 owned 做二次禁用，否则所有复选框都会变灰。
       return (
         <Space size={12} wrap>
           <Space size={8}>
-            {row.flags.map((f) => {
-              // 受限模式：非自有权限位禁用并说明原因，避免用户勾了却保存不进去
-              const locked = restricted && !editable.includes(f.value);
-              const box = (
-                <Checkbox
-                  key={f.value}
-                  checked={((grantedMap[row.id] ?? 0) & f.value) === f.value}
-                  disabled={locked}
-                  onChange={() => toggle(row.id, f.value)}
-                >
-                  {f.name}
-                </Checkbox>
-              );
-              return locked ? (
-                <Tooltip key={f.value} title={t('租户管理员只能授予自己拥有的权限')}>
-                  <span>{box}</span>
-                </Tooltip>
-              ) : (
-                box
-              );
-            })}
+            {row.flags.map((f) => (
+              <Checkbox
+                key={f.value}
+                checked={((grantedMap[row.id] ?? 0) & f.value) === f.value}
+                onChange={() => toggle(row.id, f.value)}
+              >
+                {f.name}
+              </Checkbox>
+            ))}
           </Space>
           {quick}
         </Space>
@@ -222,9 +235,10 @@ export default function PermissionDialog({ open, roleId, roleName, onClose, onSa
       cancelText={t('取消')}
       destroyOnHidden
     >
-      {/* 整菜单快捷操作（SPA-49r）：全部 / 只读 / 清空一次到位，不必逐行勾选 */}
+      {/* 整菜单快捷操作（SPA-49r）：全部 / 只读 / 清空一次到位，不必逐行勾选。
+          受限模式下三项都可用，但只会作用于自己拥有的权限位（以现有授权为基线合并）。 */}
       <Space size={8} wrap style={{ marginBottom: 12 }}>
-        <Button size="small" disabled={restricted} onClick={() => handleGlobal('all')} data-testid="perm-grant-all">
+        <Button size="small" onClick={() => handleGlobal('all')} data-testid="perm-grant-all">
           {t('全部权限')}
         </Button>
         <Button size="small" onClick={() => handleGlobal('readonly')} data-testid="perm-grant-read">
@@ -241,7 +255,7 @@ export default function PermissionDialog({ open, roleId, roleName, onClose, onSa
           style={{ marginBottom: 12 }}
           data-testid="perm-restricted"
           title={t('受限模式：只能授予自己拥有的权限位')}
-          description={t('当前账号是租户管理员，系统管理员授予的其它权限位会保持原样。')}
+          description={t('当前账号是租户管理员，「全部/只读/清空」只改动你拥有的权限位，系统管理员授予的其它权限位保持原样。')}
         />
       )}
       <Table<PermissionNode>
