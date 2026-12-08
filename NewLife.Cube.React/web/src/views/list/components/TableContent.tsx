@@ -4,8 +4,8 @@
  * 每列按 resolveListControl 解析渲染类型：
  * 链接(resolveUrl)/布尔标签/日期/数值/图片缩略图/颜色色块/图标/LOV 翻译/JSON 摘要等。
  */
-import { useMemo } from 'react';
-import { Table, Tag, Tooltip, Button, Popconfirm } from 'antd';
+import { useMemo, useState } from 'react';
+import { App, Table, Tag, Tooltip, Button, Popconfirm, Switch } from 'antd';
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
 import type { FieldMapping } from '@newlifex/cube';
 import { resolveListControl, isDateOnlyField } from '@/utils/fieldControl';
@@ -26,6 +26,8 @@ import {
   parseDecimalScale,
 } from '@/utils/numberFormat';
 import { buildTreeRows } from '../utils/treeData';
+import { api } from '@/api';
+import { isEnableField, isEnabledValue } from '../utils/enableStatus';
 import LovCell from '@/components/field/LovCell';
 import { t } from '@/i18n';
 
@@ -89,6 +91,12 @@ export interface TableContentProps {
   onActivate?: (field: string, row: Record<string, unknown>, event: React.MouseEvent | React.KeyboardEvent) => void;
   /** 页面扩展追加的自定义列（META-6），渲染在元数据列之后、操作列之前 */
   extraColumns?: ColumnsType<Record<string, unknown>>;
+  /** 页面是否只读（只读控制器：Enable 开关退化为只读） */
+  readOnly?: boolean;
+  /** 实体路径前缀，用于 Enable 开关 `PUT {type}/{id}`；缺省时开关禁用 */
+  type?: string;
+  /** Enable 开关切换成功后的刷新回调（由页面提供，刷新列表） */
+  onToggled?: () => void;
   /** 统计行数据（后端 page.stat 返回的实体字段值），按列对齐渲染在表格底部并冻结 */
   statData?: Record<string, unknown> | null;
   /** 固定列（字段名小写 → left/right），来自列设置 */
@@ -265,17 +273,98 @@ function resolveLinkText(
   return meta.header || meta.displayName || meta.name;
 }
 
+/** 读取行主键：优先表头声明的主键字段，其次 Id/id/ID */
+function resolveRowId(row: Record<string, unknown>, pkField?: string): unknown {
+  const names = ['Id', 'id', 'ID'];
+  if (pkField && !names.some((n) => n.toLowerCase() === pkField.toLowerCase())) names.unshift(pkField);
+  for (const name of names) {
+    const v = getValueByKey(row, name);
+    if (v !== undefined && v !== null && v !== '') return v;
+  }
+  return undefined;
+}
+
+/**
+ * Enable 字段的内行开关
+ *
+ * 只提交 `{ 主键: 主键值, Enable: next }` 到 `PUT {type}/{id}`，避免整行回写覆盖其它字段；
+ * 成功后回调刷新列表，失败保留原状态并提示。
+ */
+function EnableSwitch({
+  field,
+  row,
+  type,
+  pkField,
+  disabled,
+  onToggled,
+}: {
+  field: string;
+  row: Record<string, unknown>;
+  type?: string;
+  pkField?: string;
+  disabled?: boolean;
+  onToggled?: () => void;
+}) {
+  const { message } = App.useApp();
+  const [pending, setPending] = useState(false);
+  // 请求期间锁定状态，成功后由列表刷新带出真实值
+  const [optimistic, setOptimistic] = useState<boolean | undefined>(undefined);
+  const checked = optimistic ?? isEnabledValue(getValueByKey(row, field));
+
+  const toggle = async (next: boolean) => {
+    const data: Record<string, unknown> = { [field]: next };
+    const pkName = pkField || 'Id';
+    const id = resolveRowId(row, pkName);
+    if (!type || id === undefined) {
+      message.error(t('操作失败'));
+      return;
+    }
+    data[pkName] = id;
+    setOptimistic(next);
+    setPending(true);
+    try {
+      await api.page.update(type, data, id as number | string);
+      onToggled?.();
+    } catch {
+      setOptimistic(undefined);
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <Switch
+      size="small"
+      checked={checked}
+      disabled={disabled}
+      loading={pending}
+      onClick={(_: unknown, e: React.MouseEvent | React.KeyboardEvent) => e.stopPropagation()}
+      onChange={(next) => void toggle(next)}
+    />
+  );
+}
+
 /** 渲染单元格 */
 function CellRenderer({
   field,
   row,
   pageQuery,
   onDataAction,
+  type,
+  pkField,
+  canEdit,
+  readOnly,
+  onToggled,
 }: {
   field: FieldMapping;
   row: Record<string, unknown>;
   pageQuery?: Record<string, unknown>;
   onDataAction?: (url: string) => void;
+  type?: string;
+  pkField?: string;
+  canEdit?: boolean;
+  readOnly?: boolean;
+  onToggled?: () => void;
 }) {
   const meta = toFieldMeta(field.field);
   const control = resolveListControl(meta);
@@ -291,7 +380,20 @@ function CellRenderer({
 
   switch (control) {
     case 'boolean':
-      return <Tag color={raw === true || raw === 'true' || raw === 1 ? 'success' : 'default'}>{raw === true || raw === 'true' || raw === 1 ? t('是') : t('否')}</Tag>;
+      // 布尔 Enable 列渲染为行内开关；只读页面/无修改权限时禁用，其它布尔字段保持标签展示
+      if (isEnableField(field)) {
+        return (
+          <EnableSwitch
+            field={meta.name}
+            row={row}
+            type={type}
+            pkField={pkField}
+            disabled={readOnly || !canEdit}
+            onToggled={onToggled}
+          />
+        );
+      }
+      return <Tag color={isEnabledValue(raw) ? 'success' : 'default'}>{isEnabledValue(raw) ? t('是') : t('否')}</Tag>;
     case 'date': {
       // 纯日期字段（ItemType=date 或字段名以 Date/day 结尾）只显示日期，其余显示完整时间
       const dateOnly = isDateOnlyField(meta);
@@ -441,6 +543,9 @@ export default function TableContent({
   rowClassName,
   emptyText,
   onChange,
+  type,
+  readOnly = false,
+  onToggled,
 }: TableContentProps) {
   // 表头与统计行共用同一套列呈现信息，保证统计值严格对齐到对应列
   const presentations = fields.map(resolveColumnPresentation);
@@ -470,7 +575,19 @@ export default function TableContent({
       // 排序箭头仅当前排序列显示（受控）：其余列 sortOrder 置 null 复位，配合 CSS 隐藏默认箭头
       sortOrder: meta.name === sortField ? (sortDesc ? 'descend' : 'ascend') : null,
       render: (_: unknown, row: Record<string, unknown>) => {
-        const content = <CellRenderer field={field} row={row} pageQuery={pageQuery} onDataAction={onDataAction} />;
+        const content = (
+          <CellRenderer
+            field={field}
+            row={row}
+            pageQuery={pageQuery}
+            onDataAction={onDataAction}
+            type={type}
+            pkField={pkFieldName}
+            canEdit={canEdit}
+            readOnly={readOnly}
+            onToggled={onToggled}
+          />
+        );
         if (!activatable) return content;
 
         return (
@@ -639,7 +756,8 @@ export default function TableContent({
     );
   }
 
-  const pkName = presentations.find((p) => p.meta.primaryKey)?.meta.name;
+  const pkFieldName = useMemo(() => presentations.find((p) => p.meta.primaryKey)?.meta.name, [presentations]);
+  const pkName = pkFieldName;
 
   return (
     <Table<Record<string, unknown>>

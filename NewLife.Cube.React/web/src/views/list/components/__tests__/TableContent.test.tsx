@@ -4,11 +4,22 @@
  * 覆盖：操作列宽度按可用操作数自适应（仅查看收窄 / 多操作撑开）、
  * 表头排序箭头受控显示（仅排序列带 ant-table-column-sort）、点击表头触发 onSortChange。
  */
-import { describe, expect, it, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { App } from 'antd';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import TableContent, { resolveTextAlign } from '../TableContent';
 import { clearFieldRenderers, registerFieldRenderer } from '@/rendering/fieldRenderers';
 import type { FieldMapping } from '@newlifex/cube';
+
+const update = vi.fn();
+
+vi.mock('@/api', () => ({
+  api: {
+    page: {
+      update: (...args: unknown[]) => update(...args),
+    },
+  },
+}));
 
 /** 构造列表字段（widget 固定 text，按字段元数据驱动渲染） */
 function textField(name: string, displayName: string): FieldMapping {
@@ -577,5 +588,60 @@ describe('TableContent 统计行（LIST-5）', () => {
   it('无 statData 时不渲染合计行', () => {
     const { container } = render(<TableContent fields={statFields} data={[]} selectable={false} />);
     expect(container.querySelector('.cube-stat-row')).toBeNull();
+  });
+});
+
+describe('TableContent Enable 行内开关', () => {
+  const enableFields: FieldMapping[] = [
+    { widget: 'text', field: { name: 'Id', typeName: 'Int32', displayName: '编号', primaryKey: true } },
+    { widget: 'text', field: { name: 'Name', typeName: 'String', displayName: '名称' } },
+    { widget: 'switch', field: { name: 'Enable', typeName: 'Boolean', displayName: '启用' } },
+    { widget: 'switch', field: { name: 'Locked', typeName: 'Boolean', displayName: '锁定' } },
+  ];
+  const enableRows = [{ Id: 7, Name: 'u1', Enable: true, Locked: false }];
+
+  beforeEach(() => {
+    update.mockReset().mockResolvedValue({ data: { code: 0, message: 'ok' } });
+  });
+
+  it('Enable 列渲染开关，点击只提交主键 + Enable 并刷新', async () => {
+    const onToggled = vi.fn();
+    render(
+      <App>
+        <TableContent
+          fields={enableFields}
+          data={enableRows}
+          type="/Admin/User"
+          canEdit
+          selectable={false}
+          onToggled={onToggled}
+        />
+      </App>,
+    );
+    const switches = document.querySelectorAll('.ant-switch');
+    expect(switches).toHaveLength(1); // 仅 Enable 列是开关，其它布尔列仍为标签
+
+    fireEvent.click(switches[0]);
+    await waitFor(() => expect(update).toHaveBeenCalled());
+    expect(update.mock.calls[0].slice(0, 2)).toEqual(['/Admin/User', { Id: 7, Enable: false }]);
+    expect(String(update.mock.calls[0][2])).toBe('7');
+    await waitFor(() => expect(onToggled).toHaveBeenCalled());
+  });
+
+  it('只读或无修改权限时 Enable 开关禁用', () => {
+    const { container, rerender } = render(
+      <App>
+        <TableContent fields={enableFields} data={enableRows} type="/Admin/User" canEdit readOnly selectable={false} />
+      </App>,
+    );
+    expect(container.querySelector('.ant-switch')).toHaveClass('ant-switch-disabled');
+
+    rerender(
+      <App>
+        <TableContent fields={enableFields} data={enableRows} type="/Admin/User" canEdit={false} selectable={false} />
+      </App>,
+    );
+    expect(container.querySelector('.ant-switch')).toHaveClass('ant-switch-disabled');
+    expect(update).not.toHaveBeenCalled();
   });
 });

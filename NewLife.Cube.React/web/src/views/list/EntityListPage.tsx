@@ -30,6 +30,7 @@ import { usePageStore } from '@/hooks/usePageStore';
 import SearchBar from './components/SearchBar';
 import Toolbar, { type ListViewMode } from './components/Toolbar';
 import BatchBar from './components/BatchBar';
+import { findEnableField } from './utils/enableStatus';
 import TableContent from './components/TableContent';
 import ColumnSetting, { filterVisibleFields } from './components/ColumnSetting';
 import { applyColumnPrefs, fixedColumnMap, loadColumnPrefs, type ColumnPrefs } from './utils/columnPrefs';
@@ -154,6 +155,9 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
     });
     return hit ? toFieldMeta(hit.field).name : undefined;
   }, [listFields]);
+
+  // 启用状态字段（行内开关与批量启停共用）：仅布尔 Enable 字段可操作
+  const enableField = useMemo(() => findEnableField(listFields), [listFields]);
 
   // 树形列表父字段（LIST-17）：preset.treeBy 显式指定（false 关闭），否则按 ParentId 等命名自动识别
   const treeField = useMemo(() => {
@@ -900,7 +904,9 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
         <BatchBar
           count={selectedKeys.length}
           type={type}
+          hasEnable={!!enableField}
           canEdit={canEdit}
+          readOnly={!!pageSetting?.isReadOnly}
           canDelete={canDelete}
           selectedKeys={selectedKeys}
           onClear={() => setSelectedKeys([])}
@@ -942,6 +948,9 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
             softDeleteField={softDeleteField}
             selectable={enableSelect}
             pageQuery={searchParams}
+            type={type}
+            readOnly={!!pageSetting?.isReadOnly}
+            onToggled={() => void refresh()}
             activateFields={extension?.rowLink?.fields}
             activateTitle={extension?.rowLink?.title}
             onActivate={(_field, row, event) => openRowLink(row, event)}
