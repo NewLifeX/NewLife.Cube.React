@@ -14,6 +14,14 @@ import { Select, Typography } from 'antd';
 import { api } from '@/api';
 import { searchUsers } from '@/api/userSearch';
 import { getFieldValue } from '@/utils/caseInsensitive';
+import {
+  MAP_SEARCH_LIMIT,
+  mapProviderParams,
+  mapProviderPath,
+  normalizeMapOptions,
+  toMapKey,
+  isUserProvider as isUserProviderShared,
+} from '@newlifex/cube';
 import { t } from '@/i18n';
 import type { MapProviderMeta } from '@/types/field';
 
@@ -43,7 +51,8 @@ export interface MapSelectProps {
  * @returns 是否用户实体
  */
 export function isUserProvider(provider: MapProviderMeta): boolean {
-  return (provider.entity ?? '').trim().toLowerCase() === 'user';
+  // 判定已上收到 @newlifex/cube
+  return isUserProviderShared(provider as never);
 }
 
 /**
@@ -53,7 +62,8 @@ export function isUserProvider(provider: MapProviderMeta): boolean {
  * @returns 相对接口路径（不含 /api 前缀，由 api.client 统一拼接）
  */
 export function resolveProviderPath(provider: MapProviderMeta): string {
-  return `/Admin/${(provider.entity ?? '').trim()}`;
+  // 区域按后端下发的 area 决定；api.client 会统一拼 /api 前缀，这里去掉它
+  return mapProviderPath(provider as never).replace(/^\/api/, '');
 }
 
 /**
@@ -97,6 +107,10 @@ export function readProviderLabel(provider: MapProviderMeta, row: unknown, key: 
  * @returns 候选；无有效键时 null
  */
 export function toMapOption(provider: MapProviderMeta, row: unknown): MapOption | null {
+  // 键与显示字段的归一走共享包；本皮肤额外认 UserName 作为显示字段兜底
+  const one = normalizeMapOptions(provider as never, [row])[0];
+  if (one) return { value: one.value, label: one.label };
+
   const key = readProviderKey(provider, row);
   if (key === null) return null;
   return { value: key, label: readProviderLabel(provider, row, key) };
@@ -109,11 +123,7 @@ export function toMapOption(provider: MapProviderMeta, row: unknown): MapOption 
  * @returns 数字或字符串；清空时 undefined
  */
 export function normalizeMapValue(value: unknown): number | string | undefined {
-  if (value === undefined || value === null || value === '') return undefined;
-  const text = String(value).trim();
-  if (!text) return undefined;
-  const num = Number(text);
-  return Number.isFinite(num) && `${num}` === text ? num : (value as string);
+  return toMapKey(value);
 }
 
 /** 取响应数据数组（后端返回 {code,data:[...]} 或裸数组） */
@@ -145,7 +155,8 @@ export default function MapSelect({ provider, value, onChange, placeholder, disa
         rows = await searchUsers(keyword);
       } else {
         const res = await api.client.get(resolveProviderPath(provider), {
-          params: { q: keyword || undefined, pageSize: limit, pageIndex: 1 },
+          // 关键字统一用 key（实测 q=xxx 在多数实体上得 0 行）
+          params: { ...mapProviderParams(provider as never, keyword), pageSize: limit || MAP_SEARCH_LIMIT, pageIndex: 1 },
         });
         rows = unwrapRows(res);
       }
