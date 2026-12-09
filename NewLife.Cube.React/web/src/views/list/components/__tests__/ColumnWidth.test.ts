@@ -29,9 +29,9 @@ describe('列宽区间（SPA-21s）', () => {
     });
   });
 
-  it('只声明一侧时另一侧跟随，未声明的列返回 undefined（保持原定宽）', () => {
-    expect(resolveColumnWidthRange(meta({ columnMaxWidth: 180 }))).toEqual({ min: 180, max: 180, auto: false });
-    expect(resolveColumnWidthRange(meta({ minWidth: 90 }))).toEqual({ min: 90, max: 90, auto: false });
+  it('只声明一侧时另一侧按默认上下限补齐，未声明的列返回 undefined（保持原定宽）', () => {
+    expect(resolveColumnWidthRange(meta({ columnMaxWidth: 180 }))).toEqual({ min: 120, max: 180, auto: true });
+    expect(resolveColumnWidthRange(meta({ minWidth: 90 }))).toEqual({ min: 90, max: 420, auto: true });
     expect(resolveColumnWidthRange(meta({}))).toBeUndefined();
   });
 

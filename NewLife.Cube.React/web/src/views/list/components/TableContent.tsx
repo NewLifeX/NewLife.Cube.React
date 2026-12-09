@@ -8,6 +8,7 @@ import { useMemo, useState } from 'react';
 import { App, Table, Tag, Tooltip, Button, Popconfirm, Switch } from 'antd';
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
 import type { FieldMapping } from '@newlifex/cube';
+import { resolveWidthRange } from '@newlifex/cube';
 import { resolveListControl, isDateOnlyField } from '@/utils/fieldControl';
 import { toFieldMeta, type FieldMeta, type ListControlType } from '@/types/field';
 import { getFieldRenderer } from '@/rendering/fieldRenderers';
@@ -202,22 +203,18 @@ export function resolveOutcomeText(value: unknown, kind: OutcomeKind = 'result')
 }
 
 /**
- * 解析列宽区间（SPA-21s）
+ * 列表列宽区间（SPA-21s）。
  *
- * 后端 `ListField.MinWidth` / `ColumnMaxWidth` 声明的列，宽度应随内容在区间内自适应：
- * 内容短时按最小值，长时撑到上限后省略（悬浮看全文）；未声明的列返回 undefined，保持原定宽。
+ * 区间归一已上收到 `@newlifex/cube`：单端补齐默认上下限、写反自动交换；
+ * 区间相等即等价固定宽度，无需 auto 布局。
  *
  * @param field 字段元数据
  * @returns 列宽区间；未声明时 undefined
  */
 export function resolveColumnWidthRange(field: FieldMeta): { min: number; max: number; auto: boolean } | undefined {
-  const min = field.minWidth && field.minWidth > 0 ? field.minWidth : undefined;
-  const max = field.columnMaxWidth && field.columnMaxWidth > 0 ? field.columnMaxWidth : undefined;
-  if (!min && !max) return undefined;
-  const lower = min ?? max ?? 0;
-  const upper = max ?? min ?? 0;
-  // 区间相等即等价固定宽度，无需 auto 布局
-  return { min: Math.min(lower, upper), max: Math.max(lower, upper), auto: lower !== upper };
+  const range = resolveWidthRange(field as never);
+  if (!range) return undefined;
+  return { min: range.min, max: range.max, auto: !range.fixed };
 }
 
 /** 解析字段的列呈现信息（列宽规范 §7.5、对齐规则 §7.4） */
