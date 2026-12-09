@@ -160,12 +160,10 @@ export interface FieldMeta {
   dataAction?: string;
   /** 文本对齐（后端 TextAligns 枚举值或 left/center/right） */
   textAlign?: string | number;
-  /** 最大宽度（超长文本截断的字符数） */
-  maxWidth?: number;
-  /** 列最小宽度（像素，后端 ListField.MinWidth）。与 columnMaxWidth 搭配时列宽在区间内随内容撑开 */
+  /** 列最小宽度（像素，后端 ListField.MinWidth）。与 maxWidth 搭配时列宽在区间内随内容撑开 */
   minWidth?: number;
-  /** 列上限宽度（像素，后端 ListField.ColumnMaxWidth）。超出后省略并悬浮查看全文 */
-  columnMaxWidth?: number;
+  /** 列上限宽度（像素，后端 ListField.MaxWidth）。超出后由容器宽度决定省略并悬浮查看全文 */
+  maxWidth?: number;
   /** 单元格样式类 */
   class?: string;
   /** 非实体列（虚拟字段，不参与实体提交） */
@@ -257,9 +255,8 @@ export function toFieldMeta(field: DataField): FieldMeta {
     title: f.title,
     dataAction: f.dataAction,
     textAlign: f.textAlign,
-    maxWidth: f.maxWidth,
     minWidth: toPositiveInt((f as DataField & { minWidth?: unknown }).minWidth),
-    columnMaxWidth: toPositiveInt((f as DataField & { columnMaxWidth?: unknown }).columnMaxWidth),
+    maxWidth: toPositiveInt((f as DataField & { maxWidth?: unknown }).maxWidth),
     class: f.class,
     virtual: f.virtual,
     view: f.view,

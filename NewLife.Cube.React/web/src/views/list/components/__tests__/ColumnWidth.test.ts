@@ -14,7 +14,7 @@ function meta(partial: Partial<FieldMeta>): FieldMeta {
 
 describe('列宽区间（SPA-21s）', () => {
   it('声明 min/max 时返回区间并启用 auto 列宽', () => {
-    expect(resolveColumnWidthRange(meta({ minWidth: 120, columnMaxWidth: 260 }))).toEqual({
+    expect(resolveColumnWidthRange(meta({ minWidth: 120, maxWidth: 260 }))).toEqual({
       min: 120,
       max: 260,
       auto: true,
@@ -22,7 +22,7 @@ describe('列宽区间（SPA-21s）', () => {
   });
 
   it('区间相等等价固定宽度（不切 auto）', () => {
-    expect(resolveColumnWidthRange(meta({ minWidth: 100, columnMaxWidth: 100 }))).toEqual({
+    expect(resolveColumnWidthRange(meta({ minWidth: 100, maxWidth: 100 }))).toEqual({
       min: 100,
       max: 100,
       auto: false,
@@ -30,13 +30,13 @@ describe('列宽区间（SPA-21s）', () => {
   });
 
   it('只声明一侧时另一侧按默认上下限补齐，未声明的列返回 undefined（保持原定宽）', () => {
-    expect(resolveColumnWidthRange(meta({ columnMaxWidth: 180 }))).toEqual({ min: 120, max: 180, auto: true });
+    expect(resolveColumnWidthRange(meta({ maxWidth: 180 }))).toEqual({ min: 120, max: 180, auto: true });
     expect(resolveColumnWidthRange(meta({ minWidth: 90 }))).toEqual({ min: 90, max: 420, auto: true });
     expect(resolveColumnWidthRange(meta({}))).toBeUndefined();
   });
 
   it('min > max 时按数值区间纠正顺序', () => {
-    expect(resolveColumnWidthRange(meta({ minWidth: 300, columnMaxWidth: 200 }))).toEqual({
+    expect(resolveColumnWidthRange(meta({ minWidth: 300, maxWidth: 200 }))).toEqual({
       min: 200,
       max: 300,
       auto: true,

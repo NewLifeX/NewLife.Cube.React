@@ -13,11 +13,11 @@ import type { FieldMapping } from '@newlifex/cube';
 
 vi.mock('@/api', () => ({ api: { page: { update: vi.fn() } } }));
 
-/** 构造带列宽区间的文本字段（后端可能给 minWidth/columnMaxWidth 或 null） */
-function sizedField(name: string, displayName: string, minWidth?: number, columnMaxWidth?: number): FieldMapping {
+/** 构造带列宽区间的文本字段（后端可能给 minWidth/maxWidth 或 null） */
+function sizedField(name: string, displayName: string, minWidth?: number, maxWidth?: number): FieldMapping {
   return {
     widget: 'text',
-    field: { name, typeName: 'String', displayName, ...(minWidth ? { minWidth } : {}), ...(columnMaxWidth ? { columnMaxWidth } : {}) },
+    field: { name, typeName: 'String', displayName, ...(minWidth ? { minWidth } : {}), ...(maxWidth ? { maxWidth } : {}) },
   } as FieldMapping;
 }
 

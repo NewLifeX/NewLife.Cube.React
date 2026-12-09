@@ -137,7 +137,7 @@ interface ColumnPresentation {
   width?: number;
   align: 'left' | 'center' | 'right';
   label: string;
-  /** 列宽区间（后端 MinWidth/ColumnMaxWidth）；命中时表格切换为 auto 列宽，交给浏览器按内容在区间内撑开 */
+  /** 列宽区间（后端 MinWidth/MaxWidth）；命中时表格切换为 auto 列宽，交给浏览器按内容在区间内撑开 */
   widthRange?: { min: number; max: number; auto: boolean };
   /** 日志页列角色（SPA-66r）：结论列醒目、详情列给足宽度；非日志页为空 */
   auditKind?: AuditColumnKind;
