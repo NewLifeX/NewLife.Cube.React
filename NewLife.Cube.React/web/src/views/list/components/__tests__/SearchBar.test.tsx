@@ -5,7 +5,7 @@
  * 重置触发 onReset 并清空输入。
  */
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import SearchBar, { splitSearchFields } from '../SearchBar';
 import { clearFieldRenderers, registerFieldRenderer } from '@/rendering/fieldRenderers';
 import type { FieldMapping } from '@newlifex/cube';
@@ -134,6 +134,37 @@ describe('SearchBar 查询项语义（LIST-11）', () => {
     fireEvent.change(screen.getByPlaceholderText('最大值'), { target: { value: '9' } });
     fireEvent.click(screen.getByRole('button', { name: /搜\s*索/ }));
     expect(onSearch).toHaveBeenCalledWith({ dtStart: 1, dtEnd: 9 });
+  });
+
+  it('日期范围提供上一/下一周期，平移长度等于原区间', async () => {
+    const onSearch = vi.fn();
+    const fm: FieldMapping = {
+      widget: 'text',
+      // resolveSearchControl 按 ItemType=daterange 判定为日期区间控件
+      field: { name: 'CreateTime', displayName: '创建时间', typeName: 'DateTime', itemType: 'daterange' },
+    };
+    // fields 必须是稳定引用：SearchBar 在 fields 变化时会重置表单，新建数组会让回显被清掉
+    const fields = [fm];
+    const initialValues = { CreateTime: ['2026-01-01', '2026-01-07'] };
+    const { container } = render(
+      <SearchBar fields={fields} initialValues={initialValues} onSearch={onSearch} onReset={() => {}} />,
+    );
+
+    // initialValues 经 useEffect 回填，需等一帧
+    let prev: Element | null = null;
+    let next: Element | null = null;
+    await waitFor(() => {
+      prev = container.querySelector('[data-range-step="prev"]');
+      expect(prev).not.toBeNull();
+    });
+    next = container.querySelector('[data-range-step="next"]');
+    expect(next).not.toBeNull();
+
+    // 7 天区间整体前移 7 天：2026-01-01~07 → 2025-12-25~31
+    fireEvent.click(prev!);
+    fireEvent.click(screen.getByRole('button', { name: /搜\s*索/ }));
+    // dateRange 控件按字段名提交区间数组（dtStart/dtEnd 的映射在 URL 解析侧完成）
+    expect(onSearch).toHaveBeenLastCalledWith({ CreateTime: ['2025-12-25', '2025-12-31'] });
   });
 
   it('字段声明 view 时使用已注册渲染器（META-4）', () => {

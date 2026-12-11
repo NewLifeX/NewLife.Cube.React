@@ -345,6 +345,8 @@ export default {
   '系统管理后台': 'Panel de administración',
   '系统后台': 'Panel de administración',
   '租户切换成功': 'Inquilino cambiado',
+  '上一周期': 'Periodo anterior',
+  '下一周期': 'Periodo siguiente',
   '正在登录：{{name}}': 'Iniciando sesión en: {{name}}',
   '当前租户：{{name}}': 'Inquilino actual: {{name}}',
   '租户{{id}}': 'Inquilino {{id}}',

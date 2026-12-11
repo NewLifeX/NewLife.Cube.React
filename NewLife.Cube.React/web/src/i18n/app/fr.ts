@@ -345,6 +345,8 @@ export default {
   '系统管理后台': 'Console d\'administration',
   '系统后台': 'Console de gestion',
   '租户切换成功': 'Locataire changé',
+  '上一周期': 'Période précédente',
+  '下一周期': 'Période suivante',
   '正在登录：{{name}}': 'Connexion à : {{name}}',
   '当前租户：{{name}}': 'Locataire actuel : {{name}}',
   '租户{{id}}': 'Locataire {{id}}',

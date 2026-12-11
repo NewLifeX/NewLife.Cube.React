@@ -11,7 +11,7 @@
  * - 日期/日期时间范围 → formData[field] = [start, end]
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, DatePicker, InputNumber, Select, Space, TimePicker } from 'antd';
+import { Button, DatePicker, InputNumber, Select, Space, TimePicker, Tooltip } from 'antd';
 import { DownOutlined, UpOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import LovSelect from '@/components/field/LovSelect';
@@ -108,11 +108,48 @@ function SearchControl({
     case 'dateRange': {
       const range = Array.isArray(value) ? (value as [string, string]) : null;
       return (
-        <DatePicker.RangePicker
-          value={range ? [dayjs(range[0]), dayjs(range[1])] : null}
-          onChange={(dates) => onChange(dates ? [dates[0]?.format('YYYY-MM-DD'), dates[1]?.format('YYYY-MM-DD')] : undefined)}
-          style={{ width: '100%' }}
-        />
+        <Space.Compact style={{ width: '100%' }}>
+          <DatePicker.RangePicker
+            value={range ? [dayjs(range[0]), dayjs(range[1])] : null}
+            onChange={(dates) => onChange(dates ? [dates[0]?.format('YYYY-MM-DD'), dates[1]?.format('YYYY-MM-DD')] : undefined)}
+            style={{ width: '100%' }}
+          />
+          {/* 上一/下一周期：整体平移同等长度的时间窗，长周期报表不用反复手填（与 MVC 三皮肤一致）。
+              只在已选定完整区间时提供，否则平移长度无从计算 */}
+          {range?.[0] && range?.[1] && (
+            <>
+              <Tooltip title={t('上一周期')}>
+                <Button
+                  aria-label={t('上一周期')}
+                  data-range-step="prev"
+                  onClick={() => {
+                    const start = dayjs(range[0]);
+                    const end = dayjs(range[1]);
+                    // 区间长度 = 天数 + 1（含首尾两天），平移后长度保持不变
+                    const step = end.diff(start, 'day') + 1;
+                    onChange([start.subtract(step, 'day').format('YYYY-MM-DD'), end.subtract(step, 'day').format('YYYY-MM-DD')]);
+                  }}
+                >
+                  ‹
+                </Button>
+              </Tooltip>
+              <Tooltip title={t('下一周期')}>
+                <Button
+                  aria-label={t('下一周期')}
+                  data-range-step="next"
+                  onClick={() => {
+                    const start = dayjs(range[0]);
+                    const end = dayjs(range[1]);
+                    const step = end.diff(start, 'day') + 1;
+                    onChange([start.add(step, 'day').format('YYYY-MM-DD'), end.add(step, 'day').format('YYYY-MM-DD')]);
+                  }}
+                >
+                  ›
+                </Button>
+              </Tooltip>
+            </>
+          )}
+        </Space.Compact>
       );
     }
     case 'datetimeRange': {

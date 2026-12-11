@@ -345,6 +345,8 @@ export default {
   '系统管理后台': 'System admin console',
   '系统后台': 'Admin console',
   '租户切换成功': 'Tenant switched',
+  '上一周期': 'Previous period',
+  '下一周期': 'Next period',
   '正在登录：{{name}}': 'Signing in to: {{name}}',
   '当前租户：{{name}}': 'Current tenant: {{name}}',
   '租户{{id}}': 'Tenant {{id}}',
