@@ -73,8 +73,16 @@ export default function WangEditor({ value, onChange, placeholder, disabled }: W
   }, [disabled]);
 
   return (
-    <div style={{ border: '1px solid #d9d9d9', borderRadius: 6, background: '#fff', overflow: 'hidden' }}>
-      <div ref={toolbarRef} style={{ borderBottom: '1px solid #d9d9d9' }} />
+    <div
+      style={{
+        // 用主题变量而不是硬编码色值：暗色主题下写死 #fff/#d9d9d9 会留下一块白底
+        border: '1px solid var(--cube-border-soft, #d9d9d9)',
+        borderRadius: 6,
+        background: 'var(--cube-surface-bg, #fff)',
+        overflow: 'hidden',
+      }}
+    >
+      <div ref={toolbarRef} style={{ borderBottom: '1px solid var(--cube-border-soft, #d9d9d9)' }} />
       <div ref={editorRef} style={{ minHeight: 200 }} />
     </div>
   );

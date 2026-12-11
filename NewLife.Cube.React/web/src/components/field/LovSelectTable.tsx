@@ -199,8 +199,11 @@ export default function LovSelectTable({
                   width: 14,
                   height: 14,
                   borderRadius: '50%',
-                  border: '1px solid #d9d9d9',
-                  background: selectedKeys.includes(String(getValueByKey(row, vf) ?? '')) ? '#1677ff' : '#fff',
+                  // 主题变量：暗色下写死 #fff 会留下一个刺眼的白点
+                  border: '1px solid var(--cube-border-soft)',
+                  background: selectedKeys.includes(String(getValueByKey(row, vf) ?? ''))
+                    ? 'var(--cube-primary)'
+                    : 'var(--cube-surface-bg)',
                 }}
               />
             }
