@@ -76,6 +76,32 @@ describe('UserMenu 用户菜单（多租户切换器）', () => {
     expect(screen.queryByText('测试租户')).not.toBeInTheDocument();
   });
 
+  it('关闭多租户时隐藏「我的租户」入口', async () => {
+    setUserInfo({ displayName: '张三', enableTenant: false, tenantMode: 0 });
+    renderMenu();
+    openMenu();
+
+    await waitFor(() => expect(screen.getByText('安全中心')).toBeInTheDocument());
+    // 关闭多租户时该页只剩空列表，入口一并隐藏
+    expect(screen.queryByText('我的租户')).not.toBeInTheDocument();
+  });
+
+  it('开启多租户时「我的租户」入口可见', async () => {
+    setUserInfo({
+      displayName: '张三',
+      enableTenant: true,
+      tenantMode: 2,
+      tenantId: 1,
+      tenantName: '测试租户',
+      isSystemAdmin: false,
+      tenants: [{ id: 1, code: 't1', name: '测试租户' }],
+    });
+    renderMenu();
+    openMenu();
+
+    await waitFor(() => expect(screen.getByText('我的租户')).toBeInTheDocument());
+  });
+
   it('多租户开启：显示当前租户与租户列表，点击租户项调用 switchTenant 并刷新', async () => {
     setUserInfo({
       displayName: '张三',

@@ -91,6 +91,17 @@ export default function UserMenu() {
       label: t('安全中心'),
       onClick: () => navigate('/profile/security'),
     },
+    // 我的租户：关闭多租户时该页只剩空列表，入口一并隐藏（与 Vue / MVC 三皮肤同一规则）
+    ...(userInfo?.enableTenant
+      ? [
+          {
+            key: 'tenants',
+            icon: <ApartmentOutlined />,
+            label: t('我的租户'),
+            onClick: () => navigate('/profile/tenants'),
+          },
+        ]
+      : []),
     ...(userInfo?.isSystemAdmin
       ? [
           { type: 'divider' as const },
