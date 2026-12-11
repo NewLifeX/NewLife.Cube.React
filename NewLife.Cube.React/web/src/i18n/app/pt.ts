@@ -345,6 +345,7 @@ export default {
   '系统管理后台': 'Painel de administração',
   '系统后台': 'Painel administrativo',
   '租户切换成功': 'Inquilino alterado',
+  '正在登录：{{name}}': 'Entrando em: {{name}}',
   '当前租户：{{name}}': 'Inquilino atual: {{name}}',
   '租户{{id}}': 'Inquilino {{id}}',
   '下载失败': 'Falha no download',

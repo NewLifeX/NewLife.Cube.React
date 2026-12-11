@@ -19,6 +19,7 @@ import { getCurrentLanguage, t } from '@/i18n';
 import { getMessage } from '@/utils/antdApp';
 import { wrapResponseData } from '@/utils/caseInsensitive';
 import { emitFieldErrors } from '@/utils/fieldErrors';
+import { getTenantHeaders } from './tenantHeader';
 
 /** Token 变更事件（登录/登出时派发，供响应式登录态使用） */
 export const CUBE_TOKEN_EVENT = 'cube:token-change';
@@ -151,7 +152,8 @@ const commonOptions = {
   additionalRequestHeaders: () => {
     const extra = getConfig().request.additionalRequestHeaders;
     const headers = !extra ? {} : typeof extra === 'function' ? extra() : extra;
-    return { 'Accept-Language': getCurrentLanguage(), ...headers };
+    // 登录阶段需要把 ?tenant= 带到登录请求上（后端优先读 Cookie，但首次登录还没有 Cookie）
+    return { 'Accept-Language': getCurrentLanguage(), ...getTenantHeaders(), ...headers };
   },
   // 服务端可能调整返回字段的大小写（如 userId/userid/userID，甚至同时返回多个同义键）：
   // 响应数据统一套一层惰性大小写不敏感代理，读取时精确匹配优先、大小写兜底，

@@ -21,7 +21,10 @@ import { t } from '@/i18n';
 import { useLoginConfig, useCaptcha } from '@/hooks/useLoginConfig';
 import { useSiteConfig } from '@/hooks/useSiteConfig';
 import { parsePasswordRules } from '@/utils/passwordRules';
+import LoginTenantTip from './LoginTenantTip';
 import RegisterPanel from './RegisterPanel';
+import type { LoginTenantConfig } from '@/types/loginTenant';
+import { clearTenantHeader, setTenantHeader } from '@/api/tenantHeader';
 import { MfaLoginLogic, type AuthCategory, type LoginResult } from '@newlifex/cube';
 
 const useAuthStore = useUserStore;
@@ -44,11 +47,25 @@ export default function LoginPage() {
   const { config, loading, error: configError } = useLoginConfig(tenant);
   // 站点品牌（名称/Logo/背景/版权/登录提示）由匿名接口 /Cube/Site 提供，失败时回退内置品牌
   const { config: siteConfig } = useSiteConfig(tenant);
+
+  // 登录阶段的租户标识要进请求头：后端优先读 Cookie，但首次登录还没有 Cookie，
+  // 不带该头会让普通用户被判成「没有有效租户」而登录失败
+  useEffect(() => {
+    setTenantHeader(tenant);
+  }, [tenant]);
   // 配置异步加载：enabled 由 false→true 时 useCaptcha 自动触发首次拉取
   const { captcha, refresh } = useCaptcha(!!config?.login?.captcha);
   const { redirectKey } = getConfig().auth;
 
   const redirect = params.get(redirectKey) || params.get('redirect') || '/';
+
+  // 登录页切换租户：只重载登录配置（此时还没登录，不调用切换接口），
+  // 与 Vue 的 LoginPage 一致——改写 ?tenant= 并让 useLoginConfig/siteConfig 重新拉取
+  const handleTenantSwitch = (value: string) => {
+    const next = new URLSearchParams(params);
+    next.set('tenant', value);
+    navigate({ search: next.toString() }, { replace: true });
+  };
   const [activeTab, setActiveTab] = useState<'login' | 'register'>('login');
   const [mode, setMode] = useState<'password' | 'sms' | 'mail'>('password');
   const [submitting, setSubmitting] = useState(false);
@@ -132,6 +149,9 @@ export default function LoginPage() {
         return;
       }
       if (data?.accessToken) {
+        // 登录已成功，后端会写租户 Cookie，之后以 Cookie 为准；清掉登录阶段的请求头，
+        // 避免残留的 X-Tenant 在 Cookie 被清后变成事实上的租户选择
+        clearTenantHeader();
         afterLogin();
       } else {
         message.error(res.message || t('登录失败，请检查用户名和密码'));
@@ -232,7 +252,14 @@ export default function LoginPage() {
           </Button>
         </div>
       ) : (
-        <Tabs
+        <>
+          {/* 多租户：登录前明确告知正在登录哪个租户，并可在登录页换租户 */}
+          <LoginTenantTip
+            config={config as (LoginTenantConfig & typeof config) | null}
+            tenant={tenant}
+            onSwitch={handleTenantSwitch}
+          />
+          <Tabs
           className="cube-auth-tabs"
           activeKey={activeTab}
           onChange={(k) => setActiveTab(k as 'login' | 'register')}
@@ -353,7 +380,8 @@ export default function LoginPage() {
                 ]
               : []),
           ]}
-        />
+          />
+        </>
       )}
 
       {/* OAuth / SSO 单点登录（A-06 / A-07）：已绑定直接登录，未绑定由后端引导注册 */}

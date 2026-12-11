@@ -345,6 +345,7 @@ export default {
   '系统管理后台': 'Systemverwaltung',
   '系统后台': 'Verwaltung',
   '租户切换成功': 'Mandant gewechselt',
+  '正在登录：{{name}}': 'Anmeldung bei: {{name}}',
   '当前租户：{{name}}': 'Aktueller Mandant: {{name}}',
   '租户{{id}}': 'Mandant {{id}}',
   '下载失败': 'Download fehlgeschlagen',
