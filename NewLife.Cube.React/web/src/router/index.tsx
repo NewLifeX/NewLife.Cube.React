@@ -13,6 +13,7 @@ import ActivatePage from '@/pages/Activate';
 import ForgotPasswordPage from '@/pages/ForgotPassword';
 import ProfileSecurityPage from '@/pages/ProfileSecurity';
 import ProfileTenantsPage from '@/pages/ProfileTenants';
+import TenantMemberPage from '@/views/tenant/TenantMemberPage';
 import ProfilePage from '@/pages/Profile';
 import UserDetailPage from '@/views/user/UserDetailPage';
 import NotifyCenterPage from '@/views/notify/NotifyCenterPage';
@@ -111,6 +112,13 @@ export const router = createBrowserRouter([
         path: 'Admin/User/Detail/:id',
         element: <UserDetailPage />,
         handle: { title: t('用户详情'), titleKey: '用户详情', auth: true, tab: true } as RouteMeta,
+      },
+      {
+        // 租户成员管理是自定义页（友好界面），入口为 /Admin/TenantUser?tenantId=xxx（见 views/tenant/register.ts）。
+        // 不注册静态路由会被 catch-all 当成实体列表页去拉 /meta，进入后一片空白。
+        path: 'Admin/TenantUser',
+        element: <TenantMemberPage />,
+        handle: { title: t('租户成员'), titleKey: '租户成员', auth: true, tab: true } as RouteMeta,
       },
       {
         path: '*',
