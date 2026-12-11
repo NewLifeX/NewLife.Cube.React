@@ -151,17 +151,15 @@ describe('SearchBar 查询项语义（LIST-11）', () => {
     );
 
     // initialValues 经 useEffect 回填，需等一帧
-    let prev: Element | null = null;
-    let next: Element | null = null;
+    // initialValues 经 useEffect 回填，需等一帧
     await waitFor(() => {
-      prev = container.querySelector('[data-range-step="prev"]');
-      expect(prev).not.toBeNull();
+      expect(container.querySelector('[data-range-step="prev"]')).not.toBeNull();
     });
-    next = container.querySelector('[data-range-step="next"]');
-    expect(next).not.toBeNull();
+    const prev = container.querySelector('[data-range-step="prev"]')!;
+    expect(container.querySelector('[data-range-step="next"]')).not.toBeNull();
 
     // 7 天区间整体前移 7 天：2026-01-01~07 → 2025-12-25~31
-    fireEvent.click(prev!);
+    fireEvent.click(prev);
     fireEvent.click(screen.getByRole('button', { name: /搜\s*索/ }));
     // dateRange 控件按字段名提交区间数组（dtStart/dtEnd 的映射在 URL 解析侧完成）
     expect(onSearch).toHaveBeenLastCalledWith({ CreateTime: ['2025-12-25', '2025-12-31'] });
