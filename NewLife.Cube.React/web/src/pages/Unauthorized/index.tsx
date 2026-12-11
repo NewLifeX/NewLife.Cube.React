@@ -6,7 +6,7 @@ import type { UserTenantExt } from '@/types/loginTenant';
 
 export default function UnauthorizedPage() {
   const navigate = useNavigate();
-  // 共享包 UserInfo 尚未声明 tenantDeniedTip，按后端契约本地扩展
+  // 共享包 UserInfo 尚未声明 tenantDeniedTip（源码已补，待发版），按后端契约本地断言
   const userInfo = useUserInfo() as (ReturnType<typeof useUserInfo> & UserTenantExt) | undefined;
 
   // 仅登录态且处于租户上下文（tenantId>0）时才与租户有关
