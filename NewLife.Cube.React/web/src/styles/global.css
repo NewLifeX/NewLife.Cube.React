@@ -1125,6 +1125,39 @@ select {
   font-size: 12px;
 }
 
+/** 弹窗内图表网格：多图两列，单图整行 */
+.cube-chart-dialog-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.cube-chart-dialog-grid:has(> :only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 900px) {
+  .cube-chart-dialog-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.cube-chart-dialog-panel {
+  min-width: 0;
+  border: 1px solid var(--cube-border-soft);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.cube-chart-dialog-title {
+  margin: 0;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--cube-border-soft);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--cube-text);
+}
+
 /* ============================================================
    状态页与导入结果（B-08 / J-02 / C-07）
    ============================================================ */

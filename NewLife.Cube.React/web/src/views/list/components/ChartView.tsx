@@ -30,7 +30,22 @@ export default function ChartView({ charts }: ChartViewProps) {
   );
 }
 
-function ChartPanel({ option, full }: { option: unknown; full?: boolean }) {
+/**
+ * 单张图表面板。图表弹窗按图逐张渲染时直接用它，避免再套一层「第一个占满整行」的布局。
+ *
+ * @param props.option ECharts option
+ * @param props.full 是否占满整行（列表图表视图的主图用）
+ * @param props.height 画布高度，缺省 360
+ */
+export function ChartPanel({
+  option,
+  full,
+  height = 360,
+}: {
+  option: unknown;
+  full?: boolean;
+  height?: number;
+}) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -50,7 +65,7 @@ function ChartPanel({ option, full }: { option: unknown; full?: boolean }) {
   return (
     <div className={`cube-chart-panel${full ? ' cube-chart-panel-full' : ''}`}>
       <Spin spinning={!option}>
-        <div ref={ref} style={{ width: '100%', height: 360 }} />
+        <div ref={ref} style={{ width: '100%', height }} />
       </Spin>
     </div>
   );

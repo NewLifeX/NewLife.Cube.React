@@ -9,7 +9,7 @@
  *   - TableContent   动态列渲染
  *   - ListPagination 分页（统计行由表格底部合计行承担）
  *   - FormDialog     命令式新增/编辑弹窗（FieldControl）
- *   - ChartView      图表视图（表格/图表 Segmented 切换，规范 §7.6）
+ *   - 图表按钮       按 meta.charts 分组出按钮，点击弹窗看图（不再整页切换）
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { App, Button, Card, Empty, Result, Space, Table } from 'antd';
@@ -29,7 +29,7 @@ import { isAuditLogPage } from '@/utils/audit';
 import { api } from '@/api';
 import { usePageStore } from '@/hooks/usePageStore';
 import SearchBar from './components/SearchBar';
-import Toolbar, { type ListViewMode } from './components/Toolbar';
+import Toolbar from './components/Toolbar';
 import BatchBar from './components/BatchBar';
 import { findEnableField } from './utils/enableStatus';
 import TableContent from './components/TableContent';
@@ -40,7 +40,7 @@ import { detectTreeField } from './utils/treeData';
 import { getPageExtension } from '@/rendering/pageExtensions';
 import { clearAiListQuery, setAiListQuery } from '@/components/ai/aiContext';
 import ListPagination from './components/ListPagination';
-import ChartView from './components/ChartView';
+import ListChartButton from '@/components/visual/ListChartButton';
 import CardRow from '@/components/visual/CardRow';
 import ChartBoard from '@/components/visual/ChartBoard';
 import { pickZone } from '@newlifex/cube';
@@ -116,9 +116,6 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
   const toolbar = store((s) => s.toolbar);
   // 页面呈现配置（列宽/分组/条件显隐等）
   const pagePreset = store((s) => s.preset);
-  // 图表数据。必须在组件顶部无条件订阅（zustand selector 是 hook），
-  // 不能在 JSX 条件分支内调用，否则切到图表视图时 hooks 数量变化触发 React #310
-  const chartList = store((s) => s.chartList);
   // 可视化声明：/meta 顶层下发，列表上方挂指标卡与图表，下方挂次级摘要卡
   const cards = store((s) => s.cards);
   const charts = store((s) => s.charts);
@@ -199,7 +196,6 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
     open: false,
     row: null,
   });
-  const [view, setView] = useState<ListViewMode>('table');
   const [pageError, setPageError] = useState<string | null>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
 
@@ -254,10 +250,9 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
     prevLoadingRef.current = loading;
   }, [loading, onLoaded, pagination.totalCount]);
 
-  // 图表按钮显隐改为受 /meta 声明控制：有 dialog 型图表才显示按钮。
-  // 不再挂载时探测 /charts——那会让每个列表页多一次无效请求。
-  const hasDialogCharts = useMemo(() => (charts ?? []).some((c) => (c.mode ?? 'dialog') === 'dialog'), [charts]);
-  const canChart = hasDialogCharts;
+  // 图表按钮由 meta.charts 驱动（ListChartButton 内部按 group 拆分），
+  // 不再用「表格/图表」视图切换：Vue 侧同样移除了切换，避免图表把列表挤到屏幕下方。
+  const canChart = useMemo(() => (charts ?? []).some((c) => (c.mode ?? 'dialog') === 'dialog'), [charts]);
 
   const refresh = useCallback(() => {
     // 保留当前排序参数，刷新/删除后列表排序与表头箭头保持一致
@@ -724,20 +719,6 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
       });
   };
 
-  /** 切换表格/图表视图：切到图表时重新拉取图表数据 */
-  const handleViewChange = (v: ListViewMode) => {
-    setView(v);
-    if (v === 'chart') {
-      void store
-        .getState()
-        .loadChart()
-        .then((list) => {
-          // 图表数据为空时回到表格视图，避免停在一个空图表页（SPA-30r）
-          if (!Array.isArray(list) || list.length === 0) setView('table');
-        })
-        .catch(() => setView('table'));
-    }
-  };
 
   /** 删除当前查询条件下的全部数据（高级菜单，二次确认；无条件时禁用，C-08） */
   const handleDeleteAll = () => {
@@ -886,8 +867,6 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
           canImport={canImport && !embedded}
           canDevelop={canDevelop && !embedded}
           hasSearch={hasSearch}
-          canChart={canChart}
-          view={view}
           selectedCount={selectedKeys.length}
           onNew={handleNew}
           onDelete={handleDeleteSelected}
@@ -900,7 +879,6 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
           onRestore={handleRestore}
           onBackupExport={handleBackupExport}
           onClear={handleClear}
-          onViewChange={handleViewChange}
           onRefresh={() => void refresh()}
           metaToolbar={toolbar}
           pageQuery={searchParams}
@@ -909,7 +887,12 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
           columnSetting={
             <ColumnSetting type={type} allFields={orderedFields} visibleFields={visibleFieldNames} onChanged={reloadColumnPrefs} />
           }
-          extra={toolbarExtraNode}
+          extra={
+            <>
+              {canChart && <ListChartButton api={type} items={charts} query={searchParams} />}
+              {toolbarExtraNode}
+            </>
+          }
         />
       )}
       {!embedded && (
@@ -943,8 +926,6 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
             </Space>
           }
         />
-      ) : view === 'chart' ? (
-        <ChartView charts={chartList} />
       ) : (
         <>
           <TableContent
@@ -1084,14 +1065,15 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
           ) : undefined
         }
       />
-      {/* 列表上方：指标卡 + 常驻图表，声明来自 meta.cards / meta.charts */}
-      <CardRow items={pickZone(cards, 'top')} api={type} query={searchParams} />
+      {/* 列表上方：指标卡 + 常驻图表，声明来自 meta.cards / meta.charts。
+          卡片绑定 chart 时点卡片打开对应图表（与 Vue 侧一致） */}
+      <CardRow items={pickZone(cards, 'top')} charts={charts} api={type} query={searchParams} />
       <ChartBoard items={pickZone(charts, 'top')} api={type} query={searchParams} />
       <Card className="cube-entity-card" size="small" styles={{ body: { paddingTop: 8 } }}>
         {content}
       </Card>
       {/* 列表下方：次级摘要卡，如分类构成 */}
-      <CardRow items={pickZone(cards, 'bottom')} api={type} query={searchParams} />
+      <CardRow items={pickZone(cards, 'bottom')} charts={charts} api={type} query={searchParams} />
       <ChartBoard items={pickZone(charts, 'bottom')} api={type} query={searchParams} />
     </>
   );

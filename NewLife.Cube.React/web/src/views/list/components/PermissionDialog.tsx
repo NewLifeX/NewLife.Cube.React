@@ -171,6 +171,22 @@ export default function PermissionDialog({ open, roleId, roleName, onClose, onSa
   };
 
   const columns = useMemo(() => {
+    /** 子树上已授予 / 可授予的位数，给父级行一个「还没配全」的直观提示 */
+    const subtreeSummary = (row: PermissionNode) => {
+      let granted = 0;
+      let total = 0;
+      for (const id of collectSubtreeIds(tree, row.id)) {
+        const node = flattenPermissionTree(tree).find((n) => n.id === id);
+        if (!node) continue;
+        const current = grantedMap[node.id] ?? 0;
+        for (const f of node.flags ?? []) {
+          total += 1;
+          if ((current & f.value) === f.value) granted += 1;
+        }
+      }
+      return { granted, total };
+    };
+
     /** 操作权限单元格：父级行显示 只读/全部/无权限 级联快捷；叶子行渲染全部权限位复选框 + 单行快捷 */
     const renderPerm = (_: unknown, row: PermissionNode) => {
       const quick = (
@@ -180,8 +196,19 @@ export default function PermissionDialog({ open, roleId, roleName, onClose, onSa
           <a onClick={() => handleQuick(row, 'none')}>{t('无权限')}</a>
         </Space>
       );
-      // 父级行（含子菜单）：仅提供级联快捷，避免表单拉长
-      if (row.children?.length) return quick;
+      // 父级行（含子菜单）：提供「只读/全部/无权限」级联快捷，一次授完该节点及其所有子菜单。
+      // 与 ACE 一致，批量授权放在每个父级菜单上，不必再逐层点到叶子。
+      if (row.children?.length) {
+        const summary = subtreeSummary(row);
+        return (
+          <Space size={12} wrap>
+            <Typography.Text type="secondary" style={{ fontSize: 12, fontVariantNumeric: 'tabular-nums' }}>
+              {summary.granted}/{summary.total}
+            </Typography.Text>
+            {quick}
+          </Space>
+        );
+      }
       if (!row.flags?.length) return <span className="cube-perm-na">-</span>;
       // 受限模式后端已把 flags 预过滤成「当前用户拥有的位」，这些位全部可勾选；
       // 不再需要（也不能）用不存在的 owned 做二次禁用，否则所有复选框都会变灰。

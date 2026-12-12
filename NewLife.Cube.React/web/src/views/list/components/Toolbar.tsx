@@ -2,21 +2,19 @@
  * 列表工具栏（规范 §7.1/§7.6/§7.8）
  *
  * - 左侧：新增（primary）、刷新（图标）、后端声明的自定义按钮
- * - 右侧：表格/图表视图切换（Segmented，§7.6）、列设置、高级菜单（§7.8 必须项）
+ * - 右侧：列设置、高级菜单（§7.8 必须项）。图表改由「图表」按钮弹窗展示，
+ *   不再整页切换到图表视图把列表挤到屏幕下方（与 Vue 侧一致）
  * 高级菜单按类型分组（导出/导入 → 删除 → 开发功能），组间用 divider 分隔，对齐 MVC _List_Toolbar_Adv；
  * 「删除全部」按当前查询条件删除，**无条件时禁用**（C-08）；开发功能仅 canDevelop 可见。
  * 选中行后的批量操作由 BatchBar 承担（C-10）。
  */
 import { useRef } from 'react';
-import { Button, Dropdown, Segmented, Tooltip } from 'antd';
+import { Button, Dropdown, Tooltip } from 'antd';
 import type { MenuProps } from 'antd';
 import { DownOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import { EXPORT_FORMATS, type ToolbarItem } from '@newlifex/cube';
 import { getToolbarRenderer } from './toolbarRenderers';
 import { t } from '@/i18n';
-
-/** 列表视图模式：表格 / 图表 */
-export type ListViewMode = 'table' | 'chart';
 
 export interface ToolbarProps {
   canAdd?: boolean;
@@ -27,10 +25,6 @@ export interface ToolbarProps {
   canDevelop?: boolean;
   /** 当前是否有搜索条件（有搜索时隐藏 清空数据表，防误删筛选数据，对齐 MVC） */
   hasSearch?: boolean;
-  /** 当前页是否有图表数据能力（控制 表格/图表 视图切换显示） */
-  canChart?: boolean;
-  /** 当前视图 */
-  view?: ListViewMode;
   /** 已选中行数（>0 时显示「删除选中」） */
   selectedCount?: number;
   onNew?: () => void;
@@ -52,7 +46,6 @@ export interface ToolbarProps {
   onBackupExport?: () => void;
   /** 清空数据表（高级菜单，开发模式+无搜索条件） */
   onClear?: () => void;
-  onViewChange?: (view: ListViewMode) => void;
   onRefresh?: () => void;
   /** 右侧额外按钮（如列设置齿轮），渲染在高级菜单前 */
   columnSetting?: React.ReactNode;
@@ -118,8 +111,6 @@ export default function Toolbar({
   canImport = true,
   canDevelop = false,
   hasSearch = false,
-  canChart = false,
-  view = 'table',
   onNew,
   onDeleteAll,
   onExport,
@@ -130,7 +121,6 @@ export default function Toolbar({
   onRestore,
   onBackupExport,
   onClear,
-  onViewChange,
   onRefresh,
   columnSetting,
   metaToolbar,
@@ -253,17 +243,6 @@ export default function Toolbar({
       <div className="cube-toolbar-side">
         {extra}
         {columnSetting}
-        {canChart && (
-          <Segmented
-            size="small"
-            value={view}
-            options={[
-              { label: t('表格'), value: 'table' },
-              { label: t('图表'), value: 'chart' },
-            ]}
-            onChange={(v) => onViewChange?.(v as ListViewMode)}
-          />
-        )}
         {advItems.length > 0 && (
           <Dropdown menu={{ items: advItems }} placement="bottomRight">
             <Button icon={<DownOutlined />}>{t('高级')}</Button>

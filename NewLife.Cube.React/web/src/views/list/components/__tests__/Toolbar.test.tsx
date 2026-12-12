@@ -1,8 +1,8 @@
 /**
  * Toolbar 工具栏单元测试
  *
- * 覆盖：权限控制（canAdd/canDelete/canExport/canImport/canChart/canDevelop）、
- * 删除选中仅选中时显示、表格/图表视图切换、高级菜单（导出5格式/导入/删除全部/备份/还原/备份导出/清空数据表、
+ * 覆盖：权限控制（canAdd/canDelete/canExport/canImport/canDevelop）、
+ * 删除选中仅选中时显示、高级菜单（导出5格式/导入/删除全部/备份/还原/备份导出/清空数据表、
  * 分隔线分组、开发功能仅 canDevelop 且 清空数据表 无搜索条件时显示）。
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -17,24 +17,21 @@ describe('Toolbar 工具栏', () => {
     await i18n.changeLanguage('zh-CN');
   });
 
-  it('英文环境下按钮与视图切换使用英文文案', async () => {
+  it('英文环境下按钮使用英文文案', async () => {
     await i18n.changeLanguage('en-US');
-    render(<Toolbar canChart />);
+    render(<Toolbar />);
 
     expect(screen.getByText('New')).toBeInTheDocument();
-    expect(screen.getByText('Table')).toBeInTheDocument();
-    expect(screen.getByText('Chart')).toBeInTheDocument();
   });
 
-  it('默认权限展示新增/刷新/高级，无选中时不显示删除选中，canChart 时显示视图切换', () => {
-    render(<Toolbar canChart />);
+  it('默认权限展示新增/刷新/高级，无选中时不显示删除选中', () => {
+    render(<Toolbar />);
     expect(screen.getByRole('button', { name: /新\s*增/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /刷新/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /高\s*级/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /删除/ })).not.toBeInTheDocument();
-    // 表格/图表视图切换（Segmented）
-    expect(screen.getByText('表格')).toBeInTheDocument();
-    expect(screen.getByText('图表')).toBeInTheDocument();
+    // 图表已改为「图表」按钮弹窗，工具栏不再有表格/图表视图切换
+    expect(screen.queryByText('表格')).not.toBeInTheDocument();
   });
 
   it('canAdd=false 时隐藏新增按钮', () => {
@@ -198,20 +195,6 @@ describe('Toolbar 工具栏', () => {
     fireEvent.click(screen.getByText('删除全部'));
     await new Promise((r) => setTimeout(r, 0));
     expect(onDeleteAll).not.toHaveBeenCalled();
-  });
-
-  it('canChart=false 时不显示表格/图表视图切换', () => {
-    render(<Toolbar canChart={false} />);
-    expect(screen.queryByText('图表')).not.toBeInTheDocument();
-  });
-
-  it('切换视图触发 onViewChange', async () => {
-    const onViewChange = vi.fn();
-    render(<Toolbar canChart onViewChange={onViewChange} />);
-    fireEvent.click(screen.getByText('图表'));
-    await waitFor(() => {
-      expect(onViewChange).toHaveBeenCalledWith('chart');
-    });
   });
 
   it('新增按钮点击触发 onNew', () => {

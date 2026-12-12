@@ -14,12 +14,16 @@ import { App, Breadcrumb, Button, Card, Empty, Input, Modal, Result, Space, Tabl
 import type { ColumnsType } from 'antd/es/table';
 import {
   ArrowLeftOutlined,
+  AudioOutlined,
   CopyOutlined,
   EditOutlined,
+  FileImageOutlined,
+  FileTextOutlined,
   FileZipOutlined,
   FolderAddOutlined,
   FolderOutlined,
   InboxOutlined,
+  PlaySquareOutlined,
   ReloadOutlined,
   ScissorOutlined,
   SnippetsOutlined,
@@ -51,13 +55,73 @@ const UPLOAD_MAX_MB = 100;
 /** 上传后缀白名单（提示用；服务端不做后缀白名单时仍可上传） */
 const UPLOAD_ACCEPT = 'image/*,.pdf,.zip,.doc,.docx,.xls,.xlsx,.csv,.json,.txt,.md,.bak,.gz';
 
-/** 目录/文件图标 */
+/** 判断文件扩展名 */
+function extOf(name?: string): string {
+  const text = (name || '').toLowerCase();
+  const index = text.lastIndexOf('.');
+  return index > 0 ? text.slice(index + 1) : '';
+}
+
+/** 文件类型分组：图标 + 颜色，参考 ACE 让列表一眼分出图片/压缩包/文档/媒体/代码 */
+interface FileKind {
+  kind: string;
+  label: string;
+  icon: React.ReactNode;
+  color: string;
+  exts: string[];
+}
+
+const FILE_KINDS: FileKind[] = [
+  {
+    kind: 'image',
+    label: '图片',
+    icon: <FileImageOutlined />,
+    color: 'var(--cube-success, #52c41a)',
+    exts: ['png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp', 'svg', 'ico', 'tif', 'tiff'],
+  },
+  {
+    kind: 'archive',
+    label: '压缩包',
+    icon: <FileZipOutlined />,
+    color: 'var(--cube-warning, #faad14)',
+    exts: ['zip', 'gz', '7z', 'rar', 'tar', 'bz2', 'xz', 'tgz', 'jar'],
+  },
+  {
+    kind: 'document',
+    label: '文档',
+    icon: <FileTextOutlined />,
+    color: 'var(--cube-primary, #1677ff)',
+    exts: ['doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'pdf', 'txt', 'md', 'csv', 'json', 'xml', 'html', 'htm'],
+  },
+  {
+    kind: 'media',
+    label: '音视频',
+    icon: <PlaySquareOutlined />,
+    color: 'var(--cube-info, #1677ff)',
+    exts: ['mp4', 'avi', 'mov', 'mkv', 'flv', 'mp3', 'wav', 'flac', 'ogg'],
+  },
+  {
+    kind: 'code',
+    label: '代码',
+    icon: <AudioOutlined />,
+    color: 'var(--cube-danger, #ff4d4f)',
+    exts: ['cs', 'js', 'ts', 'vue', 'css', 'scss', 'sql', 'py', 'java', 'go', 'yml', 'yaml', 'config'],
+  },
+];
+
+/** 按扩展名归类，未命中归为「其它」 */
+function kindOf(item: FileItem): Omit<FileKind, 'exts'> {
+  if (item.directory)
+    return { kind: 'folder', label: '目录', icon: <FolderOutlined />, color: 'var(--cube-warning, #faad14)' };
+  const ext = extOf(item.name);
+  const hit = FILE_KINDS.find((kind) => kind.exts.includes(ext));
+  return hit ?? { kind: 'other', label: '其它', icon: <SnippetsOutlined />, color: 'var(--cube-text-muted)' };
+}
+
+/** 目录/文件图标（带类型颜色） */
 function itemIcon(item: FileItem) {
-  if (item.directory) return <FolderOutlined className="cube-file-folder" />;
-  const name = (item.name || '').toLowerCase();
-  if (name.endsWith('.zip') || name.endsWith('.gz') || name.endsWith('.7z') || name.endsWith('.rar'))
-    return <FileZipOutlined className="cube-file-zip" />;
-  return <SnippetsOutlined className="cube-file-file" />;
+  const kind = kindOf(item);
+  return <span style={{ color: kind.color, display: 'inline-flex' }}>{kind.icon}</span>;
 }
 
 /** 是否压缩包（可解压） */
@@ -309,9 +373,22 @@ export default function FilePage({ type = '/Admin/File' }: FilePageProps) {
       render: (value?: string) => (value ? dayjs(value).format('YYYY-MM-DD HH:mm:ss') : '—'),
     },
     {
+      title: t('类型'),
+      key: 'fileType',
+      width: 110,
+      render: (_, row) =>
+        row.directory ? (
+          <Tag>{t('目录')}</Tag>
+        ) : (
+          <Tag color={kindOf(row).color} bordered={false}>
+            {extOf(row.name).toUpperCase() || t('其它')}
+          </Tag>
+        ),
+    },
+    {
       title: t('操作'),
       key: '__ops',
-      width: 280,
+      width: 360,
       render: (_, row) => (
         <Space size={0} wrap>
           {row.directory ? (
