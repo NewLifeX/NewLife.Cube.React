@@ -37,4 +37,11 @@ export default {
     smsLogin: 'SMS login',
     mailLogin: 'Email login',
   },
+  dashboard: {
+    subtitle: 'Users, logs and runtime status at a glance',
+    greetMorning: 'Good morning',
+    greetAfternoon: 'Good afternoon',
+    greetEvening: 'Good evening',
+    greetNight: 'Working late',
+  },
 };

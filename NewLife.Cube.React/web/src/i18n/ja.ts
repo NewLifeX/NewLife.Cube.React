@@ -37,4 +37,11 @@ export default {
     smsLogin: 'SMSログイン',
     mailLogin: 'メールログイン',
   },
+  dashboard: {
+    subtitle: 'ユーザー・ログ・稼働状況の一覧',
+    greetMorning: 'おはようございます',
+    greetAfternoon: 'こんにちは',
+    greetEvening: 'こんばんは',
+    greetNight: '夜遅くまでお疲れさまです',
+  },
 };

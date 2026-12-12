@@ -37,4 +37,11 @@ export default {
     smsLogin: 'Вход по SMS',
     mailLogin: 'Вход по email',
   },
+  dashboard: {
+    subtitle: 'Пользователи, журналы и состояние работы',
+    greetMorning: 'Доброе утро',
+    greetAfternoon: 'Добрый день',
+    greetEvening: 'Добрый вечер',
+    greetNight: 'Поздняя работа',
+  },
 };

@@ -18,6 +18,7 @@ import ProfilePage from '@/pages/Profile';
 import UserDetailPage from '@/views/user/UserDetailPage';
 import NotifyCenterPage from '@/views/notify/NotifyCenterPage';
 import HomePage from '@/pages/Home';
+import DashboardPage from '@/pages/Dashboard';
 import UnauthorizedPage from '@/pages/Unauthorized';
 import ServerErrorPage from '@/pages/ServerError';
 import LoadingPage from '@/pages/Loading';
@@ -50,6 +51,12 @@ export const router = createBrowserRouter([
         index: true,
         element: <HomePage />,
         handle: { title: t('首页'), titleKey: '首页', auth: true, tab: true, fixed: true } as RouteMeta,
+      },
+      // 用户中心看板：/meta 声明驱动的卡片与多渲染器图表（默认 ECharts + Chart.js）
+      {
+        path: 'Admin/Dashboard',
+        element: <DashboardPage />,
+        handle: { title: t('看板'), titleKey: '看板', auth: true, tab: true } as RouteMeta,
       },
       {
         path: 'login',

@@ -37,4 +37,11 @@ export default {
     smsLogin: 'SMS-Anmeldung',
     mailLogin: 'E-Mail-Anmeldung',
   },
+  dashboard: {
+    subtitle: 'Benutzer, Protokolle und Laufzeitstatus auf einen Blick',
+    greetMorning: 'Guten Morgen',
+    greetAfternoon: 'Guten Tag',
+    greetEvening: 'Guten Abend',
+    greetNight: 'Spät unterwegs',
+  },
 };

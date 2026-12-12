@@ -37,4 +37,11 @@ export default {
     smsLogin: 'Connexion par SMS',
     mailLogin: 'Connexion par e-mail',
   },
+  dashboard: {
+    subtitle: 'Utilisateurs, journaux et état d’exécution en un coup d’œil',
+    greetMorning: 'Bonjour',
+    greetAfternoon: 'Bon après-midi',
+    greetEvening: 'Bonsoir',
+    greetNight: 'Travail tardif',
+  },
 };

@@ -37,4 +37,11 @@ export default {
     smsLogin: '短信登录',
     mailLogin: '邮箱登录',
   },
+  dashboard: {
+    subtitle: '用户、日志与运行状态一览',
+    greetMorning: '早上好',
+    greetAfternoon: '下午好',
+    greetEvening: '晚上好',
+    greetNight: '夜深了',
+  },
 };

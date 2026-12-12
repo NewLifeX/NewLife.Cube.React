@@ -37,4 +37,11 @@ export default {
     smsLogin: 'Login por SMS',
     mailLogin: 'Login por e-mail',
   },
+  dashboard: {
+    subtitle: 'Usuários, registros e status de execução em um relance',
+    greetMorning: 'Bom dia',
+    greetAfternoon: 'Boa tarde',
+    greetEvening: 'Boa noite',
+    greetNight: 'Trabalhando tarde',
+  },
 };

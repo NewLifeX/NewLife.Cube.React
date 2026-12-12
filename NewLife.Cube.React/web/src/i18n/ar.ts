@@ -37,4 +37,11 @@ export default {
     smsLogin: 'تسجيل الدخول عبر SMS',
     mailLogin: 'تسجيل الدخول عبر البريد الإلكتروني',
   },
+  dashboard: {
+    subtitle: 'نظرة عامة على المستخدمين والسجلات وحالة التشغيل',
+    greetMorning: 'صباح الخير',
+    greetAfternoon: 'مساء الخير',
+    greetEvening: 'مساء الخير',
+    greetNight: 'عمل متأخر',
+  },
 };

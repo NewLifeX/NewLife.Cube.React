@@ -37,4 +37,11 @@ export default {
     smsLogin: '簡訊登入',
     mailLogin: '電子郵件登入',
   },
+  dashboard: {
+    subtitle: '使用者、日誌與執行狀態一覽',
+    greetMorning: '早安',
+    greetAfternoon: '下午好',
+    greetEvening: '晚上好',
+    greetNight: '夜深了',
+  },
 };

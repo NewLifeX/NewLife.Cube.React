@@ -37,4 +37,11 @@ export default {
     smsLogin: 'SMS 로그인',
     mailLogin: '이메일 로그인',
   },
+  dashboard: {
+    subtitle: '사용자·로그·실행 상태 한눈에 보기',
+    greetMorning: '좋은 아침입니다',
+    greetAfternoon: '안녕하세요',
+    greetEvening: '좋은 저녁입니다',
+    greetNight: '늦은 시간까지 수고 많으십니다',
+  },
 };

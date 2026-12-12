@@ -37,4 +37,11 @@ export default {
     smsLogin: 'Inicio de sesión por SMS',
     mailLogin: 'Inicio de sesión por correo',
   },
+  dashboard: {
+    subtitle: 'Usuarios, registros y estado de ejecución de un vistazo',
+    greetMorning: 'Buenos días',
+    greetAfternoon: 'Buenas tardes',
+    greetEvening: 'Buenas noches',
+    greetNight: 'Trabajando tarde',
+  },
 };
