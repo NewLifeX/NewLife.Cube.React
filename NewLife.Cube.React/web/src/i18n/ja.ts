@@ -44,4 +44,7 @@ export default {
     greetEvening: 'こんばんは',
     greetNight: '夜遅くまでお疲れさまです',
   },
+  listChart: {
+    title: 'グラフ',
+  },
 };

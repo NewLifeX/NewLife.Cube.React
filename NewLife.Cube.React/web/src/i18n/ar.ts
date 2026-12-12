@@ -44,4 +44,7 @@ export default {
     greetEvening: 'مساء الخير',
     greetNight: 'عمل متأخر',
   },
+  listChart: {
+    title: 'الرسوم',
+  },
 };

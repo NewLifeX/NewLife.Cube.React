@@ -13,7 +13,8 @@ import { useTranslation } from 'react-i18next';
 import api from '@/api';
 import CardRow from '@/components/visual/CardRow';
 import ChartBoard from '@/components/visual/ChartBoard';
-import { unwrapData, type CubeCardItem, type CubeChartItem } from '@newlifex/cube';
+import ChartCard from '@/components/visual/ChartCard';
+import { pickZone, unwrapData, type CubeCardItem, type CubeChartItem } from '@newlifex/cube';
 
 const API_PREFIX = '/Admin/ReactDashboard';
 
@@ -55,6 +56,9 @@ export default function DashboardPage() {
           : 'dashboard.greetEvening';
   const greeting = t(greetKey);
 
+  /** 弹窗型图表：看板内不占位置，单列一块方便查看 */
+  const dialogCharts = charts.filter((e) => (e.mode ?? 'dialog') === 'dialog');
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, padding: 16 }}>
       <Card styles={{ body: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 } }}>
@@ -74,8 +78,21 @@ export default function DashboardPage() {
         <Skeleton active paragraph={{ rows: 6 }} />
       ) : (
         <>
-          <CardRow items={cards} api={API_PREFIX} />
-          <ChartBoard items={charts} api={API_PREFIX} />
+          <CardRow items={pickZone(cards, 'top')} api={API_PREFIX} />
+          <ChartBoard items={pickZone(charts, 'top')} api={API_PREFIX} />
+          <CardRow items={pickZone(cards, 'bottom')} api={API_PREFIX} />
+          <ChartBoard items={pickZone(charts, 'bottom')} api={API_PREFIX} />
+          {dialogCharts.length > 0 ? (
+            <Card size="small" title={t('listChart.title')}>
+              <div
+                style={{ display: 'grid', gridTemplateColumns: 'repeat(24, minmax(0, 1fr))', gap: 12 }}
+              >
+                {dialogCharts.map((item) => (
+                  <ChartCard key={item.key} item={{ ...item, mode: 'card' }} api={API_PREFIX} prefetch />
+                ))}
+              </div>
+            </Card>
+          ) : null}
         </>
       )}
 

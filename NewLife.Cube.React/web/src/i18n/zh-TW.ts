@@ -44,4 +44,7 @@ export default {
     greetEvening: '晚上好',
     greetNight: '夜深了',
   },
+  listChart: {
+    title: '圖表',
+  },
 };

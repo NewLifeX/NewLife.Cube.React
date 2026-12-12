@@ -44,4 +44,7 @@ export default {
     greetEvening: '좋은 저녁입니다',
     greetNight: '늦은 시간까지 수고 많으십니다',
   },
+  listChart: {
+    title: '차트',
+  },
 };

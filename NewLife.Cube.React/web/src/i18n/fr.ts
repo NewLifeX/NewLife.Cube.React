@@ -44,4 +44,7 @@ export default {
     greetEvening: 'Bonsoir',
     greetNight: 'Travail tardif',
   },
+  listChart: {
+    title: 'Graphiques',
+  },
 };
