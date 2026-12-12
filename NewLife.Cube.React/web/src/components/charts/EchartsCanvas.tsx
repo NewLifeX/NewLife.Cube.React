@@ -56,5 +56,5 @@ export default function EchartsCanvas({ option }: EchartsCanvasProps) {
     chart.current.setOption(option as never, true);
   }, [option]);
 
-  return <div ref={box} style={{ width: '100%', height: '100%' }} />;
+  return <div ref={box} style={{ width: '100%', height: '100%', minHeight: 200 }} />;
 }

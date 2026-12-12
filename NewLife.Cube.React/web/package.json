@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@ant-design/icons": "^6.3.4",
+    "@antv/g2plot": "^2.4.35",
     "@newlifex/cube": "file:../../../NewLife.Cube/packages/cube",
     "@wangeditor/editor": "^5.1.23",
     "antd": "^6.7.3",

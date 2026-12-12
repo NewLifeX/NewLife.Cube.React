@@ -28,10 +28,12 @@ export function registerRenderer(name: string, component: ComponentType<ChartRen
 
 /**
  * 内置渲染器在模块加载时登记。
- * ECharts 是默认渲染器（不写 renderer 时的兜底），Chart.js 是轻量补充。
+ * ECharts 是默认渲染器（不写 renderer 时的兜底）；Chart.js 用于轻量图；
+ * AntV 用于统计对比类图（横向柱、分组柱）。
  */
 registerRenderer(DEFAULT_RENDERER, lazy(() => import('@/components/charts/EchartsCanvas')));
 registerRenderer('chartjs', lazy(() => import('@/components/charts/ChartJsCanvas')));
+registerRenderer('antv', lazy(() => import('@/components/charts/AntvCanvas')));
 
 /** 已登记的渲染器名 */
 export function supportedRenderers(): string[] {

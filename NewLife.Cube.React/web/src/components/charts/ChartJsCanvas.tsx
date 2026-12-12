@@ -123,5 +123,5 @@ export default function ChartJsCanvas({ option }: ChartJsCanvasProps) {
     };
   }, [option]);
 
-  return <canvas ref={canvas} style={{ width: '100%', height: '100%' }} />;
+  return <canvas ref={canvas} style={{ width: '100%', height: '100%', display: 'block' }} />;
 }
