@@ -29,7 +29,6 @@ export default function ChartBoard({ items = [], api = '', query }: ChartBoardPr
     >
       {cards.map((item) => (
         <ChartCard key={item.key} item={item} api={api} query={query} />
-      ))}
-    </div>
+      ))}    </div>
   );
 }

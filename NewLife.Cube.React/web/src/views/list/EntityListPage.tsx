@@ -41,6 +41,9 @@ import { getPageExtension } from '@/rendering/pageExtensions';
 import { clearAiListQuery, setAiListQuery } from '@/components/ai/aiContext';
 import ListPagination from './components/ListPagination';
 import ChartView from './components/ChartView';
+import CardRow from '@/components/visual/CardRow';
+import ChartBoard from '@/components/visual/ChartBoard';
+import { pickZone } from '@newlifex/cube';
 import FormDialog from '@/views/form/FormDialog';
 import DetailDialog from '@/views/form/DetailDialog';
 import { t } from '@/i18n';
@@ -116,6 +119,9 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
   // 图表数据。必须在组件顶部无条件订阅（zustand selector 是 hook），
   // 不能在 JSX 条件分支内调用，否则切到图表视图时 hooks 数量变化触发 React #310
   const chartList = store((s) => s.chartList);
+  // 可视化声明：/meta 顶层下发，列表上方挂指标卡与图表，下方挂次级摘要卡
+  const cards = store((s) => s.cards);
+  const charts = store((s) => s.charts);
 
   // 查看权限：只读控制器或无可编辑权限时提供「查看」（规范 §7.9）
   const canView = !!pageSetting?.isReadOnly || !canEdit;
@@ -194,8 +200,6 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
     row: null,
   });
   const [view, setView] = useState<ListViewMode>('table');
-  const [canChart, setCanChart] = useState(false);
-  // 列表加载错误（J-02：保留错误态与重试，不只弹一次 toast）
   const [pageError, setPageError] = useState<string | null>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
 
@@ -250,24 +254,10 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
     prevLoadingRef.current = loading;
   }, [loading, onLoaded, pagination.totalCount]);
 
-  // 图表能力探测（SPA-30r）：挂载时探测 {prefix}/charts，无数据不显示图表按钮，避免每个列表多一个空入口
-  useEffect(() => {
-    let cancelled = false;
-    setCanChart(false);
-    store
-      .getState()
-      .loadChart()
-      .then((list) => {
-        if (!cancelled) setCanChart(Array.isArray(list) && list.length > 0);
-      })
-      .catch(() => {
-        if (!cancelled) setCanChart(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [type]);
+  // 图表按钮显隐改为受 /meta 声明控制：有 dialog 型图表才显示按钮。
+  // 不再挂载时探测 /charts——那会让每个列表页多一次无效请求。
+  const hasDialogCharts = useMemo(() => (charts ?? []).some((c) => (c.mode ?? 'dialog') === 'dialog'), [charts]);
+  const canChart = hasDialogCharts;
 
   const refresh = useCallback(() => {
     // 保留当前排序参数，刷新/删除后列表排序与表头箭头保持一致
@@ -743,11 +733,7 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
         .loadChart()
         .then((list) => {
           // 图表数据为空时回到表格视图，避免停在一个空图表页（SPA-30r）
-          if (Array.isArray(list) && list.length) setCanChart(true);
-          else {
-            setCanChart(false);
-            setView('table');
-          }
+          if (!Array.isArray(list) || list.length === 0) setView('table');
         })
         .catch(() => setView('table'));
     }
@@ -1098,9 +1084,15 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
           ) : undefined
         }
       />
+      {/* 列表上方：指标卡 + 常驻图表，声明来自 meta.cards / meta.charts */}
+      <CardRow items={pickZone(cards, 'top')} api={type} query={searchParams} />
+      <ChartBoard items={pickZone(charts, 'top')} api={type} query={searchParams} />
       <Card className="cube-entity-card" size="small" styles={{ body: { paddingTop: 8 } }}>
         {content}
       </Card>
+      {/* 列表下方：次级摘要卡，如分类构成 */}
+      <CardRow items={pickZone(cards, 'bottom')} api={type} query={searchParams} />
+      <ChartBoard items={pickZone(charts, 'bottom')} api={type} query={searchParams} />
     </>
   );
 }
