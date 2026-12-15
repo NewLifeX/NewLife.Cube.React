@@ -893,6 +893,17 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
               {toolbarExtraNode}
             </>
           }
+          inlineCards={
+            enableToolbar && !embedded ? (
+              <CardRow
+                compact
+                items={pickZone(cards, 'top').filter((item) => item.layout?.toolbar !== false)}
+                charts={charts}
+                api={type}
+                query={searchParams}
+              />
+            ) : undefined
+          }
         />
       )}
       {!embedded && (
@@ -1067,7 +1078,12 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
       />
       {/* 列表上方：指标卡 + 常驻图表，声明来自 meta.cards / meta.charts。
           卡片绑定 chart 时点卡片打开对应图表（与 Vue 侧一致） */}
-      <CardRow items={pickZone(cards, 'top')} charts={charts} api={type} query={searchParams} />
+      <CardRow
+        items={pickZone(cards, 'top').filter((item) => item.layout?.toolbar === false)}
+        charts={charts}
+        api={type}
+        query={searchParams}
+      />
       <ChartBoard items={pickZone(charts, 'top')} api={type} query={searchParams} />
       <Card className="cube-entity-card" size="small" styles={{ body: { paddingTop: 8 } }}>
         {content}

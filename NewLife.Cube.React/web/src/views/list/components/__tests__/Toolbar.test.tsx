@@ -136,6 +136,23 @@ describe('Toolbar 工具栏', () => {
     expect(document.querySelectorAll('.ant-dropdown-menu-item-divider')).toHaveLength(1);
   });
 
+  it('工具栏右侧顺序为图表/扩展插槽 → 高级 → 设置列', () => {
+    const { container } = render(
+      <Toolbar
+        inlineCards={<span data-testid="inline-cards">指标卡</span>}
+        extra={<button type="button">图表</button>}
+        columnSetting={<button type="button">设置列</button>}
+      />,
+    );
+    const main = container.querySelector('.cube-toolbar-main');
+    const side = container.querySelector('.cube-toolbar-side');
+    expect(main?.querySelector('[data-testid="inline-cards"]')).not.toBeNull();
+    const buttons = Array.from(side?.querySelectorAll('button') ?? []).map((b) => b.textContent);
+    expect(buttons.indexOf('图表')).toBeGreaterThanOrEqual(0);
+    expect(buttons.findIndex((b) => b?.includes('高级'))).toBeGreaterThan(buttons.indexOf('图表'));
+    expect(buttons.indexOf('设置列')).toBeGreaterThan(buttons.findIndex((b) => b?.includes('高级')));
+  });
+
   it('选中行时批量操作由 BatchBar 承担，Toolbar 不再渲染删除选中', () => {
     render(<Toolbar selectedCount={3} />);
     expect(screen.queryByRole('button', { name: /删除选中/ })).not.toBeInTheDocument();

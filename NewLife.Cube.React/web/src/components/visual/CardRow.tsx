@@ -35,6 +35,8 @@ export interface CardRowProps {
   query?: Record<string, unknown>;
   /** 页面图表声明。卡片声明了 `chart` 时点卡片打开对应图表 */
   charts?: CubeChartItem[];
+  /** 紧凑模式：放在工具栏一行内的小卡片 */
+  compact?: boolean;
 }
 
 /** 弹窗内一张图 */
@@ -60,6 +62,7 @@ export default function CardRow({
   api: prefix = "",
   query,
   charts = [],
+  compact = false,
 }: CardRowProps) {
   const [values, setValues] = useState<Record<string, CubeCardValue>>({});
   const [loading, setLoading] = useState(false);
@@ -201,10 +204,13 @@ export default function CardRow({
     <>
       <div
         style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(24, minmax(0, 1fr))",
-          gap: 12,
-          marginBottom: 16,
+          display: compact ? "flex" : "grid",
+          gridTemplateColumns: compact ? undefined : "repeat(24, minmax(0, 1fr))",
+          alignItems: compact ? "stretch" : undefined,
+          gap: compact ? 8 : 12,
+          marginBottom: compact ? 0 : 16,
+          overflowX: compact ? "auto" : undefined,
+          maxWidth: compact ? "100%" : undefined,
         }}
       >
         {items.map((item) => {
@@ -226,20 +232,24 @@ export default function CardRow({
                 }
                 if (link) window.location.assign(link);
               }}
-              style={{ ...layoutStyle(item.layout), minWidth: 0 }}
+              style={
+                compact
+                  ? { flex: "0 0 auto", minWidth: 132 }
+                  : { ...layoutStyle(item.layout), minWidth: 0 }
+              }
               styles={{
                 body: {
                   display: "flex",
                   alignItems: "center",
-                  gap: 12,
-                  padding: "14px 16px",
+                  gap: compact ? 8 : 12,
+                  padding: compact ? "6px 10px" : "14px 16px",
                 },
               }}
             >
               <span
                 style={{
-                  width: 38,
-                  height: 38,
+                  width: compact ? 28 : 38,
+                  height: compact ? 28 : 38,
                   flexShrink: 0,
                   borderRadius: "50%",
                   background: item.color ?? "var(--el-color-primary)",
@@ -248,7 +258,8 @@ export default function CardRow({
               <div style={{ minWidth: 0, flex: 1 }}>
                 <div
                   style={{
-                    fontSize: 12,
+                    fontSize: compact ? 11 : 12,
+                    lineHeight: compact ? "15px" : undefined,
                     opacity: 0.7,
                     whiteSpace: "nowrap",
                     overflow: "hidden",
@@ -259,10 +270,10 @@ export default function CardRow({
                 </div>
                 <div
                   style={{
-                    marginTop: 4,
-                    fontSize: 20,
+                    marginTop: compact ? 1 : 4,
+                    fontSize: compact ? 15 : 20,
                     fontWeight: 600,
-                    lineHeight: "24px",
+                    lineHeight: compact ? "20px" : "24px",
                   }}
                 >
                   {value.value == null ? (
@@ -273,8 +284,8 @@ export default function CardRow({
                   {value.change ? (
                     <span
                       style={{
-                        marginLeft: 6,
-                        fontSize: 12,
+                        marginLeft: compact ? 4 : 6,
+                        fontSize: compact ? 11 : 12,
                         fontWeight: 400,
                         color:
                           value.changeType === "down"

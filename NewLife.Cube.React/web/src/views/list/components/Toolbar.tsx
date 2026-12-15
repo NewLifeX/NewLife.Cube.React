@@ -59,6 +59,8 @@ export interface ToolbarProps {
   onMetaAction?: (item: ToolbarItem, payload: Record<string, unknown>, file?: File) => void | Promise<void>;
   /** 页面扩展插槽（META-6）：追加在工具栏右侧 */
   extra?: React.ReactNode;
+  /** 工具栏内联数字卡片：渲染在操作按钮之后、右侧控件之前 */
+  inlineCards?: React.ReactNode;
 }
 
 /**
@@ -128,6 +130,7 @@ export default function Toolbar({
   selectedKeys,
   onMetaAction,
   extra,
+  inlineCards,
 }: ToolbarProps) {
   // 上传类按钮各自一个隐藏文件框（按钮同名互不干扰）
   const fileInputs = useRef<Record<string, HTMLInputElement | null>>({});
@@ -239,15 +242,16 @@ export default function Toolbar({
           <Button aria-label={t('刷新')} icon={<ReloadOutlined />} onClick={onRefresh} />
         </Tooltip>
         {(metaToolbar ?? []).map(renderMetaButton)}
+        {inlineCards}
       </div>
       <div className="cube-toolbar-side">
         {extra}
-        {columnSetting}
         {advItems.length > 0 && (
           <Dropdown menu={{ items: advItems }} placement="bottomRight">
             <Button icon={<DownOutlined />}>{t('高级')}</Button>
           </Dropdown>
         )}
+        {columnSetting}
       </div>
     </div>
   );
