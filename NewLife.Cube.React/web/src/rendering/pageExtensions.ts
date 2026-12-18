@@ -11,7 +11,7 @@
  */
 import type { ReactNode } from 'react';
 import type { ColumnsType } from 'antd/es/table';
-import type { FieldMapping } from '@newlifex/cube';
+import type { CubeChartItem, FieldMapping, PagePreset } from '@newlifex/cube';
 import type { FieldMeta } from '@/types/field';
 
 /** 扩展点通用上下文 */
@@ -24,6 +24,21 @@ export interface PageExtensionContext {
   selectedKeys: React.Key[];
   /** 重新加载列表 */
   reload: () => void;
+  /** 列表加载状态，后台刷新失败时保留原有数据 */
+  loadState?: { loading: boolean; error: string | null };
+  /** 打开新增/编辑流程；扩展可自行处理随数据一起提交的业务步骤 */
+  open?: (mode: 'add' | 'edit', row?: Record<string, unknown>) => void;
+  /** 通知页面重新同步待处理状态 */
+  notifyChanged?: () => void;
+}
+
+export interface PendingChangeEntry {
+  id: string;
+}
+export interface PendingChangesExtension {
+  /** 只读统计，不能发出网络请求。revision 仅由页面用于失效缓存。 */
+  inspect: (ctx: PageExtensionContext, revision?: number) => PendingChangeEntry[];
+  reload: (ctx: PageExtensionContext) => void;
 }
 
 /** 行操作扩展按钮（渲染在编辑/删除按钮左侧） */
@@ -62,10 +77,16 @@ export interface RowLinkExtension {
 export interface PageFormContext extends PageExtensionContext {
   /** 编辑时为行数据，新增时为 null */
   row: Record<string, unknown> | null;
+  /** 当前呈现配置，供自定义表单沿用服务端声明 */
+  preset: PagePreset | null;
+  /** 当前页面的图表声明，声明图表后点击可查看详情 */
+  charts: CubeChartItem[];
   /** 表单字段（已按 preset 合并） */
   fields: FieldMapping[];
   /** 提交表单模型（由扩展自行递交；成功后列表页会刷新） */
   onSubmit: (model: Record<string, unknown>) => Promise<void> | void;
+  /** 成功写入后的列表同步，与 onSubmit 分开用于表单页跳转 */
+  onSaved?: () => Promise<void> | void;
   /** 关闭弹窗 */
   onCancel: () => void;
 }
@@ -86,6 +107,10 @@ export interface PageExtension {
   rowClassName?: (row: Record<string, unknown>, index: number) => string;
   /** 表单体替换（返回非空时替代默认 FormDialog 内容） */
   renderForm?: (ctx: PageFormContext) => ReactNode;
+  /** 全页表单扩展，打开时保留 `/Edit?id=` 地址以支持书签与刷新。 */
+  renderFormPage?: (ctx: PageFormContext) => ReactNode;
+  /** 待处理记录仅用于列表状态的只读提示，不影响列表的增删改。 */
+  pendingChanges?: PendingChangesExtension;
 }
 
 const registry = new Map<string, PageExtension>();

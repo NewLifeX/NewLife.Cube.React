@@ -36,6 +36,9 @@ import TableContent from './components/TableContent';
 import ColumnSetting, { filterVisibleFields } from './components/ColumnSetting';
 import { applyColumnPrefs, fixedColumnMap, loadColumnPrefs, type ColumnPrefs } from './utils/columnPrefs';
 import { resolveInitialSort } from './utils/sort';
+import { resolveVisualSlots } from './utils/visualSlots';
+import { subscribeMutations, readMutationSignal, externalMutationSignal, normalizeResourcePath, resolvedRowKey } from './utils/pendingChanges';
+import { useSyncExternalStore } from 'react';
 import { detectTreeField } from './utils/treeData';
 import { getPageExtension } from '@/rendering/pageExtensions';
 import { clearAiListQuery, setAiListQuery } from '@/components/ai/aiContext';
@@ -43,7 +46,6 @@ import ListPagination from './components/ListPagination';
 import ListChartButton from '@/components/visual/ListChartButton';
 import CardRow from '@/components/visual/CardRow';
 import ChartBoard from '@/components/visual/ChartBoard';
-import { pickZone } from '@newlifex/cube';
 import FormDialog from '@/views/form/FormDialog';
 import DetailDialog from '@/views/form/DetailDialog';
 import { t } from '@/i18n';
@@ -119,6 +121,7 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
   // 可视化声明：/meta 顶层下发，列表上方挂指标卡与图表，下方挂次级摘要卡
   const cards = store((s) => s.cards);
   const charts = store((s) => s.charts);
+  const visual = useMemo(() => resolveVisualSlots(cards, charts), [cards, charts]);
 
   // 查看权限：只读控制器或无可编辑权限时提供「查看」（规范 §7.9）
   const canView = !!pageSetting?.isReadOnly || !canEdit;
@@ -198,6 +201,16 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
   });
   const [pageError, setPageError] = useState<string | null>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
+  const loadRevision = useRef(0);
+  const ownerResource = useRef(normalizeResourcePath(type));
+  ownerResource.current = normalizeResourcePath(type);
+  const pending = extension?.pendingChanges;
+  const [pendingRevision, setPendingRevision] = useState(0);
+  const pendingOwner = useRef(extension);
+  if (pendingOwner.current !== extension) {
+    pendingOwner.current = extension;
+    if (pendingRevision !== 0) setPendingRevision(0);
+  }
 
   // 页面加载：拉字段元数据 + 列表数据（携带 URL 查询参数，如工作台指标卡跳转）
   useEffect(() => {
@@ -231,7 +244,11 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
 
   // URL 查询参数变化（外部跳转携带新条件）时同步 searchParams，驱动 hasSearch/刷新等
   useEffect(() => {
-    setSearchParams(Object.keys(urlQuery).length ? { ...urlQuery } : {});
+    if (Object.keys(urlQuery).length) {
+      searchRef.current = { ...urlQuery };
+      setSearchParams({ ...urlQuery });
+      void refresh();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [urlSearch]);
 
@@ -250,18 +267,21 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
     prevLoadingRef.current = loading;
   }, [loading, onLoaded, pagination.totalCount]);
 
-  // 图表按钮由 meta.charts 驱动（ListChartButton 内部按 group 拆分），
-  // 不再用「表格/图表」视图切换：Vue 侧同样移除了切换，避免图表把列表挤到屏幕下方。
-  const canChart = useMemo(() => (charts ?? []).some((c) => (c.mode ?? 'dialog') === 'dialog'), [charts]);
-
+  const searchRef = useRef(searchParams);
+  searchRef.current = searchParams;
   const refresh = useCallback(() => {
+    const revision = ++loadRevision.current;
     // 保留当前排序参数，刷新/删除后列表排序与表头箭头保持一致
     return store
       .getState()
-      .loadData(withFixed({ ...searchParams, sort: sortState.field, desc: sortState.desc }))
-      .then(() => setPageError(null))
-      .catch((err: unknown) => setPageError((err as Error)?.message || t('加载失败')));
-  }, [store, searchParams, sortState, withFixed]);
+      .loadData(withFixed({ ...searchRef.current, sort: sortState.field, desc: sortState.desc }))
+      .then(() => {
+        if (revision === loadRevision.current) setPageError(null);
+      })
+      .catch((err: unknown) => {
+        if (revision === loadRevision.current) setPageError((err as Error)?.message || t('加载失败'));
+      });
+  }, [store, sortState, withFixed]);
 
   /** 错误重试：元数据未就绪（首次加载失败）时先重取字段，再重取数据 */
   const retryLoad = useCallback(() => {
@@ -279,9 +299,40 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
 
   // 扩展点上下文与行内跳转（META-6）：未注册 rowLink 时 openRowLink 为空操作
   const extensionCtx = useMemo(
-    () => ({ type, query: searchParams, selectedKeys, reload: () => void refresh() }),
-    [type, searchParams, selectedKeys, refresh],
+    () => ({
+      type,
+      query: searchParams,
+      selectedKeys,
+      reload: () => void refresh(),
+      loadState: { loading, error: pageError },
+      open: (mode: 'add' | 'edit', row?: Record<string, unknown>) => { setDialog({ open: true, mode, row }); externalMutationSignal(type); },
+    }),
+    [type, searchParams, selectedKeys, refresh, loading, pageError],
   );
+  const pendingCtx = { ...extensionCtx, resource: type };
+  const pendingRead = useRef<{ key: string; snapshot: string } | null>(null);
+  const pendingStateKey = `${type}:${selectedKeys.join(',')}`;
+  const pendingNow = pending ? pending.inspect(pendingCtx, pendingRevision) : [];
+  const pendingNowSnapshot = pendingNow.map((entry) => entry.id).join(',');
+  const dirtyState = useSyncExternalStore(subscribeMutations, readMutationSignal, readMutationSignal);
+  useEffect(() => { setPendingRevision((n) => n + 1); }, [dirtyState]);
+  useEffect(() => {
+    loadRevision.current++;
+  }, [urlSearch]);
+  useEffect(() => {
+    if (!pending) return;
+    if (pendingRead.current && pendingRead.current.key === pendingStateKey && pendingRead.current.snapshot !== pendingNowSnapshot) {
+      setPendingRevision((n) => n + 1);
+    }
+    // 选中行只改变页面上下文，与待处理集合无关。
+    pendingRead.current = { key: `${type}:${pendingCtx.selectedKeys.join(',')}`, snapshot: pendingNowSnapshot };
+    // 页面切换、选中上下文或显式变更才重新读取。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pending, type, pendingStateKey, pendingRevision]);
+  const pendingEntries = pendingNow;
+  const pendingCount = pendingEntries.length;
+  const pendingIds = useMemo(() => new Set(pendingEntries.map((item) => item.id)), [pendingEntries]);
+  const pendingForRow = useCallback((row: Record<string, unknown>) => pendingIds.has(resolvedRowKey(row) ?? ''), [pendingIds]);
   const openRowLink = useCallback(
     (row: Record<string, unknown>, event?: React.MouseEvent | React.KeyboardEvent) => {
       const link = extension?.rowLink;
@@ -310,6 +361,8 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
 
   // ── 事件处理 ─────────────────────────────────────────
   const handleSearch = (params: Record<string, unknown>) => {
+    loadRevision.current++;
+    searchRef.current = params;
     setSearchParams(params);
     // 搜索/重置时清空排序状态，避免表头箭头与后端排序参数不一致
     setSortState({ desc: false });
@@ -318,6 +371,8 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
   };
 
   const handleReset = () => {
+    loadRevision.current++;
+    searchRef.current = {};
     setSearchParams({});
     setSortState({ desc: false });
     store.getState().setPagination(1);
@@ -404,19 +459,20 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
           ]
         : []),
     ];
-    const ext = extension?.rowActions;
+    const ext = (row: Record<string, unknown>) => {
+      const actions = extension?.rowActions?.({ ...extensionCtx, row }) ?? [];
+      if (pendingForRow(row) && !actions.some((a) => a.key === 'pending-edit')) {
+        return [...actions, { key: 'pending-edit', label: t('继续编辑'), className: 'cube-pending-edit', onClick: () => extensionCtx.open?.('edit', row) }];
+      }
+      return actions;
+    };
     // 内置按钮的 onClick 直接接收 row；扩展按钮的 onClick 是行无关回调，
     // 这里统一封装成按行函数，否则「成员」「详情」等入口拿到的是事件对象而不是行数据
     const mapBase = (row: Record<string, unknown>) =>
       base.map((item) => ({ ...item, onClick: () => item.onClick(row) }));
-    if (!ext) {
-      return base.length
-        ? (row: Record<string, unknown>) =>
-            base.map((item) => ({ ...item, onClick: () => item.onClick(row) }))
-        : undefined;
-    }
-    return (row: Record<string, unknown>) => [...mapBase(row), ...(ext({ ...extensionCtx, row }) ?? [])];
-  }, [isRole, extension, extensionCtx, openRowLink]);
+    return (row: Record<string, unknown>) => [...mapBase(row), ...ext(row)];
+    // pendingForRow 已随 pendingIds 更新；openRowLink 只由行点击调用。
+  }, [isRole, extension, extensionCtx, openRowLink, pendingForRow]);
 
   const handleRestoreRow = (row: Record<string, unknown>) => {
     const id = getValueByKey(row, pkField) ?? getValueByKey(row, 'id');
@@ -889,15 +945,22 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
           }
           extra={
             <>
-              {canChart && <ListChartButton api={type} items={charts} query={searchParams} />}
+              {visual.toolbarCharts.length > 0 && <ListChartButton api={type} items={visual.toolbarCharts} query={searchParams} />}
               {toolbarExtraNode}
             </>
           }
+          notice={(pageError || pendingCount > 0) && <Button type="link" danger={!!pageError} onClick={() => {
+            if (pageError) void refresh();
+            else {
+              pending?.reload(pendingCtx);
+              setPendingRevision((n) => n + 1);
+            }
+          }}>{t('重试')}{pendingCount > 0 && !pageError ? ` (${pendingCount})` : ''}</Button>}
           inlineCards={
             enableToolbar && !embedded ? (
               <CardRow
                 compact
-                items={pickZone(cards, 'top').filter((item) => item.layout?.toolbar !== false)}
+                items={visual.toolbarCards}
                 charts={charts}
                 api={type}
                 query={searchParams}
@@ -905,6 +968,11 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
             ) : undefined
           }
         />
+      )}
+      {pending && pendingCount > 0 && (
+        <Button className="cube-pending-hint" onClick={() => { pending.reload(pendingCtx); setPendingRevision((n) => n + 1); }}>
+          {t('重试') + ' (' + pendingCount + ')'}
+        </Button>
       )}
       {!embedded && (
         <BatchBar
@@ -977,6 +1045,7 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
             statData={statData}
             fixedFields={fixedFields}
             rowClassName={extension?.rowClassName}
+            rowBadge={(row) => (pendingForRow(row) ? t('重试') : undefined)}
             emptyText={
               <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('暂无数据')}>
                 {canImport && !embedded ? (
@@ -1008,6 +1077,9 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
           ...extensionCtx,
           row: dialog.mode === 'edit' ? (dialog.row ?? null) : null,
           fields: formFields,
+          preset: pagePreset,
+          charts,
+          reload: () => void refresh(),
           onSubmit: handleFormSubmit,
           onCancel: closeDialog,
         })
@@ -1020,6 +1092,12 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
           row={dialog.row}
           apiPrefix={type}
           formPreset={pagePreset?.form}
+          renderFooter={(info) => (
+            <Space align="center" wrap>
+              <Button onClick={closeDialog}>{info.cancelText}</Button>
+              <Button type="primary" htmlType="submit" form={info.submitForm} loading={formLoading}>{info.okText}</Button>
+            </Space>
+          )}
           // 新增弹窗用地址栏参数预填（如 ?tenantId=5 进入租户关系新增，SPA-63r）
           initialQuery={dialog.mode === 'add' ? urlQuery : undefined}
           submitting={formLoading}
@@ -1079,18 +1157,18 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
       {/* 列表上方：指标卡 + 常驻图表，声明来自 meta.cards / meta.charts。
           卡片绑定 chart 时点卡片打开对应图表（与 Vue 侧一致） */}
       <CardRow
-        items={pickZone(cards, 'top').filter((item) => item.layout?.toolbar === false)}
+        items={visual.boardCards}
         charts={charts}
         api={type}
         query={searchParams}
       />
-      <ChartBoard items={pickZone(charts, 'top')} api={type} query={searchParams} />
+      <ChartBoard items={visual.boardCharts} api={type} query={searchParams} />
       <Card className="cube-entity-card" size="small" styles={{ body: { paddingTop: 8 } }}>
         {content}
       </Card>
       {/* 列表下方：次级摘要卡，如分类构成 */}
-      <CardRow items={pickZone(cards, 'bottom')} charts={charts} api={type} query={searchParams} />
-      <ChartBoard items={pickZone(charts, 'bottom')} api={type} query={searchParams} />
+      <CardRow items={visual.bottomCards} charts={charts} api={type} query={searchParams} />
+      <ChartBoard items={visual.chartsByZone.bottom} api={type} query={searchParams} />
     </>
   );
 }

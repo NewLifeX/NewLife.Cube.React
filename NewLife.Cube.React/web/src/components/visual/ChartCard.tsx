@@ -91,13 +91,15 @@ export default function ChartCard({ item, api: apiPrefix, query, prefetch }: Cha
         setFailed(false);
         failures = 0;
       } catch {
-        if (cancelled) return;
-        setFailed(true);
-        failures += 1;
+        if (!cancelled) {
+          setFailed(true);
+          failures += 1;
+        }
       } finally {
-        if (cancelled) return;
-        setLoading(false);
-        schedule();
+        if (!cancelled) {
+          setLoading(false);
+          schedule();
+        }
       }
     };
 

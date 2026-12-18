@@ -164,6 +164,16 @@
   flex-wrap: wrap;
 }
 
+.cube-row-badge {
+  margin-inline-end: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--cube-warning-border, #f5d58a);
+  color: var(--cube-warning-text, #a56100);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 .cube-table-footer {
   margin-top: 16px;
   padding-top: 16px;

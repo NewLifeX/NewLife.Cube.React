@@ -83,6 +83,8 @@ export interface TableContentProps {
   onDataAction?: (url: string) => void;
   /** 删除是否二次确认（pageSetting.doubleDelete !== false） */
   confirmDelete?: boolean;
+  /** 将某行标为待处理，例如存在尚未提交的编辑草稿 */
+  rowBadge?: (row: Record<string, unknown>) => React.ReactNode;
   /** 是否允许双击行进入编辑/查看（pageSetting.enableTableDoubleClick !== false） */
   doubleClickEdit?: boolean;
   /** 树形列表父字段名（LIST-17）；传入后按该字段重建树并按父级缩进 */
@@ -107,6 +109,7 @@ export interface TableContentProps {
   fixedFields?: Record<string, 'left' | 'right'>;
   /** 行样式类（行底色等，来自页面扩展） */
   rowClassName?: (row: Record<string, unknown>, index: number) => string;
+  /** 某行待处理状态；与行操作一同渲染，不另加列 */
   /** 空数据自定义内容（设计稿：空态提供新增/导入入口） */
   emptyText?: React.ReactNode;
   onChange?: (pagination: TablePaginationConfig) => void;
@@ -657,6 +660,7 @@ export default function TableContent({
   statData,
   fixedFields,
   rowClassName,
+  rowBadge,
   emptyText,
   onChange,
   type,
@@ -772,6 +776,7 @@ export default function TableContent({
     // 仅「查看」时收窄避免大块留白，多操作时撑开容纳按钮
     const opsCount =
       (canView ? 1 : 0) +
+      (canView && data.some((row) => rowBadge?.(row)) ? 1 : 0) +
       (canEdit ? 1 : 0) +
       (canDelete ? 1 : 0) +
       (canMove ? 2 : 0) +
@@ -783,6 +788,7 @@ export default function TableContent({
       fixed: 'right',
       render: (_, row) => (
         <span>
+          {canView && rowBadge?.(row) && <span className="cube-row-badge" title={String(rowBadge(row))}>{rowBadge(row)}</span>}
           {canView && (
             <Button type="link" size="small" className="cube-op-btn cube-op-btn-op-view" onClick={() => onView?.(row)}>
               {t('查看')}

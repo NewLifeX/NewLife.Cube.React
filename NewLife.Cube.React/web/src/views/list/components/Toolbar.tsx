@@ -61,6 +61,8 @@ export interface ToolbarProps {
   extra?: React.ReactNode;
   /** 工具栏内联数字卡片：渲染在操作按钮之后、右侧控件之前 */
   inlineCards?: React.ReactNode;
+  /** 工具栏主区前面的可选提示（后台刷新失败等） */
+  notice?: React.ReactNode;
 }
 
 /**
@@ -131,6 +133,7 @@ export default function Toolbar({
   onMetaAction,
   extra,
   inlineCards,
+  notice,
 }: ToolbarProps) {
   // 上传类按钮各自一个隐藏文件框（按钮同名互不干扰）
   const fileInputs = useRef<Record<string, HTMLInputElement | null>>({});
@@ -242,6 +245,7 @@ export default function Toolbar({
           <Button aria-label={t('刷新')} icon={<ReloadOutlined />} onClick={onRefresh} />
         </Tooltip>
         {(metaToolbar ?? []).map(renderMetaButton)}
+        {notice}
         {inlineCards}
       </div>
       <div className="cube-toolbar-side">

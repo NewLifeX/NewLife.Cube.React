@@ -153,6 +153,12 @@ describe('Toolbar 工具栏', () => {
     expect(buttons.indexOf('设置列')).toBeGreaterThan(buttons.findIndex((b) => b?.includes('高级')));
   });
 
+  it('刷新失败提示留在操作区，不取代已有指标和其余工具栏按钮', () => {
+    const { container } = render(<Toolbar notice={<button type="button">刷新失败，重试</button>} canExport />);
+        expect(screen.getByRole('button', { name: '刷新失败，重试' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /高\s*级/ })).toBeInTheDocument();
+  });
+
   it('选中行时批量操作由 BatchBar 承担，Toolbar 不再渲染删除选中', () => {
     render(<Toolbar selectedCount={3} />);
     expect(screen.queryByRole('button', { name: /删除选中/ })).not.toBeInTheDocument();
