@@ -88,7 +88,7 @@ pnpm test:e2e
 > **国内网络安装浏览器**：`playwright install` 会 307 跳转到 `storage.googleapis.com`，该域名不可达时会一直无输出。可从 npmmirror 下载对应版本（`package.json` 中 `@playwright/test` 版本对应的 Chrome for Testing，例如 1.65.1 → `159.0.8154.6`）：
 > `https://cdn.npmmirror.com/binaries/chrome-for-testing/<版本>/win64/chrome-headless-shell-win64.zip` 与 `chrome-win64.zip`，分别解压到 `%LOCALAPPDATA%\ms-playwright\chromium_headless_shell-1255\chrome-headless-shell-win64\` 和 `%LOCALAPPDATA%\ms-playwright\chromium-1255\chrome-win64\`，并在两个版本目录下各建一个空文件 `INSTALLATION_COMPLETE`。
 
-**E2E 运行前提**：`playwright.config.ts` 会自动拉起 `Bin/UserCenter/UserCenter.exe`（5050），**先执行 `pnpm build` + `dotnet build UserCenter`** 生成产物即可；端口已有实例时直接复用。管理员账号通过 `$env:ADMIN_USER` / `$env:ADMIN_PASS` 传入，缺省为 `admin/admin`。演示库若是他人环境，请勿沿用内置账号，另建专用账号；账号名不要以 `e2e-` 开头（`list.spec` 的批量删除用例会按该前缀搜索并清理数据）。
+**按需升级公共包**：`package.json` 使用已发布的 `@newlifex/cube` 固定版本，不依赖同级 monorepo。仅在本机联调源码时再按下方说明临时 link；共享包缺少前端所需类型声明时，在调用侧用本地的窄类型补充，不要恢复为永久本地依赖。`typescript` 保持 6.0.3（`typescript-eslint@8.76` 的 peer 要求 `<6.1`）。`FormPage` 支持保存/恢复本机草稿，只提交实际改动和当前可见的可编辑字段。`FormDialog` 的自定义页脚使用 `renderFooter` 提供的 `submitForm`，提交仍由同一个 `Form` 执行。**E2E 运行前提**：`playwright.config.ts` 会自动拉起 `Bin/UserCenter/UserCenter.exe`（5050），**先执行 `pnpm build` + `dotnet build UserCenter`** 生成产物即可；端口已有实例时直接复用。管理员账号通过 `$env:ADMIN_USER` / `$env:ADMIN_PASS` 传入，缺省为 `admin/admin`。演示库若是他人环境，请勿沿用内置账号，另建专用账号；账号名不要以 `e2e-` 开头（`list.spec` 的批量删除用例会按该前缀搜索并清理数据）。
 
 **副账号（强烈建议）**：魔方是单会话策略——同一账号再次登录会吊销旧令牌。凡会**重新登录**的用例（保存密码、SSO 回调、退出登录、权限 API 集成）使用副账号，避免共享登录态失效；配置 `$env:E2E_ALT_USER` / `$env:E2E_ALT_PASS`（缺省回退主账号）。
 
