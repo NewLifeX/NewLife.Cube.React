@@ -47,4 +47,5 @@ export default {
   listChart: {
     title: 'Graphiques',
   },
+  '浏览器无法保存草稿，请勿关闭当前页面': 'Le navigateur ne peut pas enregistrer ce brouillon. Laissez cette page ouverte',
 };

@@ -47,4 +47,5 @@ export default {
   listChart: {
     title: 'Diagramme',
   },
+  '浏览器无法保存草稿，请勿关闭当前页面': 'Der Browser kann diesen Entwurf nicht speichern. Seite geöffnet lassen',
 };

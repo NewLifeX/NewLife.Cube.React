@@ -47,4 +47,5 @@ export default {
   listChart: {
     title: 'Charts',
   },
+  '浏览器无法保存草稿，请勿关闭当前页面': 'Your browser cannot save this draft. Keep this page open',
 };

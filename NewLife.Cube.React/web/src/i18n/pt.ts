@@ -47,4 +47,5 @@ export default {
   listChart: {
     title: 'Gráficos',
   },
+  '浏览器无法保存草稿，请勿关闭当前页面': 'O navegador não consegue salvar este rascunho. Mantenha esta página aberta',
 };

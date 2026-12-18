@@ -47,4 +47,5 @@ export default {
   listChart: {
     title: 'Gráficos',
   },
+  '浏览器无法保存草稿，请勿关闭当前页面': 'El navegador no puede guardar este borrador. No cierre esta página',
 };

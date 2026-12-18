@@ -376,7 +376,7 @@ export function getAntdLocale() {
  * 组件内直接调用即可；App 已订阅语言变化，切换语言后整棵树重新渲染。
  */
 export function t(key: string, vars?: Record<string, unknown>): string {
-  const english = (appEnUS as Record<string, string>)[key];
+  const english = (appEnUS as Record<string, string>)[key] ?? ((enUS as unknown as Record<string, string>)[key]);
   return i18n.t(key, { ns: 'app', defaultValue: english ?? key, ...vars }) as string;
 }
 
