@@ -67,6 +67,40 @@ describe('FormDialog 表单弹窗', () => {
     expect(screen.getByText('Name')).toBeInTheDocument();
   });
 
+  it('自定义页脚提交时只校验当前可见字段，并保留原有输入', async () => {
+    let submitted: Record<string, unknown> | null = null;
+    const { unmount } = render(
+      <App>
+        <FormDialog
+          open
+          mode="add"
+          fields={[mapping('Name', { required: true }), mapping('Remark', { required: true })]}
+          formPreset={{ patch: { Remark: { visibleWhen: (values) => values.Name === '显示' } } }}
+          onSubmit={async (data) => {
+            submitted = data;
+          }}
+          renderFooter={({ submitForm, okText }) => <button type="submit" form={submitForm}>{okText}</button>}
+        />
+      </App>,
+    );
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '显示' } });
+    await waitFor(() => expect(screen.getAllByRole('textbox')).toHaveLength(2));
+    fireEvent.click(screen.getByRole('button', { name: /保\s*存/ }));
+    expect((await screen.findAllByText('请输入Remark')).length).toBeGreaterThan(0);
+    expect(submitted).toBeNull();
+    fireEvent.change(screen.getAllByRole('textbox')[0], { target: { value: '隐藏' } });
+    await waitFor(() => expect(screen.getAllByRole('textbox')).toHaveLength(1));
+    fireEvent.click(screen.getByRole('button', { name: /保\s*存/ }));
+    await waitFor(() => expect(submitted).toEqual({ Name: '隐藏' }));
+    unmount();
+  });
+
+  it('编辑表单保存字段后仍出现主键之外的输入', () => {
+    render(<FormDialog open mode="edit" row={{ id: 7, name: '原始值' }} fields={[mapping('Id', { primaryKey: true }), mapping('Name')]} />);
+    expect(screen.getAllByRole('textbox')).toHaveLength(1);
+    expect(screen.getByDisplayValue('原始值')).toBeInTheDocument();
+  });
+
   it('字段全部无 Category → 平铺渲染，无 Tabs', () => {
     render(
       <FormDialog

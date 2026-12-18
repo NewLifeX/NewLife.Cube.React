@@ -7,9 +7,11 @@
  * 提交 POST/PUT 后返回上一页。
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { App, Button, Card, Form, Row, Space, Spin, Tabs } from 'antd';
-import { ArrowLeftOutlined } from '@ant-design/icons';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Alert, App, Button, Card, Form, Row, Space, Spin, Tabs } from 'antd';
+import type { FieldError } from '@newlifex/cube';
+import { ArrowLeftOutlined, SaveOutlined } from '@ant-design/icons';
+import { useLocation, useSearchParams } from 'react-router-dom';
+import { useFormPageDraft, useReturnToList, restoreVisibleFields } from './useFormPageDraft';
 import FormFieldItem from './FormFieldItem';
 import {
   groupByCategory,
@@ -23,7 +25,7 @@ import {
   serializeSubmitModel,
 } from '@/utils/fieldControl';
 import { t } from '@/i18n';
-import { routeToApiPrefix, getValueByKey, setValueByKey } from '@/utils/url';
+import { getValueByKey, routeToApiPrefix, setValueByKey } from '@/utils/url';
 import { toFieldMeta, type FieldMeta } from '@/types/field';
 import { usePageStore } from '@/hooks/usePageStore';
 import { useAiFillForm } from '@/hooks/useAiFillForm';
@@ -41,22 +43,25 @@ export default function FormPage({ title }: FormPageProps) {
   // AI 填表：监听 AiAssistant 派发的 cube:ai-fill-form 事件
   useAiFillForm(form);
   const location = useLocation();
-  const navigate = useNavigate();
   const [params] = useSearchParams();
-
-  // 路径去掉 /Edit /Add 等后缀后作为 API 前缀
-  const path = location.pathname.replace(/\/+(edit|add|new|detail)$/i, '');
-  const type = routeToApiPrefix(path);
-  const store = usePageStore(type);
-
+  const resource = location.pathname.replace(/\/+(edit|add|new|detail)$/i, '');
+  const type = routeToApiPrefix(resource);
   const isEdit = params.get('id') != null;
+  const store = usePageStore(type);
+  const back = useReturnToList(type);
+  const draft = useFormPageDraft(type, isEdit ? params.get('id') : undefined);
+  const draftRead = useRef(0);
+  useEffect(() => { if (draft.draft) draftRead.current += 1; }, [draft.draft]);
+  const [fieldErrors, setFieldErrors] = useState<FieldError[] | null>(null);
+  const [draftRestored, setDraftRestored] = useState(false);
   const addFields = store((s) => s.addFields);
   const editFields = store((s) => s.editFields);
   const formLoading = store((s) => s.formLoading);
   const pagePreset = store((s) => s.preset);
 
-  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailLoading, setDetailLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const saving = useRef(false);
   // 是否有未保存修改（D-04：离开确认 + 浏览器关闭确认）
   const [dirty, setDirty] = useState(false);
   useUnsavedChanges(dirty);
@@ -83,6 +88,17 @@ export default function FormPage({ title }: FormPageProps) {
     [layout.mode, visibleMetas],
   );
 
+  const restoreDraft = (allMetas: FieldMeta[]) => {
+    const saved = draft.draft;
+    if (!saved || pagePreset?.setting?.isReadOnly) return;
+    const editable = allMetas.filter((m) => isEditableFormField(m));
+    const restored = restoreVisibleFields(editable, saved);
+    form.setFieldsValue(restored);
+    setDirty(Object.keys(restored).length > 0);
+    setDetailLoading(false);
+    setDraftRestored(Object.keys(restored).length > 0);
+  };
+
   // 加载字段 + 详情
   useEffect(() => {
     let cancelled = false;
@@ -91,6 +107,7 @@ export default function FormPage({ title }: FormPageProps) {
       .loadFields()
       .then(async () => {
         if (cancelled) return;
+        setDetailLoading(false);
         if (isEdit) {
           const id = params.get('id')!;
           setDetailLoading(true);
@@ -105,6 +122,7 @@ export default function FormPage({ title }: FormPageProps) {
               form.setFieldsValue(
                 mapDataToFormValues(detail, latestFields.map((f) => toFieldMeta(f.field))),
               );
+              if (draft.draft) restoreDraft(latestFields.map((f) => toFieldMeta(f.field)));
             }
           } catch {
             message.error(t('加载详情失败'));
@@ -113,7 +131,12 @@ export default function FormPage({ title }: FormPageProps) {
           }
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) {
+          setDetailLoading(false);
+          message.error(t('加载失败'));
+        }
+      });
     return () => {
       cancelled = true;
     };
@@ -130,6 +153,7 @@ export default function FormPage({ title }: FormPageProps) {
     const prefilled = mapUrlParamsToFormDefaults(query, metas, pagePreset?.form?.patch);
     const values = { ...defaults, ...prefilled };
     if (Object.keys(values).length) form.setFieldsValue(values);
+    if (draft.draft) restoreDraft(metas);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEdit, metas, pagePreset, form]);
 
@@ -140,10 +164,41 @@ export default function FormPage({ title }: FormPageProps) {
     });
   }, [form, metas]);
 
+  const closeForm = () => back();
+  const onDraft = () => {
+    const values = form.getFieldsValue(true) as Record<string, unknown>;
+    const serialized = serializeSubmitModel(values, metas);
+    const summary: Record<string, unknown> = {};
+    for (const field of visibleMetas) {
+      const key = field.mapField || field.name;
+      if (!Object.prototype.hasOwnProperty.call(serialized, key)) continue;
+      const target = serialized[key];
+      const label = Object.entries(field.dataSource ?? {}).find(([value, text]) => value === String(target) || text === String(target))?.[1];
+      summary[key] = label && !String(target).includes(',') ? label : target;
+    }
+    if (draft.save(summary)) message.success(t('保存成功'));
+    else message.warning(t('保存失败'));
+  };
+
   const handleSubmit = async () => {
+    if (saving.current) return;
+    const revision = draftRead.current;
     try {
-      const values = await form.validateFields();
-      let model = applyPresetDefaults(serializeSubmitModel(values, metas), metas, pagePreset?.form?.patch);
+      setFieldErrors(null);
+      const active = metas.filter((m) => findPresetPatch(pagePreset?.form?.patch, m.name)?.visibleWhen?.(values ?? {}) !== false);
+      const names = active.map((m) => m.mapField || m.name);
+      await form.validateFields(names);
+      const current = form.getFieldsValue(true) as Record<string, unknown>;
+      // 保留未渲染的只读、映射和隐藏字段，提交转换仍由统一序列化器完成。
+      const serialized = serializeSubmitModel(current, metas);
+      let model = applyPresetDefaults(
+        Object.fromEntries(active.flatMap((field) => {
+          const key = field.mapField || field.name;
+          return Object.prototype.hasOwnProperty.call(serialized, key) ? [[key, serialized[key]]] : [];
+        })),
+        metas,
+        pagePreset?.form?.patch,
+      );
       // 编辑模式：只提交变更字段，避免整表覆盖与后端对大小写别名字段的反射歧义
       if (isEdit && detailRef.current) {
         const initialModel = applyPresetDefaults(
@@ -159,37 +214,47 @@ export default function FormPage({ title }: FormPageProps) {
         const pk = fields.map((f) => toFieldMeta(f.field)).find((f) => f.primaryKey)?.name;
         if (pk && getValueByKey(model, pk) === undefined) setValueByKey(model, pk, params.get('id') ?? '');
       }
+      if (saving.current) return;
+      saving.current = true;
       setSubmitting(true);
       if (isEdit) {
         await store.getState().update(model);
       } else {
         await store.getState().add(model);
       }
+      if (draftRead.current === revision) draft.clear();
+      setDraftRestored(false);
       message.success(isEdit ? t('更新成功') : t('新增成功'));
       setDirty(false);
-      // 等一帧再导航：让未保存守卫读到 dirty=false，避免保存成功后仍弹「放弃修改」
-      window.setTimeout(() => navigate(-1), 0);
+      // 等一帧再导航，让未保存守卫读到 dirty=false，避免保存成功后仍弹「放弃修改」
+      window.setTimeout(back, 0);
     } catch (err) {
-      if ((err as Error)?.message && !(err as Error)?.message.includes('validateFields')) {
+      const details = (err as { errorFields?: { name: (string | number)[]; errors: string[] }[] })?.errorFields;
+      if (details?.length) {
+        setFieldErrors(details.map((item) => ({ field: String(item.name[0]), message: item.errors[0] })));
+      } else if ((err as Error)?.message && !details) {
         message.error((err as Error).message);
       }
     } finally {
+      saving.current = false;
       setSubmitting(false);
     }
   };
+  const isReadOnly = pagePreset?.setting?.isReadOnly === true;
+  const saveDisabled = isReadOnly || detailLoading;
 
   return (
     <Card
       className="cube-entity-card"
       title={
         <Space>
-          <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => navigate(-1)} />
+          <Button type="text" icon={<ArrowLeftOutlined />} onClick={closeForm} aria-label={t('返回')} />
           <span>{title || (isEdit ? t('编辑') : t('新增'))}</span>
         </Space>
       }
       size="small"
     >
-      <Spin spinning={detailLoading || formLoading}>
+      <Spin spinning={detailLoading || formLoading || (isEdit && !detailRef.current)}>
         <Form form={form} layout="vertical" requiredMark={false} style={{ maxWidth: 1040 }} onValuesChange={() => setDirty(true)}>
           {layout.mode === 'tabs' && groups ? (
             <Tabs
@@ -245,14 +310,27 @@ export default function FormPage({ title }: FormPageProps) {
               ))}
             </Row>
           )}
+          {fieldErrors && fieldErrors.length > 0 && (
+            <Alert type="error" showIcon role="alert" style={{ marginBottom: 12 }} title={t('保存失败')}
+              description={<ul>{fieldErrors.map((e) => <li key={e.field}>{`${e.field}: ${e.message}`}</li>)}</ul>} />
+          )}
           <div className="cube-form-actions">
-            <Button type="primary" loading={submitting} onClick={() => void handleSubmit()}>
+            <Button type="primary" loading={submitting} disabled={saveDisabled} onClick={() => void handleSubmit()}>
               {t('保存')}
             </Button>
-            <Button onClick={() => navigate(-1)}>{t('返回')}</Button>
+            <Button icon={<SaveOutlined />} disabled={saveDisabled} onClick={() => { if (saving.current) return; onDraft(); }}>{t('保存')}</Button>
+            <Button onClick={closeForm}>{t('返回')}</Button>
           </div>
         </Form>
       </Spin>
+      {draftRestored && (
+        <Button size="small" style={{ marginTop: 12 }} disabled={saveDisabled} onClick={() => {
+          draft.clear();
+          form.resetFields();
+          setDirty(false);
+          setDraftRestored(false);
+        }}>{t('重置')}</Button>
+      )}
     </Card>
   );
 }
