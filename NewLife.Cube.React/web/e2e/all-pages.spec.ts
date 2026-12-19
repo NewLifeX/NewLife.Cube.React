@@ -10,6 +10,7 @@
  * - /Cube/AppModule（应用插件）：Cube 6.17 已无 AppModuleController，菜单为历史数据
  * - /Cube/OrderManager（指令管理）：Cube 6.17 已无 OrderManagerController，菜单为历史数据
  * - /Admin/Index、/Admin/NotificationSend、/Admin/File：隐藏菜单，后端无对应 ConfigController
+ * - /Admin/TenantUser：需要 tenantId，从租户页进入；无参数直达显示说明态而非实体列表
  */
 import { expect, test } from '@playwright/test';
 
@@ -38,7 +39,6 @@ const ROUTES: Array<{ path: string; kind: 'list' | 'config' }> = [
   { path: '/Admin/UserStat', kind: 'list' },
   { path: '/Admin/UserToken', kind: 'list' },
   { path: '/Admin/XCode', kind: 'config' },
-  { path: '/Admin/TenantUser', kind: 'list' },
   { path: '/Admin/Db', kind: 'list' },
   { path: '/Admin/Cube', kind: 'config' },
   { path: '/Admin/Parameter', kind: 'list' },

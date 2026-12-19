@@ -29,10 +29,10 @@ test.describe('审计日志页（/Admin/Log）', () => {
     // 表头为「追踪」/「性能追踪」（后端按版本本地化，英文环境为 Trace）
     await expect(page.locator('th', { hasText: /^(追踪|性能追踪|Trace)$/ }).first()).toBeVisible();
 
-    // TraceId 非空行渲染为超链接：文字「追踪」、href 含 trace?id={TraceId}、新窗口打开
+    // TraceId 非空行渲染为超链接：文字为 TraceId、href 含 trace?id={TraceId}、新窗口打开
     const traceLinks = page.locator(`${ROW} a[href*="trace?id="]`);
     await expect(traceLinks.first()).toBeVisible({ timeout: 8000 });
-    await expect(traceLinks.first()).toHaveText(/追踪|Trace/);
+    await expect(traceLinks.first()).toHaveText(/^[0-9a-f]{16,}$/i);
     await expect(traceLinks.first()).toHaveAttribute('target', '_blank');
     // href 为星尘 TraceUrl（含真实 TraceId，而非固定文字）
     const href = await traceLinks.first().getAttribute('href');

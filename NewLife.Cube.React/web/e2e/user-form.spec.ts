@@ -66,7 +66,9 @@ test.describe('用户表单字段控件（/Admin/User 新增弹窗）', () => {
     await page.waitForSelector('.ant-modal:not([style*="display: none"])', { timeout: 8000 });
 
     // 切到「登录信息」Tab
-    await page.locator('.ant-modal .ant-tabs-tab', { hasText: '登录信息' }).click();
+    // 新元数据按分组内联展示（sections），若仍为 Tabs 形态则先切换
+    const loginTab = page.locator('.ant-modal .ant-tabs-tab', { hasText: '登录信息' });
+    if (await loginTab.count()) await loginTab.first().click();
     const cell = fieldCell(page, '角色组');
     const select = cell.locator('.ant-select');
     await expect(select).toBeVisible({ timeout: 8000 });
@@ -94,7 +96,8 @@ test.describe('用户表单字段控件（/Admin/User 新增弹窗）', () => {
     await page.waitForSelector('.ant-modal:not([style*="display: none"])', { timeout: 8000 });
 
     // 切到「扩展」Tab
-    await page.locator('.ant-modal .ant-tabs-tab', { hasText: '扩展' }).click();
+    const extraTab = page.locator('.ant-modal .ant-tabs-tab', { hasText: '扩展' });
+    if (await extraTab.count()) await extraTab.first().click();
     const cell = fieldCell(page, '备注');
     // wangEditor 工具栏容器（.w-e-toolbar）+ 编辑区（.w-e-text-container）
     await expect(cell.locator('.w-e-toolbar')).toBeVisible({ timeout: 8000 });
@@ -133,13 +136,14 @@ test.describe('用户编辑保存（Id 命名兼容）', () => {
       const nickInput = page.getByRole('textbox', { name: '昵称' });
       await expect(nickInput).toHaveValue('编辑前', { timeout: 10000 });
       await nickInput.fill('编辑后');
-      await page.locator('.ant-tabs-tab', { hasText: '登录信息' }).click();
+      const loginTab = page.locator('.ant-tabs-tab', { hasText: '登录信息' });
+      if (await loginTab.count()) await loginTab.first().click();
 
       // 表单内下拉顺序：性别、地区、主角色、角色组、部门
       await page.locator('.ant-form-item .ant-select').nth(2).click();
       await page.locator('.ant-select-dropdown:visible').getByText('普通用户', { exact: true }).click();
 
-      await page.getByRole('button', { name: /保\s*存/ }).click();
+      await page.getByRole('button', { name: /保\s*存/ }).first().click();
       // 保存成功会提示并返回列表；失败则停留在编辑页
       await page.waitForURL((url) => url.pathname === '/Admin/User', { timeout: 20000 });
 

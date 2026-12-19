@@ -9,7 +9,7 @@ import { expect, test } from '@playwright/test';
 test.describe('表格列设置（齿轮 → 显隐 → 持久化）', () => {
   test('齿轮按钮存在且面板展示字段列表', async ({ page }) => {
     await page.goto('/Cube/App');
-    await expect(page.locator('tbody tr').first()).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('tbody tr.ant-table-row').first()).toBeVisible({ timeout: 15000 });
 
     // 工具栏齿轮（列设置）按钮
     const gear = page.getByRole('button', { name: '列设置' });
@@ -35,7 +35,8 @@ test.describe('表格列设置（齿轮 → 显隐 → 持久化）', () => {
     await expect(panel).toBeVisible();
     const nameBox = panel.locator('.ant-checkbox-wrapper', { hasText: '名称' }).first();
     await expect(nameBox).toBeVisible();
-    await nameBox.locator('input').uncheck({ force: true });
+    await nameBox.click();
+    await expect(nameBox.locator('input')).not.toBeChecked();
     await page.getByRole('button', { name: /保\s*存/ }).last().click();
 
     // 保存后：名称列消失，且偏好已写入 localStorage（LIST-13）

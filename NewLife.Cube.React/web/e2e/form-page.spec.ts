@@ -44,7 +44,7 @@ test.describe('整页表单（/Edit?id=）', () => {
 
       // 整页表单：卡片标题 + 保存按钮，无列表表格
       await expect(page.locator('.cube-entity-card')).toBeVisible({ timeout: 15000 });
-      await expect(page.getByRole('button', { name: /保\s*存/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: /保\s*存/ }).first()).toBeVisible();
       await expect(page.locator('.ant-table')).toHaveCount(0);
 
       // 详情回填：首个输入框为登录名
@@ -57,7 +57,7 @@ test.describe('整页表单（/Edit?id=）', () => {
         .first()
         .locator('input')
         .fill(display);
-      await page.getByRole('button', { name: /保\s*存/ }).click();
+      await page.getByRole('button', { name: /保\s*存/ }).first().click();
       // 保存成功后返回上一页（整页表单为浏览器历史回退）
       await page.waitForURL(/\/Admin\/User$/, { timeout: 15000 });
 

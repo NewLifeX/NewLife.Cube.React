@@ -226,7 +226,8 @@ test.describe('通用列表页（/Admin/User）', () => {
 
   test('空状态（不存在的实体 → 404）', async ({ page }) => {
     await page.goto('/NoSuchEntity/XYZ');
-    await expect(page.getByText('404').first()).toBeVisible({ timeout: 8000 });
+    // 无元数据的地址由 DefaultEntity 的降级说明页承载（不再显示裸 404）
+    await expect(page.getByText('无法识别的页面').first()).toBeVisible({ timeout: 8000 });
   });
 
   test('导出 CSV 触发文件下载', async ({ page }) => {
@@ -241,12 +242,12 @@ test.describe('通用列表页（/Admin/User）', () => {
   });
 
   test('导出 Excel 触发 xlsx 下载且携带当前查询条件', async ({ page }) => {
-    // Log 页搜索区含「关键字」文本框（Q 参数）；User 页搜索区全为下拉，无文本关键字
+    // Log 页搜索区已无关键字文本框；用「类别」下拉设置查询条件
     await page.goto('/Admin/Log');
     await page.waitForSelector(ROW, { timeout: TABLE_TIMEOUT });
-    // 先搜索设置查询条件（关键字 → 后端 Q 参数），验证导出基于当前查询而非整表
-    const keyword = page.getByPlaceholder('请输入关键字');
-    await keyword.fill('admin');
+    // 先搜索设置查询条件（类别 → Category 参数），验证导出基于当前查询而非整表
+    await page.locator('.cube-search-panel').getByRole('combobox').first().click();
+    await page.locator('.ant-select-item-option:visible').filter({ hasText: 'AI' }).first().click();
     await page.getByRole('button', { name: /搜\s*索/ }).click();
     await page.waitForTimeout(800);
     // 导出收纳在「高级」菜单内（规范 §7.8）
@@ -256,16 +257,16 @@ test.describe('通用列表页（/Admin/User）', () => {
     await page.getByText('导出 Excel').click();
     const [req, download] = await Promise.all([reqPromise, downloadPromise]);
     expect(download.suggestedFilename().toLowerCase()).toContain('.xlsx');
-    // 导出请求携带当前搜索关键字（Q 参数），而非整表导出
-    expect(req.url()).toContain(encodeURIComponent('admin'));
+    // 导出请求携带当前搜索条件（Category），而非整表导出
+    expect(req.url()).toContain('Category=AI');
   });
 
-  test('导出 Zip 触发 zip 下载且携带当前查询条件', async ({ page }) => {    // Log 页搜索区含「关键字」文本框（Q 参数）
+  test('导出 Zip 触发 zip 下载且携带当前查询条件', async ({ page }) => {    // Log 页用「类别」下拉设置查询条件
     await page.goto('/Admin/Log');
     await page.waitForSelector(ROW, { timeout: TABLE_TIMEOUT });
     // 先搜索设置查询条件，验证导出基于当前查询而非整表
-    const keyword = page.getByPlaceholder('请输入关键字');
-    await keyword.fill('admin');
+    await page.locator('.cube-search-panel').getByRole('combobox').first().click();
+    await page.locator('.ant-select-item-option:visible').filter({ hasText: 'AI' }).first().click();
     await page.getByRole('button', { name: /搜\s*索/ }).click();
     await page.waitForTimeout(800);
     // 导出收纳在「高级」菜单内（规范 §7.8）
@@ -275,7 +276,7 @@ test.describe('通用列表页（/Admin/User）', () => {
     await page.getByText('导出 Zip').click();
     const [req, download] = await Promise.all([reqPromise, downloadPromise]);
     expect(download.suggestedFilename().toLowerCase()).toContain('.zip');
-    expect(req.url()).toContain(encodeURIComponent('admin'));
+    expect(req.url()).toContain('Category=AI');
   });
 
   test('导入 CSV 新增用户并落库', async ({ page }) => {
