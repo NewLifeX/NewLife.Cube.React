@@ -31,7 +31,8 @@
 - **AI 智能助手**：SSE 流式对话 + 快捷指令 + 智能填表 + 系统诊断，内置 mermaid 渲染
 - **多语言本地化**：11 种全量翻译界面语言（后端清单 ∩ 前端全量语言；后端语言清单 32 种，其余 21 种统一回退英文；与 NewLife.Core/Cube 同链路，需 NewLife.Cube ≥ 6.15.2026.1022），支持跟随系统与强制语言，服务端菜单、字段元数据与运行时消息随语言切换重新拉取
 - **用户详情与值集管理**：用户列表可进入详情页，第三方授权/令牌/在线会话/日志等维度直接嵌入原列表并支持深链；值集管理页维护枚举名值对与外部列表数据源，供表单 LOV 直接消费
-- **测试完备**：单测 532 个 + E2E 178 个全过，Playwright 登录会话复用
+- **统一用户导航**：本人资料、账号安全与我的租户共用一条导航；系统管理员查看用户时显示用户摘要与资料详情、关联账号、令牌、OAuth 日志、操作日志、通知记录，切换与刷新都保持目标编号，支持键盘/ARIA 与移动端横向滚动
+- **测试完备**：单测 852 个全部通过 + Playwright E2E 覆盖登录、列表、表单、账户导航与用户上下文流程
 
 ## 界面预览
 
@@ -46,7 +47,10 @@
   </tr>
   <tr>
     <td align="center"><a href="Doc/screenshots/zh-CN/form.png"><img src="Doc/screenshots/zh-CN/form.png" width="480" alt="表单页"></a><br><sub>表单页 · 元数据驱动控件</sub></td>
-    <td align="center"><a href="Doc/screenshots/zh-CN/user-center.png"><img src="Doc/screenshots/zh-CN/user-center.png" width="480" alt="用户中心"></a><br><sub>用户中心 · 资料与安全</sub></td>
+    <td align="center"><a href="Doc/screenshots/zh-CN/user-center.png"><img src="Doc/screenshots/zh-CN/user-center.png" width="480" alt="用户中心"></a><br><sub>用户中心 · 资料、安全与账户导航</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><a href="Doc/screenshots/zh-CN/user-nav.png"><img src="Doc/screenshots/zh-CN/user-nav.png" width="900" alt="用户导航"></a><br><sub>用户导航 · 管理员查看用户与保留的页内关联 Tabs</sub></td>
   </tr>
   <tr>
     <td align="center"><a href="Doc/screenshots/zh-CN/ai-assistant.png"><img src="Doc/screenshots/zh-CN/ai-assistant.png" width="480" alt="AI 助手"></a><br><sub>AI 助手 · 流式对话与表单填充</sub></td>

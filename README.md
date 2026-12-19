@@ -29,7 +29,8 @@ Add references to both `NewLife.Cube` and `NewLife.Cube.React`, run `dotnet run`
 - **AI assistant**: SSE streaming chat + quick commands + smart form filling + system diagnostics, with built-in mermaid rendering
 - **Multilingual localization**: 11 fully translated UI languages (backend list ∩ frontend complete languages; the backend exposes 32 languages, and the other 21 fall back to English; same pipeline as NewLife.Core/Cube, requires NewLife.Cube ≥ 6.15.2026.1022), supporting follow-system and forced languages; server menus, field metadata and runtime messages are re-fetched when the language changes
 - **User detail & value sets**: the user list opens a detail page whose relation tabs embed the original entity lists (tokens, sessions, audit logs, OAuth logs, notices, tenant members) with deep links; a value-set page maintains enum name-value pairs and external list data sources consumed directly by form LOVs
-- **Well tested**: 532 unit tests + 178 E2E tests (174 passed / 4 skipped), with Playwright login session reuse
+- **Unified user navigation**: account pages share one navigation bar for profile, account security and My tenants (multi-tenant); administrators viewing a user get the user summary plus profile, linked accounts, tokens, OAuth log, activity log and notification records, with the target ID preserved across navigation and refresh, keyboard/ARIA support and a horizontally scrollable mobile rail
+- **Well tested**: 852 unit tests passing + Playwright E2E suites covering sign-in, lists, forms, account navigation and user-context flows
 
 ## Screenshots
 
@@ -44,7 +45,10 @@ Add references to both `NewLife.Cube` and `NewLife.Cube.React`, run `dotnet run`
   </tr>
   <tr>
     <td align="center"><a href="Doc/screenshots/en-US/form.png"><img src="Doc/screenshots/en-US/form.png" width="480" alt="Form"></a><br><sub>Form · metadata-driven controls</sub></td>
-    <td align="center"><a href="Doc/screenshots/en-US/user-center.png"><img src="Doc/screenshots/en-US/user-center.png" width="480" alt="Account center"></a><br><sub>Account center · profile & security</sub></td>
+    <td align="center"><a href="Doc/screenshots/en-US/user-center.png"><img src="Doc/screenshots/en-US/user-center.png" width="480" alt="Account center"></a><br><sub>Account center · profile, security & account navigation</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><a href="Doc/screenshots/en-US/user-nav.png"><img src="Doc/screenshots/en-US/user-nav.png" width="900" alt="User navigation"></a><br><sub>User navigation · admin user context with the retained profile tabs</sub></td>
   </tr>
   <tr>
     <td align="center"><a href="Doc/screenshots/en-US/ai-assistant.png"><img src="Doc/screenshots/en-US/ai-assistant.png" width="480" alt="AI assistant"></a><br><sub>AI assistant · streaming chat & form fill</sub></td>

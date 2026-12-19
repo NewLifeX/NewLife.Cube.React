@@ -27,6 +27,8 @@ const LANG_KEY = 'cube-language';
 const THEME_KEY = 'cube-react-theme';
 const DESKTOP = { width: 1728, height: 900 };
 const MOBILE = { width: 390, height: 844 };
+/** 本机未安装 Playwright 对应浏览器时，可用环境变量指向系统 Chrome（CI 仍用默认浏览器） */
+const CHROMIUM_EXECUTABLE = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || '';
 
 /** 列表列偏好：隐藏次要列，保证 1728 宽度内表格完整可读 */
 const COLUMN_PREFS = {
@@ -267,7 +269,7 @@ async function closeForm(page, isZh) {
   await page.waitForTimeout(400);
 }
 
-async function captureLanguage(browser, lang) {
+async function captureLanguage(browser, lang, demoUserId) {
   const dir = path.join(OUT_ROOT, lang);
   fs.mkdirSync(dir, { recursive: true });
   const isZh = lang === 'zh-CN';
@@ -331,6 +333,21 @@ async function captureLanguage(browser, lang) {
   await page.evaluate(() => {
     document.body.style.zoom = '';
   });
+
+  // 用户导航：管理员查看指定用户上下文（UserNav + 用户摘要 + 页内 Tabs 并存）
+  if (demoUserId) {
+    await page.goto(`/Admin/User/Detail/${demoUserId}`);
+    await page.getByTestId('user-nav').waitFor({ timeout: 20000 });
+    await page
+      .waitForFunction(() => {
+        const name = document.querySelector('[data-testid="user-nav-target-name"]')?.textContent ?? '';
+        return !!name && !name.startsWith('用户 #') && !name.startsWith('User #');
+      }, null, { timeout: 15000 })
+      .catch(() => {});
+    await page.locator('.cube-user-detail-title').waitFor({ timeout: 20000 });
+    await settle(page, 900);
+    shots.push(await shot(page, dir, 'user-nav'));
+  }
 
   // AI 助手：列表页提问后有回答气泡
   await page.goto('/Admin/User');
@@ -397,7 +414,7 @@ async function captureLanguage(browser, lang) {
 }
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(CHROMIUM_EXECUTABLE ? { executablePath: CHROMIUM_EXECUTABLE } : {});
   const all = [];
   let setupContext = null;
   let setupPage = null;
@@ -410,7 +427,7 @@ async function captureLanguage(browser, lang) {
 
     for (const lang of LANGS) {
       log(`语言：${lang}`);
-      all.push(...(await captureLanguage(browser, lang)));
+      all.push(...(await captureLanguage(browser, lang, seededIds[0])));
     }
   } finally {
     if (setupPage && seededIds.length) await cleanup(setupPage, seededIds);
