@@ -1,13 +1,15 @@
 # React 皮肤设计说明
 
-> 版本：v1.0 | 日期：2026-12-04 | 设计稿：[React-设计稿.html](React-设计稿.html)
+> 版本：v1.1 | 日期：2026-12-20 | 设计稿：[React-设计稿.html](React-设计稿.html)
 >
 > 基线依据：[魔方皮肤 HTML 设计稿基线](../../../../../NewLife.Cube/Doc/UI设计/设计稿/README.md)、[皮肤功能清单](../../../../../NewLife.Cube/Doc/UI设计/皮肤功能清单.md)、[皮肤设计规范](../../../../../NewLife.Cube/Doc/UI设计/皮肤设计规范.md)；本仓库现状：[功能清单](../../../功能清单.md)、[架构设计](../../../架构设计.md)。
 >
-> 本设计只产出规格，不改代码、不改依赖、不提交 git。落地时以 `web/src` 现有实现为基础逐项对齐。
+> 本设计产出规格，不含生产代码。落地时以 `web/src` 现有实现为基础逐项对齐。
 
 
 > **版本更新（2026-12-04）**：仓库已升级 antd **6.7.2**、vite **8.4.1**、@vitejs/plugin-react **6.3.1**、vitest **5.1.2**、@playwright/test **1.65.2**；React 19.3.1、echarts 6.1.0、react-router-dom 7.18.7、TypeScript 6.0.3 保持最新。设计稿 CDN 已同步为 antd 6.7.2。pnpm build 与 539 个单测通过。
+
+> **版本更新（2026-12-20）**：新增第十屏「用户导航（UserNav）」与 §4.10 完整规格；个人中心与安全屏加入安全概况（真实状态评分）与密码强度提示；设计稿改为**完全离线单文件**：内联 antd 6.7.2 reset 与 FontAwesome 6.7.2（CSS + woff2 字体），移除在线 ECharts 脚本、性能监控保留内联 SVG 静态曲线。无头 Chromium 抽检 26 项通过（1440 / 390、明暗、离线请求 0、控制台错误 0）。
 
 ## 1. 概述与本皮肤定位
 
@@ -42,22 +44,22 @@ React 皮肤是魔方第三代 WebAPI 的单页应用皮肤：React 19 + Ant Des
 | 依赖 | 仓库现状 | 本稿采用 | 建议 |
 |------|----------|----------|------|
 | React / React DOM | `^19.3.1` | 19.3 | 保持 |
-| Ant Design | `^6.7.1` | 6.7.1（CDN reset.css 同版本） | 升级到 **6.7.2** 补丁版；同步替换 CDN reset.css |
+| Ant Design | `^6.7.4` | 6.7.2 reset 内联 + 手写等价视觉层 | 保持；落地以组件与 token 为准 |
 | @ant-design/icons | `^6.3.4` | FontAwesome 仅用于设计稿图标 | 落地继续用 antd 图标，不引入 FontAwesome |
-| Vite | `^8.3.8` | — | 保持 |
-| react-router-dom | `^7.18.6` | — | 保持 |
+| Vite | `^8.4.4` | — | 保持 |
+| react-router-dom | `^7.18.8` | — | 保持 |
 | zustand | `^5.1.0` | — | 保持 |
-| i18next / react-i18next | `^27.2.4` / `^18.0.3` | — | 保持 |
+| i18next / react-i18next | `^27.2.13` / `^18.0.3` | — | 保持 |
 | ECharts | `^6.1.0` | 6.1.0 | 保持 |
-| @newlifex/cube | `0.2.0` | 0.2.0 | 保持锁定；升级需回归字段/列表/工作台契约 |
+| @newlifex/cube | `0.3.0-beta.20261219164719` | — | 按 package.json 固定版本；升级需回归字段/列表/工作台契约 |
 | TypeScript | `^6.0.3` | — | 暂不升级：`typescript-eslint@8.73` peer 上限 `<6.1.0` |
-| Vitest / Playwright | `^5.1.1` / `^1.65.1` | Playwright 无头 Chromium 自检 | 保持 |
+| Vitest / Playwright | `^5.1.2` / `^1.66.1` | 无头 Chromium 自检 | 保持 |
 
 **版本相关说明**：
 
-- antd 6 的组件样式是 CSS-in-JS，CDN 只能提供 `reset.css`；设计稿手写了与 antd 6 一致的视觉层，**落地不得复制这些 CSS**，应通过 `ConfigProvider` token 与组件 token 配置。
-- 设计稿固定使用 `antd@6.7.1/dist/reset.css`、FontAwesome 6.7.2、ECharts 6.1.0；升级 antd 时同步更新 reset.css 版本。
-- 本轮未修改 `package.json`、`pnpm-lock.yaml`、`ChangeLog.md` 或版本号。
+- antd 6 的组件样式是 CSS-in-JS；设计稿手写了与 antd 6 一致的视觉层，**落地不得复制这些 CSS**，应通过 `ConfigProvider` token 与组件 token 配置。
+- 设计稿内联 antd 6.7.2 `reset.css` 与 FontAwesome 6.7.2（CSS + woff2 字体），不请求 CDN；性能监控用内联 SVG 静态曲线。
+- 2026-12-20 的阶段 B 只改 `Doc/UI设计`；依赖升级在阶段 A 独立提交，生产代码在阶段 C 落地。
 
 ## 3. 设计令牌
 
@@ -123,7 +125,7 @@ React 皮肤是魔方第三代 WebAPI 的单页应用皮肤：React 19 + Ant Des
 >
 > `:root` 中还有几项辅助令牌：`--row-h`（44px 表格行高）、`--bg-layout`（= `--bg-page`）、`--border-split`（`rgba(5,5,5,.06)` / 暗色 `rgba(253,253,253,.08)`）、`--mask`、`--scrollbar-thumb/track`。`--demo-*` 与 `--stage-w` 只服务设计稿工具条/宽度示意，不迁移到产品。
 
-## 4. 九屏说明
+## 4. 十屏说明
 
 所有屏共用：`.spec-bar`（功能编号 + 标题 + 用途）、真实中文数据、明暗两套、1440/2560/390 三档宽度示意。屏内注释格式 `[编号] 说明`。
 
@@ -135,7 +137,8 @@ React 皮肤是魔方第三代 WebAPI 的单页应用皮肤：React 19 + Ant Des
 | 表单与详情 | `#screen-form` | D-01 ~ D-06、J-02、J-04 | 3 列分组表单（基本信息/联系与地区/业务与高级控件）、必填与 fieldErrors、只读详情、未保存离开确认、底部固定操作区 |
 | 工作台 | `#screen-workbench` | E-01、E-02、I-01、J-02 | 问候横幅、6 张 KPI、性能监控（5s）、快捷入口、最近登录、个人信息、系统信息；布局编辑栏与 AI 助手“系统诊断” |
 | 通知 | `#screen-notify` | F-01 ~ F-03、J-02、J-04 | 分类 + 铃铛下拉 + 消息列表 + 批量已读/删除；通知偏好、SSE 通道与降级说明 |
-| 个人中心与安全 | `#screen-account` | G-01 ~ G-03、AUTH-5、AUTH-8 | 资料头卡 + 登录统计、基本资料、第三方绑定、登录设备；安全中心、MFA 二维码、关闭账号二次确认 |
+| 个人中心与安全 | `#screen-account` | G-01 ~ G-03、AUTH-5、AUTH-8 | 个人中心 UserNav、资料头卡 + 登录统计、基本资料、第三方绑定、登录设备；安全概况、安全中心、密码强度、MFA 二维码、关闭账号二次确认 |
+| 用户导航 | `#screen-usernav` | UserNav-01 ~ 03、A11Y-NAV | 本人账户 / 管理员查看用户两套上下文；加载、回退、长用户名、横向溢出、无权限状态；入口位置、尺寸、间距、令牌与无障碍规格；与详情内 Tabs 的分层 |
 | 系统管理 | `#screen-admin` | H-01 ~ H-05、H-07、J-02 | 角色权限树（6 权限位）、用户角色分配、设置中心、文件管理、无 `/meta` 降级说明 |
 | 状态页 | `#screen-status` | B-08、J-02、J-03 | 403 / 404 / 500 / 加载 / 空数据；401、429、5xx 的统一处理约定 |
 
@@ -201,6 +204,12 @@ React 皮肤是魔方第三代 WebAPI 的单页应用皮肤：React 19 + Ant Des
 - 登录设备：当前会话与最近记录（设备、时间、IP/归属地）。
 - 安全中心：改密、MFA 管理、邮箱/手机验证与换绑；MFA 展示二维码、密钥、6 位验证码与“备用码仅显示一次”。
 - 关闭账号：危险区说明 30 天不可恢复；输入“注销”后在 Modal 中二次确认，成功后清理登录态回登录页。
+- 2026-12-20 补充：
+  - **页头与容器**：个人中心、安全中心统一使用 `PageHeader` + 880px 居中内容列；安全中心补上标题、说明与返回个人中心入口，不再直接以一张卡片开头。
+  - **安全概况**：安全中心顶部增加评分卡：0–100 分环 + 四项真实状态（账号启用 20、邮箱验证 20、手机验证 20、MFA 40；后端 `mfaAvailable` 为 false 时该项不进分母）+ 一条可执行的下一步建议。分数不伪造，没有真实接口的设备/安全事件不写。
+  - **密码强度**：改密表单「新密码」下增加 4 段强度条（弱 / 一般 / 较强 / 很强）与文字提示，按长度、大小写、数字、符号即时计算；只做提示，不改变既有必填与提交校验。
+  - **状态与语义**：验证/未验证、启用/禁用、在线/离线同时给出图标或文字，不只靠颜色；所有标签按钮的触达 ≥32px，移动端 ≥40px。
+  - **账号入口**：个人中心与安全中心上方显示 UserNav 本人账户上下文（§4.10）；页头快捷按钮保留。
 
 ### 4.8 系统管理
 
@@ -219,6 +228,89 @@ React 皮肤是魔方第三代 WebAPI 的单页应用皮肤：React 19 + Ant Des
 - 空：表格空态 + 新增/导入入口。
 - 统一约定：401 清令牌跳登录、403 本页提示、429 按 Retry-After 倒计时、5xx 保留条件重试；令牌只走 Authorization 头，SSE 用一次性 ticket。
 
+### 4.10 用户导航（UserNav，2026-12-20 新增）
+
+**定位**：把散落在页头按钮与详情内 Tab 的用户入口收敛成一条路径级「用户上下文导航」。它只负责切换用户相关页面，不复制页面内容；`UserDetailPage` 已有的 7 个内嵌关联 Tabs 保留为页内分区（见「与详情 Tabs 的分层」）。设计稿第 10 屏 `#screen-usernav` 画出两种上下文、状态矩阵和尺寸令牌。
+
+**两种上下文**
+
+| 上下文 | 出现条件 | 左侧摘要 | 导航项（按顺序） | 激活规则 |
+|--------|----------|----------|------------------|----------|
+| 本人账户 | 路径为 `/profile`、`/profile/security`、`/profile/tenants` | 32px 账户图标 + 「当前账户 / 我的账户」 | 资料概览 `/profile`；账号安全 `/profile/security`；我的租户 `/profile/tenants`（仅 `enableTenant === true`；已在 `/profile/tenants` 时即使开关关闭也保留，避免标签闪没） | 按当前路径唯一激活 |
+| 管理员查看用户 | 仅 `isSystemAdmin === true`，路径属于 `/Admin/User/Detail`（含 `/Detail/:id`）、`/Admin/User/Edit`、`/Admin/UserConnect`、`/Admin/UserToken`、`/Admin/OAuthLog`、`/Admin/Log`、`/Admin/NotificationRecord`，且能解析出正整数目标 id | 返回用户列表（36×36）+ 头像/首字（36×36）+ 「正在查看用户」+ 显示名或 `用户 #{id}` + `@账号 · 角色` + `#id` 胶囊 | 资料详情（使用皮肤现有的 `/Admin/User/Detail/:id`，并兼容 `/Admin/User/Detail?Id={id}`）；关联账号 `/Admin/UserConnect?userId={id}`；令牌 `/Admin/UserToken?userId={id}`；OAuth 日志 `/Admin/OAuthLog?userId={id}`；操作日志 `/Admin/Log?userId={id}`；通知记录 `/Admin/NotificationRecord?userId={id}&channel=InApp` | 按路径激活；`/Admin/User/Edit` 归入「资料详情」；资料详情页内的 `?tab=` 不改变 UserNav 激活项 |
+
+**目标 id 与权限边界**
+
+- 目标 id 优先级：路由参数 `id` → 查询参数 `userId` → 查询参数 `Id`/`id`。最后两项只在资料详情 / 编辑这类「用户主对象」页生效；关联列表上的普通记录 `id` 不当作目标用户。
+- 只接受正整数且在安全整数范围内；`0`、负数、小数、科学计数法、十六进制、`7abc`、空值都视为无目标，不显示导航。数组查询值只取第一个。
+- `isSystemAdmin` 必须严格等于 `true`；字段缺失、`false`、字符串 `"true"` 都按无权限处理。非系统管理员永远不能通过 `?userId=` 生成指向他人的导航，也不能通过它读取他人摘要。
+- 目标摘要只用于展示：`/Admin/User` 详情请求失败（无权限 / 404 / 网络错误 / 空结果）时退回 `用户 #{id}` 并隐藏账号、角色等摘要；不弹错误、不阻塞导航、不写入 localStorage。
+- 摘要只读取标题、账号、角色等展示字段，不展示敏感字段；返回列表的 `href` 为 `/Admin/User`。
+
+**入口位置与尺寸（桌面）**
+
+- 入口：`MainLayout` 的 `.cube-shell-page-container` 内，`<TabsView />` 下方、`PageHeader` / `UserDetailPage` 页头 / 首张卡片上方；与页面内容同宽（`min(1440px, 100%)`），不放入顶栏或侧栏，不随菜单滚动。
+- 间距：多标签栏下 8px（内容区上内边距）→ UserNav → 下方页头 / 首卡 12px；外层 `margin-bottom: 12px`。
+- 结构：桌面单行 `[上下文块] [1px 分隔线] [可横向滚动的导航项]`；外层 `min-height: 52px`、`padding: 6px 8px`、`border: 1px solid var(--border)`、`border-radius: var(--radius-lg)`、`background: var(--bg-card)`、`box-shadow: var(--shadow-card)`。
+- 上下文块：`padding-inline: 2px 10px`；返回按钮 36×36；头像 36×36（圆角 10px）；名称 13.5px / 600 / 单行省略 / `max-width: 240px`；eyebrow 11px；meta 11.5px；`#id` 胶囊高 22px、等宽数字。上下文块与导航间距 8px。
+- 导航项：高 40px、`padding-inline: 12px`、图标 14px、图标文字间距 6px、字号 13px、项间距 2px、圆角 8px；当前项底部 2px 主色指示条；hover 只换背景与文字，不位移。
+
+**横向溢出、移动端与 RTL**
+
+- 横向溢出：轨道 `flex: 1 1 320px; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; scroll-snap-type: x proximity`；列表 `width: max-content`。只在真的溢出且未到对应边时显示 22px 宽的 `--bg-card` 渐隐（由滚动位置设置 `data-overflow-start/end`），不换行、不缩放；页面本身不产生横滚。
+- 移动端（容器宽 ≤760px，设计稿用工具条「手机 390」检查）：容器折成两行；管理员上下文独占一行（返回 40×40、头像 32、隐藏 meta 仅留名称与 #id），导航项在下一行横向滚动；本人账户隐藏左侧上下文（导航项本身可辨识）。导航项高 44px，触达 ≥44px。
+- RTL：间距/边框使用逻辑属性；轨道起点/终点与两端渐隐方向镜像；滚动方向跟随文档。
+
+**状态与异常**
+
+| 状态 | 规格 |
+|------|------|
+| 加载 | 先显示 `用户 #{id}`，6 个入口立即可用；摘要块 `aria-busy="true"`，副标题用 72×10 骨架，不改变 52px 条高；请求完成后更新标题并用 `aria-live="polite"` 播报，不抢焦点。 |
+| 摘要失败 / 目标不存在 | 名称退回 `用户 #{id}`，隐藏 `@账号 · 角色`，不弹错、不阻塞；导航仍可点。 |
+| 无权限 / 无有效 id / 非相关路径 | 整条 UserNav 不渲染（没有占位）；不请求用户摘要、不写 localStorage。 |
+| 长用户名 / 空显示名 | 名称单行省略，`title` 保留全称；`#id` 始终可见；空显示名与头像首字回退 `用户 #{id}` / `#`；上下文块 `min-width: 0`，不得撑破页面。 |
+| 激活 | 主色浅底 + 主色文字 + 600 字重 + 2px 底部指示条 + `aria-current="page"`；不只靠颜色。 |
+| 悬停 / 聚焦 / 按下 | 悬停 `--bg-muted`；`:focus-visible` 2px `--primary` 外框 + `outline-offset: 1px`；按下不缩小；`prefers-reduced-motion` 时无过渡。 |
+
+**键盘与 ARIA**
+
+- `<nav aria-label="用户导航">` 包住整条；导航项是真实 `<Link>`/`<a>`（带 `href`），可用 Tab 逐个聚焦、Enter 跳转，不依赖点击事件伪造链接。
+- `aria-current="page"` 只给当前项；返回用户列表链接有 `aria-label` 与 `title`；所有图标 `aria-hidden="true"`。
+- 摘要加载中 `aria-busy="true"`，加载完成用 `aria-live="polite"` 更新；首字头像 `aria-hidden`；当前上下文由可见文字与激活态双重表达。
+- 键盘顺序：返回 → 6 个入口（或本人账户 3 项）；溢出时聚焦项自动滚入视野；不设 roving tabindex，不抢焦点。
+- 触达：桌面 40px、≤760px 44px；文字对比：正文 `--text-2` on `--bg-card` ≥4.5:1；激活项用 `--primary` on `--primary-soft` 加字重与指示条。
+
+**主题令牌映射**
+
+| 语义 | 令牌 |
+|------|------|
+| 容器底 / 边框 / 阴影 | `--bg-card` / `--border` / `--shadow-card` |
+| 上下文图标底 / 图标字 | `--primary-soft` / `--primary` |
+| 主文字 / 次文字 / 弱文字 | `--text-1` / `--text-2` / `--text-3` |
+| 悬停背景 | `--bg-muted` |
+| 激活底 / 边 / 字 / 2px 指示条 | `--primary-soft` / `--primary-border` / `--primary` / `--primary` |
+| 焦点轮廓 | `--primary`（2px，`outline-offset: 1px`） |
+| 目标 #id 胶囊 | `--bg-muted` / `--text-2` |
+| 圆角 / 间距 / 控件高 | `--radius-lg`、`--radius`、`--sp-1…6`、`--control-h` |
+| 加载骨架 / 渐隐 | `--bg-muted` → `--border` 渐变 / `--bg-card` 渐变 |
+
+**与详情页既有 Tabs 的分层（避免重复驱动）**
+
+- `UserDetailPage` 保留 7 个 Tabs（基本信息 + 6 个关联列表），继续支持嵌入原列表、搜索/排序/分页、`?tab=` 深链和查看全部。
+- UserNav 只做路径级切换，激活只看 `pathname`，不读取 `?tab=`：`/Admin/User/Detail/42?tab=tokens` 的 UserNav 仍激活「资料详情」，页内 Tab 才激活「令牌」；点击 UserNav 的「令牌」进入 `/Admin/UserToken?userId=42`。
+- 两套导航不共享状态、不互相改写查询参数：页内 Tabs 只改 `tab`，UserNav 只带目标 id 与固定 `channel=InApp`。UserNav 的 6 项按平台规范命名（含「关联账号」），详情内 Tabs 保留既有 7 项（含「第三方授权」「在线会话」），不复用同一激活态。
+
+**验收点**
+
+- [ ] 本人资料 / 安全 / 租户路径显示 UserNav；`enableTenant=true` 显示「我的租户」，关闭时只显示 2 项；已在租户页时第 3 项保留并激活。
+- [ ] 系统管理员在有效目标 id 的用户相关路径看到 6 项、摘要与返回入口；资料 / 编辑激活「资料详情」；其余路径各自激活。
+- [ ] 非管理员、无 id、非法 id、普通页面：不渲染 UserNav、不请求他人详情、不写 localStorage。
+- [ ] 切换后目标 id 保持（`userId` / `Id` / `channel=InApp`）；`Detail/:id` 与 `Detail?Id=` 都可用，不整页刷新。
+- [ ] 桌面单行、≤760px 两行；轨道内部横滚，渐隐只在溢出端出现，文档无页面级横滚；44px 触达。
+- [ ] Tab 可达全部入口、Enter 可跳转、focus-visible 可见、`aria-current` 只给当前项；加载 / 回退 / 长用户名不抖动、不弹错。
+- [ ] 与详情 Tabs 并存时激活态不互相改写；`?tab=` 深链仍保留。
+- [ ] 11 种前端语言词条齐全，无硬编码中文。
+
 ## 5. 落地映射（web/src 真实文件）
 
 | 设计模块 | 现有文件 | 需要的 antd 组件 | 落地说明 |
@@ -230,7 +322,8 @@ React 皮肤是魔方第三代 WebAPI 的单页应用皮肤：React 19 + Ant Des
 | 表单与详情 | `views/form/FormPage.tsx`、`FormDialog.tsx`、`FormFieldItem.tsx`、`DetailDialog.tsx`、`detailValue.tsx`、`components/field/FieldControl.tsx`、`LovSelect.tsx`、`LovSelectTable.tsx`、`AreaCascader.tsx`、`TimeSpanInput.tsx`、`Uploader.tsx`、`RichEditor.tsx`、`WangEditor.tsx`、`JsonEditor.tsx`、`IconSelector.tsx`、`utils/fieldControl.ts`、`utils/numberFormat.ts` | Form、Input、InputNumber、Switch、DatePicker、Select、TreeSelect、Cascader、Radio、Checkbox、Upload、Descriptions、Modal | `resolveControl` 唯一分派；三列栅格；fieldErrors/requiredWhen；未保存确认待加守卫 |
 | 工作台 | `pages/Home/index.tsx`、`hooks/useDashboard.ts`、`styles/home.css`、`components/ai/AiAssistant.tsx`、`aiContext.ts`、`styles/ai.css` | Card、Dropdown、Popover、Empty、Badge；ECharts | 已实现拖动/隐藏/保存、5s 监控、AI SSE 与快捷指令；设计只补视觉与移动端收敛 |
 | 通知 | `components/NotificationBell.tsx`、`rendering/noticeProvider.ts`；建议新增 `views/notify/NotifyCenterPage.tsx`、`views/notify/NotifyPreference.tsx` | Dropdown、Badge、List、Tabs、Switch、Pagination、Empty、Spin | 现有仅铃铛；消息中心/偏好/SSE 按本稿新建；保留 `/Cube/Notice/*` 兼容 |
-| 个人中心与安全 | `pages/Profile/index.tsx`、`pages/ProfileSecurity/index.tsx`、`views/user/UserDetailPage.tsx`、`views/user/userCardMeta.ts`、`stores/user.ts` | Card、Descriptions、Form、Upload、Tag、Modal、Avatar | 资料/绑定/改密/MFA/关闭账号已实现；设计整理为头卡 + 双列 |
+| 个人中心与安全 | `pages/Profile/index.tsx`、`pages/ProfileSecurity/index.tsx`、`views/user/UserDetailPage.tsx`、`views/user/userCardMeta.ts`、`stores/user.ts`、`pages/securityLogic.ts`（建议） | Card、Descriptions、Form、Upload、Tag、Modal、Avatar、Progress | 资料/绑定/改密/MFA/关闭账号已实现；安全概况评分与密码强度为 2026-12-20 新增；内容列统一 880px |
+| 用户导航 | `components/UserNav.tsx`（建议新增）、`utils/userNav.ts`（建议新增）、`layouts/MainLayout/index.tsx`、`i18n/app/*.ts`、`router/index.tsx` | `Link`（react-router）、`@ant-design/icons`、Skeleton | 纯逻辑 `buildUserNavModel` 与渲染分离；挂在内容容器顶部；目标摘要失败回退编号；`Detail` 兼容 query `Id` |
 | 系统管理 | `views/list/components/PermissionDialog.tsx`、`utils/permission.ts`、`views/config/ConfigNav.tsx`、`ConfigPage.tsx`、`views/db/DbPage.tsx`、`views/lov/LovPage.tsx`、`views/widget/WidgetPage.tsx`、`views/viewtrace/ViewTracePage.tsx`、`views/serverinfo/ServerInfoPage.tsx`、`utils/specialPage.ts`；建议新增 `views/role/PermissionPage.tsx`、`views/file/FilePage.tsx` | Table、Checkbox、Select、Tabs、TreeSelect、Upload、Result、Modal | 权限树/用户分配/配置页已存在；文件管理为缺口；无 meta 走 `ConfigPage` 降级 |
 | 状态页 | `pages/Unauthorized/index.tsx`、`pages/NotFound/index.tsx`、`pages/Loading/index.tsx`、`pages/DefaultEntity/index.tsx` | Result、Spin、Empty、Button | 现有 403/404/加载页；补 500 与空态统一组件 |
 
@@ -240,8 +333,9 @@ React 皮肤是魔方第三代 WebAPI 的单页应用皮肤：React 19 + Ant Des
 |------|------|--------|
 | `/` | `pages/Home` 工作台 | 工作台 |
 | `/login`、`/register`、`/activate`、`/forgot-password` | 认证页 | 登录与账号 |
-| `/profile`、`/profile/security` | 个人中心/安全中心 | 个人中心与安全 |
-| `/Admin/User/Detail/:id` | 用户详情（M3 静态路由） | 表单与详情（只读态） |
+| `/profile`、`/profile/security`、`/profile/tenants` | 个人中心 / 安全中心 / 我的租户 | 个人中心与安全；UserNav 本人账户上下文 |
+| `/Admin/User/Detail/:id`、`/Admin/User/Detail`（`?Id=` 兼容） | 用户详情（M3 静态路由） | 用户导航（管理员上下文）；表单与详情（只读态） |
+| `/Admin/User/Edit`、`/Admin/UserConnect`、`/Admin/UserToken`、`/Admin/OAuthLog`、`/Admin/Log`、`/Admin/NotificationRecord` | 用户编辑与关联列表 | 用户导航（管理员上下文，按路径激活对应项；Edit 归「资料详情」） |
 | `*` | `pages/DefaultEntity` 按菜单匹配实体/配置/特殊页 | 列表、表单、系统管理 |
 | 待新增 | 通知中心、文件管理、角色权限整页 | 通知、系统管理 |
 
@@ -251,6 +345,7 @@ React 皮肤是魔方第三代 WebAPI 的单页应用皮肤：React 19 + Ant Des
 
 ### 5.2 建议落地顺序
 
+0. **用户导航**：新增 `utils/userNav.ts`（纯逻辑）与 `components/UserNav.tsx`，挂到 `layouts/MainLayout` 内容容器顶部；保留 `UserDetailPage` 既有关联 Tabs；补齐 11 语言词条、单测与 E2E。
 1. **P0 视觉对齐**：令牌/壳层/列表/表单先按设计稿收敛，补标签右键、刷新、会话恢复。
 2. **列设置抽屉**：复用 `ColumnSetting` 逻辑，将 Popover 容器替换为 Drawer（宽 320，移动端 88%）。
 3. **通知中心**：先做消息中心只读 + 已读/删除，再接 SSE；端点缺失时保留铃铛懒加载。
@@ -262,7 +357,7 @@ React 皮肤是魔方第三代 WebAPI 的单页应用皮肤：React 19 + Ant Des
 | 风险 | 说明 | 处置 |
 |------|------|------|
 | antd 6 CSS-in-JS | 设计稿 `.btn/.control/.table` 是手写等价样式，不能直接搬进仓库 | 只用 token/组件 props 实现；需要微调时用 `components.*` token 或 `styles`，不建平行组件库 |
-| antd 版本与 reset.css | 仓库 `^6.7.1`，设计稿 CDN 6.7.1；建议升 6.7.2 | 升级时同步 reset.css、回归 Table/Form/Modal 间距与暗色边界 |
+| antd 版本与 reset.css | 仓库 `^6.7.4`；设计稿内联 6.7.2 reset | 升级 antd 时同步更新内联 reset（如仍需与仓库 minor 对齐），回归 Table/Form/Modal 间距与暗色边界；设计稿不联网 |
 | 两套明暗机制 | 应用用 ConfigProvider algorithm + `body[data-cube-mode]`，设计稿用 `html[data-theme]` | 落地以应用机制为准；设计稿的 CSS 变量只作取值参考，避免三套变量并存 |
 | 路由与权限 | `*` catch-all 承载所有动态实体页；通知/文件/权限整页若不先注册静态路由，会被当成实体页探测并落到降级页；按钮隐藏不等于鉴权 | 新页面注册比 catch-all 更具体的静态路由；后端仍按 `EntityAuthorize/FileManagerAuthorize` 鉴权；无 `/meta` 走 `specialPage` 分支 |
 | 内容宽度 | 应用内容容器 `min(1440px,100%)`；2560 留白是预期 | 保持 1440 上限；工作台/列表不拉伸到 2560，防止表格过宽 |
@@ -276,25 +371,30 @@ React 皮肤是魔方第三代 WebAPI 的单页应用皮肤：React 19 + Ant Des
 | XSS | 通知/HTML/Markdown/SSE 内容可能含脚本 | 统一 DOMPurify；链接只允许站内相对路径；mermaid 走安全渲染 |
 | 移动端 | 表格、权限树宽度大 | 统一 `.table-wrap` 内部横滚；≤992 侧栏抽屉、表单单列；≤640 隐藏右键菜单和 AI 展开面板 |
 | 无障碍 | 设计稿自定义 checkbox/switch 是静态展示 | 落地必须用 antd 受控组件；图标按钮保留 aria-label，focus-visible 可见 |
+| 重复导航冲突 | UserNav 与 `UserDetailPage` 已有 Tabs 都能切用户维度 | UserNav 按 `pathname` 激活，不读取/改写 `?tab=`；详情 Tabs 按 `tab` 激活；`Detail/:id?tab=tokens` 时 UserNav 仍激活「资料详情」 |
+| 目标摘要越权 | `?userId=` 可被任意改写 | 仅 `isSystemAdmin === true` 才生成管理员上下文；非管理员整条不渲染、不请求、不写 localStorage；摘要失败只回退 `用户 #{id}` |
+| 用户导航横向溢出 | 6 项在手机宽度可能撑破页面 | 轨道内部横滚 + scroll-snap + 溢出端渐隐；≤760px 两行；E2E 断言文档 `scrollWidth <= innerWidth` |
 
 ## 7. 验收清单
 
 ### 7.1 设计稿结构
 
 - [x] 单文件、UTF-8 无 BOM、`lang="zh-CN"`、meta description、标题“React 皮肤设计稿 - 魔方”。
-- [x] 顶部固定工具条：9 屏按钮、明暗、1440/2560/390 宽度示意；切屏同步 `location.hash`，刷新按 hash / localStorage 恢复。
-- [x] 9 个 `section.screen`，锚点 `screen-login|shell|list|form|workbench|notify|account|admin|status`，无重复 id。
-- [x] 9 个 `.spec-bar`，均含功能编号、标题、用途；HTML 注释 87 处标注编号与现有端点。
+- [x] 顶部固定工具条：10 屏按钮、明暗、1440/2560/390 宽度示意；切屏同步 `location.hash`，刷新按 hash / localStorage 恢复。
+- [x] 10 个 `section.screen`，锚点 `screen-login|shell|list|form|workbench|notify|account|usernav|admin|status`，无重复 id。
+- [x] 10 个 `.spec-bar`，均含功能编号、标题、用途；HTML 注释 92 处标注编号与现有端点。
 - [x] `:root` 令牌逐项注释，`html[data-theme="dark"]` 覆盖完整。
 - [x] 真实中文数据；无拉丁占位文、无待办标记、无模板占位符；头像全部内联 SVG 首字母圆。
 - [x] 相对链接有效（屏幕内仅 `#screen-*`，全部锚点存在）。
 - [x] 危险操作二次确认：批量删除、删除全部、清空表、关闭账号。
 - [x] 响应式：≤992 侧栏抽屉/表单单列/工具栏收敛；≤640 单列；表格统一内部横滚。
 - [x] 无障碍：图标按钮 aria-label、表单 label/for、focus-visible 轮廓、状态文字不只用颜色。
+- [x] UserNav：本人账户与管理员两套上下文、加载/回退/长名/溢出/无权限状态、尺寸与令牌表；真实 `nav`/`a`、`aria-current`、focus-visible；窄容器两端渐隐由真实滚动宽度驱动。
+- [x] 完全离线：无 `<link>` / 外部 `<script>` / `url(http…)` / `@import`；antd reset、FontAwesome CSS 与 10 个 woff2 字体引用全部内联为 data URI。
 
 ### 7.2 自动抽检（无头 Chromium）
 
-使用仓库内 Playwright 1.65.1（`web/node_modules/@playwright/test`）以 `file://` 打开设计稿，结果：
+2026-12-20 使用仓库内 Playwright 1.66.1 + 本机 Chrome 无头，以 `file://` 打开设计稿（临时脚本与截图不入库），**26 项检查全部通过**：
 
 | 检查 | 1440 | 390 |
 |------|------|-----|
@@ -302,21 +402,52 @@ React 皮肤是魔方第三代 WebAPI 的单页应用皮肤：React 19 + Ant Des
 | 控制台错误 | 0 | 0 |
 | 页面异常 | 0 | 0 |
 | 屏切换后回到页首（规格条不被工具条遮挡） | 通过 | 通过 |
-| 9 屏逐一切换 | 通过 | 通过 |
+| 10 屏逐一切换 | 通过 | 通过 |
 | 表单列数 | 3 列 | 1 列 |
 | 内部表格横向滚动 | 是 | 是（不产生文档横滚） |
+| 外部网络请求 | 0 | 0 |
+| UserNav 横向溢出 + 两端渐隐（窄容器 / 390 舞台） | 通过（`data-overflow-end=true`） | 通过（轨道 579 / 328，项高 44） |
+| UserNav 点击 / 键盘 Enter 切换激活态 + `aria-current` | 通过 | — |
 
-补充：在 1440 视口选择 2560 时舞台宽 2560，由 `.stage-outer` 横向滚动承载，文档本身无横滚；在 2560 视口内容仍限宽 1440 居中。暗色切换与刷新恢复通过；`#screen-admin` 刷新后仍为当前屏；`localStorage` 记录屏幕/主题/宽度。
+补充：工具条切「手机 390」时舞台宽 390、文档仍 1440 无横滚（舞台内部布局走容器查询）；390 真实视口下 `scrollWidth=390`，账号与用户导航屏均无页面级横滚。暗色账号屏 / 用户导航屏同样无横滚；暗色切换与刷新恢复通过；Font Awesome 通过内联 webfont 渲染（`document.fonts.check` 为 true）；`localStorage` 记录屏幕/主题/宽度。
 
 ### 7.3 文件指标
 
 | 文件 | 行数 | 大小 |
 |------|------|------|
-| `React-设计稿.html` | 3,951 行 | 约 342 KB |
-| `React-设计说明.md` | 318 行 | 约 29 KB |
+| `React-设计稿.html` | 4,602 行 | 约 1.6 MB（含内联字体/CSS） |
+| `React-设计说明.md` | 453 行 | 约 47 KB |
 
 ### 7.4 未执行项与边界
 
-- 未运行 `pnpm build`、未改 `package.json`、未升级依赖、未提交 git；本轮只交付两份设计文档。
+- 阶段 B 只改 `Doc/UI设计` 下 HTML 与说明两份设计文档，不改生产代码；依赖在阶段 A 独立提交，功能实现在阶段 C。
 - 设计稿不替代实现：文件管理、消息中心、SSE、独立权限页、标签持久化等仍是代码缺口，需按第 5 节顺序落地。
 - 视觉中的 antd 组件是手写等价样式；真实实现以 antd 6 组件与 token 为准，不复制设计稿 CSS。
+
+## 8. 2026-12-20 优化记录（保留 / 改进 / 新增）
+
+### 8.1 保留
+
+- 既有 AntD 6 设计语言与令牌：主色、明暗两套、控件 32px、卡片圆角 8px；壳层尺寸 240 / 56 / 38 与 1440 内容上限不变。
+- 原有 9 屏、真实中文数据、无外部图片的离线评审方式（改为全内联后更彻底）。
+- 个人中心与安全的既有能力：资料编辑、头像、第三方绑定、改密、MFA、关闭账号。
+- `UserDetailPage` 的 7 个内嵌关联 Tabs、`?tab=` 深链、嵌入列表的搜索/排序/分页与查看全部。
+
+### 8.2 改进
+
+| 项目 | 原来 | 优化后 |
+|------|------|--------|
+| 信息层级 | 个人中心只有页头动作；安全中心没有页头；账号容器 880 / 720 不一致 | 两页统一 880px 居中内容列与 `PageHeader`；账号安全由 UserNav 明示；安全中心新增「安全概况」 |
+| 表单反馈 | 改密只有文字规则 | 新密码下增加 4 段密码强度条（弱 / 一般 / 较强 / 很强）与说明，实时提示不改校验 |
+| 状态语义 | 主要依靠颜色标签 | 验证/评分状态带文字、图标与数字；评分给出 /100 与下一步可执行建议，不只靠颜色 |
+| 间距与密度 | 页头、卡片、安全概况之间无统一基准 | UserNav 与页头 / 首卡 12px；页头与卡片间 12px；卡片内 16px；移动端两行不挤压内容 |
+| 溢出与移动端 | 无用户级横向导航 | UserNav 轨道内横滚、scroll-snap、溢出端 22px 渐隐；≤760px 两行，导航项 44px；文档无横滚 |
+| 无障碍 | 依赖 antd 默认行为 | UserNav 全键盘可达、`aria-current` / `aria-label` / `aria-live` / `aria-busy`、focus-visible 可见、reduced-motion；图标 aria-hidden |
+
+### 8.3 新增
+
+- 第 10 屏 `screen-usernav`：A 本人账户 / B 管理员查看用户 / C 状态矩阵（加载、回退、长用户名、溢出、无权限）/ D 尺寸、间距、令牌与无障碍规格，A、B 可点击演示激活态。
+- §4.10 UserNav 规格：两套上下文、入口位置与尺寸、目标 id 与权限、溢出与渐隐、移动端与 RTL、状态与异常、键盘与 ARIA、主题令牌映射、与详情 Tabs 的分层、验收点。
+- 安全概况：评分权重 账号启用 20 / 邮箱验证 20 / 手机验证 20 / MFA 40（MFA 不可用不进分母），下一步建议。
+- 密码强度条（4 档）及保持既有提交校验的约束。
+- 完全离线设计稿：内联 antd reset + FontAwesome CSS/woff2；移除在线 ECharts，性能监控用已有的内联 SVG 静态曲线。
