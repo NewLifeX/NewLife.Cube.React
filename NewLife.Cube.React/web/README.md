@@ -18,7 +18,7 @@
 | 数据 | axios（`@newlifex/cube` createCubeApi / createPageStore） |
 | 图表 | ECharts 6（懒加载） |
 | AI | `marked` + `dompurify` + mermaid（CDN 懒加载） |
-| 测试 | Vitest 5 + RTL（单测）；Playwright 1.65（E2E） |
+| 测试 | Vitest 5 + RTL（单测）；Playwright 1.66（E2E） |
 | 质量 | ESLint 10 扁平配置（TypeScript + 经典 React Hooks 规则） |
 
 ---
@@ -93,6 +93,8 @@ pnpm test:e2e
 **副账号（强烈建议）**：魔方是单会话策略——同一账号再次登录会吊销旧令牌。凡会**重新登录**的用例（保存密码、SSO 回调、退出登录、权限 API 集成）使用副账号，避免共享登录态失效；配置 `$env:E2E_ALT_USER` / `$env:E2E_ALT_PASS`（缺省回退主账号）。
 
 **多租户用例（独立宿主）**：租户切换用例需要 `EnableTenant=true`，而开启后匿名注册必须携带租户信息，会影响普通注册流程，因此由 `e2e/tenant-host.ps1` 复制一份**可丢弃**的宿主与数据库副本（`Bin/Tenant/`）在 5051 启动，只跑 `tenant.spec.ts`。主宿主保持多租户关闭，其余 spec 不受影响。
+
+**隔离 mock 用例**：`profile-tenants.mock.spec.ts`、`special-pages.mock.spec.ts`、`tenant-members.mock.spec.ts` 使用各自硬编码的 Vite 预览地址（4173/5183）与 `page.route` 全量 mock，不在默认 `playwright.config.ts` 的 chromium project 中运行。需要时按脚本头注释分别执行 `pnpm exec playwright test --config playwright.tenants.config.ts` 或 `playwright.tenant-members.config.ts`（先构建到对应 `../../.tmp/...-web-dist`）。默认 `pnpm test:e2e` 跑真实宿主 + 多租户宿主（`tenant.spec.ts`、`user-nav-tenant.spec.ts`）以及 session/journey 用例。
 
 **不再有环境跳过**：AI 助手按 `Site.features.ai.enabled`（演示库 `AISwitch=true`）确定性执行；原 ViewTrace 用例已删除——API 版没有 `ViewTraceController`，《皮肤功能清单》§5.5 明确视图解析诊断属 Razor 专属、SPA 不实现。
 
