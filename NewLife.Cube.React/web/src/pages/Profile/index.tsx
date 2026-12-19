@@ -233,9 +233,8 @@ export default function ProfilePage() {
   const platforms = binds?.oAuthItems ?? [];
 
   return (
-    <div>
+    <div style={{ maxWidth: 880, margin: '0 auto' }}>
       <PageHeader title={t('个人中心')} />
-      <div style={{ maxWidth: 880, margin: '0 auto' }}>
       {/* 用户卡：大头像 + 昵称 + 角色 + 在线状态 + 登录统计 */}
       <Card style={{ marginBottom: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
@@ -434,7 +433,6 @@ export default function ProfilePage() {
           </Button>
         </Space>
       </Card>
-      </div>
     </div>
   );
 }

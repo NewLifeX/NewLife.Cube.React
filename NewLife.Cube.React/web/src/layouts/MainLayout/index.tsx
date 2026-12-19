@@ -11,6 +11,7 @@ import { useLocation } from 'react-router-dom';
 import SiderMenu from './SiderMenu';
 import HeaderBar from './HeaderBar';
 import TabsView from '@/components/TabsView';
+import UserNav from '@/components/UserNav';
 import { t } from '@/i18n';
 import AiAssistant from '@/components/ai/AiAssistant';
 import { getConfig } from '@/configure';
@@ -113,7 +114,10 @@ export default function MainLayout({ children }: { children: ReactNode }) {
         )}
         <TabsView />
         <Content className="cube-shell-body">
-          <div className="cube-shell-page-container">{children}</div>
+          <div className="cube-shell-page-container">
+            <UserNav />
+            {children}
+          </div>
         </Content>
         {cfg.footer.show && (
           <Footer className="cube-shell-footer">

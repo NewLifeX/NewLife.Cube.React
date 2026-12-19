@@ -8,16 +8,41 @@
  * 5. 注销账号（POST /Auth/CloseAccount，不可恢复；成功后清理本地登录态并跳登录页）
  */
 import { useEffect, useState } from 'react';
-import { Alert, App, Button, Card, Descriptions, Form, Input, Modal, Space, Tag } from 'antd';
-import { LockOutlined } from '@ant-design/icons';
+import { Alert, App, Button, Card, Descriptions, Form, Input, Modal, Progress, Space, Tag } from 'antd';
+import { ArrowLeftOutlined, CheckCircleOutlined, LockOutlined, MinusCircleOutlined } from '@ant-design/icons';
+import { useNavigate } from 'react-router-dom';
 import { api } from '@/api';
 import { t } from '@/i18n';
+import PageHeader from '@/components/PageHeader';
 import { useUserStore, logoutAndRedirect } from '@/stores/user';
+import {
+  computeSecurityScore,
+  nextSecurityAction,
+  scorePasswordStrength,
+  type SecurityNextAction,
+} from './securityLogic';
 
 type Panel = 'mail' | 'sms' | null;
 
+/** 密码强度 1–4 档对应的整句词条键 */
+const PASSWORD_STRENGTH_KEYS = [
+  '密码强度：弱',
+  '密码强度：一般',
+  '密码强度：较强',
+  '密码强度：很强',
+] as const;
+
+/** 下一条安全建议对应的词条键 */
+const NEXT_ACTION_KEYS: Record<SecurityNextAction, string> = {
+  mail: '验证邮箱',
+  mobile: '验证手机号',
+  mfa: '开启 MFA',
+  none: '当前账号保护已完善',
+};
+
 export default function ProfileSecurityPage() {
   const { message } = App.useApp();
+  const navigate = useNavigate();
   const [form] = Form.useForm();
   const [pwdForm] = Form.useForm();
   const userInfo = useUserStore((s) => s.userInfo);
@@ -75,6 +100,18 @@ export default function ProfileSecurityPage() {
   const [mfaBusy, setMfaBusy] = useState(false);
   const [disableOpen, setDisableOpen] = useState(false);
   const [disableCode, setDisableCode] = useState('');
+
+  // 安全概况：评分与下一步建议只由账号真实状态派生（没有真实接口的设备/事件不展示）。
+  const accountEnabled = userInfo?.enable !== false;
+  const securityPosture = {
+    enable: accountEnabled,
+    mailVerified: userInfo?.mailVerified === true,
+    mobileVerified: userInfo?.mobileVerified === true,
+    mfaAvailable,
+    mfaEnabled,
+  };
+  const securityScore = computeSecurityScore(securityPosture);
+  const securityNextAction = nextSecurityAction(securityPosture);
 
   useEffect(() => {
     api.user
@@ -172,7 +209,87 @@ export default function ProfileSecurityPage() {
   };
 
   return (
-    <div style={{ maxWidth: 720, margin: '0 auto' }}>
+    <div style={{ maxWidth: 880, margin: '0 auto' }}>
+      <PageHeader
+        title={t('安全中心')}
+        description={t('管理密码、双重验证与联系方式')}
+        extra={
+          <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/profile')}>
+            {t('返回个人中心')}
+          </Button>
+        }
+      />
+
+      {/* 安全概况：0–100 评分只来自真实状态；权重与下一步建议见 securityLogic.ts */}
+      <Card
+        title={t('安全概况')}
+        extra={
+          <Tag color={securityScore >= 100 ? 'success' : 'warning'}>
+            {securityScore >= 100 ? t('状态良好') : t('建议改进')}
+          </Tag>
+        }
+        style={{ marginBottom: 16 }}
+        data-testid="security-posture"
+      >
+        <div className="cube-security-posture">
+          <Progress
+            type="circle"
+            percent={securityScore}
+            size={84}
+            aria-label={`${t('安全评分')} ${securityScore} / 100`}
+            format={(percent) => (
+              <span className="cube-security-score" aria-hidden="true">
+                {percent}
+                <small>/100</small>
+              </span>
+            )}
+          />
+          <div className="cube-security-posture-body">
+            <div className="cube-security-posture-list">
+              <span className={accountEnabled ? 'cube-security-posture-item is-ok' : 'cube-security-posture-item is-warn'}>
+                {accountEnabled ? <CheckCircleOutlined /> : <MinusCircleOutlined />}
+                {accountEnabled ? t('账号已启用') : t('禁用')}
+              </span>
+              <span
+                className={
+                  securityPosture.mailVerified
+                    ? 'cube-security-posture-item is-ok'
+                    : 'cube-security-posture-item is-warn'
+                }
+              >
+                {securityPosture.mailVerified ? <CheckCircleOutlined /> : <MinusCircleOutlined />}
+                {securityPosture.mailVerified ? t('邮箱已验证') : t('邮箱未验证')}
+              </span>
+              <span
+                className={
+                  securityPosture.mobileVerified
+                    ? 'cube-security-posture-item is-ok'
+                    : 'cube-security-posture-item is-warn'
+                }
+              >
+                {securityPosture.mobileVerified ? <CheckCircleOutlined /> : <MinusCircleOutlined />}
+                {securityPosture.mobileVerified ? t('手机已验证') : t('手机未验证')}
+              </span>
+              {mfaAvailable ? (
+                <span
+                  className={
+                    securityPosture.mfaEnabled
+                      ? 'cube-security-posture-item is-ok'
+                      : 'cube-security-posture-item is-warn'
+                  }
+                >
+                  {securityPosture.mfaEnabled ? <CheckCircleOutlined /> : <MinusCircleOutlined />}
+                  {securityPosture.mfaEnabled ? t('MFA 已开启') : t('MFA 未开启')}
+                </span>
+              ) : null}
+            </div>
+            <div className="cube-security-posture-next" data-testid="security-posture-next">
+              {t('下一步：{{action}}', { action: t(NEXT_ACTION_KEYS[securityNextAction]) })}
+            </div>
+          </div>
+        </div>
+      </Card>
+
       <Card title={t('联系方式验证')} style={{ marginBottom: 16 }}>
         <Descriptions
           column={1}
@@ -269,6 +386,37 @@ export default function ProfileSecurityPage() {
             extra={t('要求 8 位起且包含数字、大小写字母和符号')}
           >
             <Input.Password prefix={<LockOutlined />} placeholder={t('请输入新密码')} autoComplete="new-password" />
+          </Form.Item>
+          {/* 密码强度仅做即时提示（4 档）；不改变既有必填、长度与提交校验 */}
+          <Form.Item noStyle shouldUpdate={(prev, cur) => prev.newPassword !== cur.newPassword}>
+            {({ getFieldValue }) => {
+              const value = String(getFieldValue('newPassword') ?? '');
+              if (!value) return null;
+              const strength = scorePasswordStrength(value);
+              const labelKey = PASSWORD_STRENGTH_KEYS[Math.min(4, Math.max(1, strength)) - 1];
+              return (
+                <div
+                  className="cube-password-strength"
+                  data-level={strength}
+                  data-testid="password-strength"
+                  role="meter"
+                  aria-valuemin={0}
+                  aria-valuemax={4}
+                  aria-valuenow={strength}
+                  aria-label={t(labelKey)}
+                >
+                  <div className="cube-password-strength-bars" aria-hidden="true">
+                    {[0, 1, 2, 3].map((index) => (
+                      <span key={index} className={index < strength ? 'is-on' : undefined} />
+                    ))}
+                  </div>
+                  <div className="cube-password-strength-label">
+                    <strong>{t(labelKey)}</strong>
+                    <span>{t('建议 12 位以上，混合大小写、数字与符号')}</span>
+                  </div>
+                </div>
+              );
+            }}
           </Form.Item>
           <Form.Item
             name="newPassword2"

@@ -1,0 +1,113 @@
+/* ============================================================
+   个人中心与安全中心（2026-12-20）
+   - 安全概况评分卡：0–100 评分只来自真实账号状态；
+   - 密码强度 4 档条，仅作为即时提示；
+   - 只使用既有 --cube-* 令牌。
+   ============================================================ */
+.cube-security-posture {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.cube-security-score {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--cube-text);
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.05;
+}
+
+.cube-security-score small {
+  margin-top: 2px;
+  color: var(--cube-text-muted);
+  font-size: 10px;
+  font-weight: 400;
+}
+
+.cube-security-posture-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 220px;
+}
+
+.cube-security-posture-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.cube-security-posture-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--cube-text-secondary);
+  font-size: 12.5px;
+}
+
+.cube-security-posture-item.is-ok .anticon {
+  color: var(--cube-success);
+}
+
+.cube-security-posture-item.is-warn .anticon {
+  color: var(--cube-warning);
+}
+
+.cube-security-posture-next {
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--cube-surface-muted);
+  color: var(--cube-text-secondary);
+  font-size: 12.5px;
+}
+
+.cube-password-strength {
+  margin: 6px 0 18px;
+}
+
+.cube-password-strength-bars {
+  display: flex;
+  gap: 4px;
+}
+
+.cube-password-strength-bars span {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--cube-border-soft);
+}
+
+.cube-password-strength[data-level='1'] .is-on {
+  background: var(--cube-danger);
+}
+
+.cube-password-strength[data-level='2'] .is-on {
+  background: var(--cube-warning);
+}
+
+.cube-password-strength[data-level='3'] .is-on {
+  background: var(--cube-primary);
+}
+
+.cube-password-strength[data-level='4'] .is-on {
+  background: var(--cube-success);
+}
+
+.cube-password-strength-label {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-top: 4px;
+  color: var(--cube-text-muted);
+  font-size: 11.5px;
+}
+
+.cube-password-strength-label strong {
+  color: var(--cube-text-secondary);
+  font-weight: 500;
+}

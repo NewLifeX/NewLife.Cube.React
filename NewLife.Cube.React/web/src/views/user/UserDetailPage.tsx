@@ -87,10 +87,12 @@ function isTrue(value: unknown): boolean {
  * @returns 页面节点
  */
 export default function UserDetailPage() {
-  const { id = '' } = useParams<{ id: string }>();
+  const { id: routeId = '' } = useParams<{ id?: string }>();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
+  // 兼容 /Admin/User/Detail?Id=7（会被路由归一化到 /Detail/7；直接渲染时也能兜底）
+  const id = routeId || searchParams.get('Id') || searchParams.get('id') || '';
   // 当前登录用户：查看本人时提供用户中心入口（对齐 MVC _User_Nav 的本人专属 Tab）
   const currentUser = useUserInfo();
   const isSelf = currentUser?.id != null && String(currentUser.id) === id;

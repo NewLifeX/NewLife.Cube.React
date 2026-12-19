@@ -4,7 +4,7 @@
  * - 静态路由表 + catch-all `*` → DefaultEntity（按菜单匹配动态实体页）
  * - 每个路由通过 handle 声明元数据：auth（是否需登录）、layout（是否用主布局）、title
  */
-import { createBrowserRouter } from 'react-router-dom';
+import { createBrowserRouter, Navigate, useLocation } from 'react-router-dom';
 import RootLayout from '@/layouts/RootLayout';
 import { t } from '@/i18n';
 import LoginPage from '@/pages/Login';
@@ -23,6 +23,7 @@ import UnauthorizedPage from '@/pages/Unauthorized';
 import ServerErrorPage from '@/pages/ServerError';
 import LoadingPage from '@/pages/Loading';
 import DefaultEntityPage from '@/pages/DefaultEntity';
+import { parseUserId } from '@/utils/userNav';
 
 /** 路由元数据 */
 export interface RouteMeta {
@@ -40,6 +41,30 @@ export interface RouteMeta {
   fixed?: boolean;
   /** 动态实体页（catch-all），标签标题需从菜单解析 */
   dynamic?: boolean;
+}
+
+/**
+ * 兼容旧式用户详情链接 `/Admin/User/Detail?Id={id}`。
+ *
+ * 皮肤现有详情路由是 `/Admin/User/Detail/:id`；带 query 的地址归一化到现有路由，
+ * 同时保留 `tab`、`from` 等查询参数，避免多标签/深链丢失目标。非法或缺失 id 时
+ * 交给详情页自己的「未找到」状态。
+ */
+function UserDetailCompatRedirect() {
+  const location = useLocation();
+  const search = new URLSearchParams(location.search);
+  const id = parseUserId(search.get('Id') ?? search.get('id'));
+  if (!id) return <UserDetailPage />;
+
+  search.delete('Id');
+  search.delete('id');
+  const query = search.toString();
+  return (
+    <Navigate
+      replace
+      to={{ pathname: `/Admin/User/Detail/${id}`, search: query ? `?${query}` : '' }}
+    />
+  );
 }
 
 export const router = createBrowserRouter([
@@ -113,6 +138,12 @@ export const router = createBrowserRouter([
         path: 'error',
         element: <ServerErrorPage />,
         handle: { title: t('服务器错误'), titleKey: '服务器错误', auth: false, layout: false, tab: false } as RouteMeta,
+      },
+      {
+        // 旧式 query 深链（?Id=7）兼容；统一归一化到现有 /Detail/:id 路由
+        path: 'Admin/User/Detail',
+        element: <UserDetailCompatRedirect />,
+        handle: { title: t('用户详情'), titleKey: '用户详情', auth: true, tab: true } as RouteMeta,
       },
       {
         // 用户详情是静态路由（M3 自定义页），比 catch-all 更具体；编辑仍走 /Admin/User/Edit?id=
