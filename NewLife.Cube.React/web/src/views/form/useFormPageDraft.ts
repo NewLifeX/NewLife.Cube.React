@@ -85,7 +85,9 @@ export function useReturnToList(resource: string) {
     const list = new URLSearchParams(location.search);
     list.delete('id');
     list.delete('from');
-    const target = location.pathname.endsWith('/') ? location.pathname : `${location.pathname}/`;
+    // 表单路径（/Edit、/Add、/New）的上一级才是列表；保留列表已有的查询参数
+    const target =
+      location.pathname.replace(/\/+(edit|add|new|detail)\/?$/i, '').replace(/\/+$/, '') || '/';
     const query = list.toString();
     void navigate(query ? `${target}?${query}` : target);
   }, [navigate, location.pathname, location.search, resource]);
