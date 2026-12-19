@@ -129,4 +129,17 @@ describe('UserDetailPage', () => {
 
     expect(await screen.findByText('用户不存在')).toBeInTheDocument();
   });
+
+  it('兼容 /Admin/User/Detail?Id=7 旧式查询链接', async () => {
+    render(
+      <MemoryRouter initialEntries={['/Admin/User/Detail?Id=7']}>
+        <Routes>
+          <Route path="/Admin/User/Detail" element={<UserDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect((await screen.findAllByText('张三')).length).toBeGreaterThan(0);
+    expect(apiMocks.getDetail).toHaveBeenCalledWith('/Admin/User', '7');
+  });
 });

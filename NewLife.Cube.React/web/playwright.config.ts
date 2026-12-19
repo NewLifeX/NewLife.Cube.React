@@ -19,8 +19,10 @@ const authFile = process.env.E2E_AUTH_FILE || '.auth/admin.json';
 const tenantAuthFile = process.env.E2E_TENANT_AUTH_FILE || '.auth/tenant.json';
 /** 会重新登录/登出、从而吊销共享令牌的用例（放到最后执行） */
 const SESSION_SPECS = /(logout|close-account|role-permission-api)\.spec\.ts/;
-/** 多租户专用用例 */
-const TENANT_SPECS = /tenant\.spec\.ts/;
+/** 多租户专用用例（含多租户宿主上的用户导航验证） */
+const TENANT_SPECS = /(tenant|user-nav-tenant)\.spec\.ts/;
+/** 独立 Vite 预览的 mock 用例：各有固定 ORIGIN 与专用 config，不在默认后端宿主上跑 */
+const MOCK_SPECS = /(profile-tenants|special-pages|tenant-members)\.mock\.spec\.ts/;
 /** 全链路手工冒烟（含真实登录与退出，必须最后执行，避免吊销共享令牌） */
 const JOURNEY_SPEC = /journey\.spec\.ts/;
 
@@ -70,7 +72,7 @@ export default defineConfig({
       dependencies: ['setup'],
       // 多租户用例走独立宿主；重新登录/登出的用例放到最后的 session project；
       // 全链路冒烟含真实登录与退出，放到 session 之后的 journey project
-      testIgnore: [SESSION_SPECS, TENANT_SPECS, JOURNEY_SPEC],
+      testIgnore: [SESSION_SPECS, TENANT_SPECS, JOURNEY_SPEC, MOCK_SPECS],
     },
     {
       name: 'tenant-setup',
