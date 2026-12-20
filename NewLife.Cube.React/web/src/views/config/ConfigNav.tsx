@@ -82,17 +82,22 @@ export default function ConfigNav({ currentPath }: ConfigNavProps) {
 
   return (
     <div className="cube-config-nav">
-      {ALL_CONFIG_NAV.map((item) => (
-        <Button
-          key={item.path}
-          type={current?.path === item.path ? 'primary' : 'text'}
-          size="small"
-          className="cube-config-nav-item"
-          onClick={() => navigate(item.path)}
-        >
-          {item.label}
-        </Button>
-      ))}
+      {ALL_CONFIG_NAV.map((item) => {
+        const active = current?.path === item.path;
+        return (
+          <Button
+            key={item.path}
+            type={active ? 'primary' : 'text'}
+            size="small"
+            className="cube-config-nav-item"
+            aria-current={active ? 'page' : undefined}
+            data-config-path={item.path}
+            onClick={() => navigate(item.path)}
+          >
+            {item.label}
+          </Button>
+        );
+      })}
     </div>
   );
 }

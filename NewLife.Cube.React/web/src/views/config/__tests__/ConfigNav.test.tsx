@@ -89,6 +89,11 @@ describe('ConfigNav 渲染', () => {
       (b) => b.textContent === '魔方设置',
     );
     expect(currentBtn?.className).toContain('ant-btn-primary');
+    expect(currentBtn).toHaveAttribute('aria-current', 'page');
+    const otherBtn = Array.from(container.querySelectorAll('.cube-config-nav-item')).find(
+      (b) => b.textContent === 'React设置',
+    );
+    expect(otherBtn).not.toHaveAttribute('aria-current');
   });
 
   it('未知路径不高亮任何项', () => {

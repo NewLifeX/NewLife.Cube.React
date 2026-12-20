@@ -1,0 +1,454 @@
+/* 设置中心：页面布局、状态/恢复/保存操作条、表单打开方式偏好卡 */
+.cube-config-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.cube-config-card > .ant-card-body {
+  padding: 0 16px 12px;
+}
+
+.cube-config-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 220px;
+}
+
+.cube-config-load-error {
+  padding: 16px 0;
+}
+
+.cube-config-save-error {
+  margin-top: 12px;
+}
+
+.cube-config-fields {
+  min-width: 0;
+}
+
+.cube-config-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin: 8px -16px 0;
+  padding: 12px 16px;
+  border-top: 1px solid var(--cube-border-soft);
+  border-radius: 0 0 8px 8px;
+  background: var(--cube-surface-bg);
+}
+
+.cube-config-actions-buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.cube-config-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: rgba(82, 196, 26, 0.1);
+  color: var(--cube-success);
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+.cube-config-status::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  content: '';
+  opacity: 0.85;
+}
+
+.cube-config-status.is-dirty {
+  background: rgba(250, 173, 20, 0.14);
+  color: #d48806;
+}
+
+.cube-config-status.is-saving {
+  background: var(--cube-primary-soft);
+  color: var(--cube-primary);
+}
+
+.cube-config-status.is-error {
+  background: rgba(255, 77, 79, 0.1);
+  color: var(--cube-danger);
+}
+
+/* 表单打开方式偏好卡 */
+.cube-surface-preference {
+  min-width: 0;
+  padding: 16px 20px 14px;
+  border: 1px solid var(--cube-border-soft);
+  border-radius: 10px;
+  background: var(--cube-surface-bg);
+  box-shadow: var(--cube-shadow-soft);
+}
+
+.cube-surface-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.cube-surface-head-copy {
+  min-width: 0;
+}
+
+.cube-surface-head-copy h3 {
+  margin: 0 0 4px;
+  color: var(--cube-text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.cube-surface-head-copy p {
+  margin: 0;
+  color: var(--cube-text-secondary);
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+
+.cube-surface-state-wrap {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  max-width: 280px;
+  text-align: right;
+}
+
+.cube-surface-state {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(82, 196, 26, 0.1);
+  color: var(--cube-success);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.cube-surface-state.is-dirty {
+  background: rgba(250, 173, 20, 0.14);
+  color: #d48806;
+}
+
+.cube-surface-effective {
+  color: var(--cube-text-muted);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.cube-surface-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.cube-surface-option {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--cube-border-strong);
+  border-radius: 12px;
+  background: var(--cube-surface-bg);
+  color: var(--cube-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.cube-surface-option:hover:not(:disabled) {
+  border-color: var(--cube-primary-border);
+  background: var(--cube-surface-muted);
+}
+
+.cube-surface-option:focus-visible {
+  outline: 2px solid var(--cube-primary);
+  outline-offset: 2px;
+}
+
+.cube-surface-option.is-active {
+  border-color: var(--cube-primary);
+  background: var(--cube-primary-soft);
+  box-shadow: 0 0 0 2px var(--cube-primary-soft);
+}
+
+.cube-surface-option:disabled {
+  cursor: not-allowed;
+  opacity: 0.62;
+}
+
+.cube-surface-preview {
+  position: relative;
+  width: 104px;
+  height: 72px;
+  flex: none;
+  overflow: hidden;
+  border: 1px solid var(--cube-border-strong);
+  border-radius: 9px;
+  background: var(--cube-surface-muted);
+}
+
+.cube-surface-page {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 6px 6px 22px;
+  background: linear-gradient(90deg, var(--cube-border-soft) 0 18px, var(--cube-surface-muted) 18px);
+}
+
+.cube-surface-page i {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--cube-border-strong);
+  opacity: 0.8;
+}
+
+.cube-surface-page i:nth-child(1) {
+  width: 42%;
+  height: 5px;
+}
+
+.cube-surface-page i:nth-child(2) {
+  width: 64%;
+}
+
+.cube-surface-page i:nth-child(3) {
+  width: 56%;
+}
+
+.cube-surface-page i:nth-child(4) {
+  width: 68%;
+}
+
+.cube-surface-panel {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: var(--cube-surface-elevated);
+}
+
+.cube-surface-panel b {
+  display: block;
+  width: 48%;
+  height: 5px;
+  margin-bottom: 1px;
+  border-radius: 2px;
+  background: var(--cube-text-muted);
+  opacity: 0.75;
+}
+
+.cube-surface-panel i {
+  display: block;
+  height: 7px;
+  border: 1px solid var(--cube-border-strong);
+  border-radius: 2px;
+  background: var(--cube-surface-muted);
+}
+
+.cube-surface-panel em {
+  display: block;
+  width: 40%;
+  height: 8px;
+  margin-top: auto;
+  margin-left: auto;
+  border-radius: 3px;
+  background: var(--cube-primary);
+  opacity: 0.86;
+}
+
+.cube-surface-drawer-preview .cube-surface-panel {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 49%;
+  padding: 8px 6px 6px;
+  border-left: 1px solid var(--cube-border-strong);
+}
+
+.cube-surface-modal-preview .cube-surface-page {
+  opacity: 0.76;
+}
+
+.cube-surface-modal-preview .cube-surface-dim {
+  position: absolute;
+  inset: 0;
+  display: block;
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.cube-surface-modal-preview .cube-surface-panel {
+  top: 17%;
+  right: 9%;
+  bottom: 15%;
+  left: 23%;
+  padding: 6px 5px 5px;
+  border: 1px solid var(--cube-border-strong);
+  border-radius: 5px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+}
+
+.cube-surface-modal-preview .cube-surface-panel em {
+  display: none;
+}
+
+.cube-surface-copy {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.cube-surface-name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  color: var(--cube-text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.cube-surface-recommended {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--cube-primary-soft);
+  color: var(--cube-primary);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.cube-surface-desc {
+  color: var(--cube-text-secondary);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.cube-surface-radio {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border: 1.5px solid var(--cube-border-strong);
+  border-radius: 50%;
+  background: var(--cube-surface-bg);
+  color: transparent;
+  font-size: 11px;
+}
+
+.cube-surface-option.is-active .cube-surface-radio {
+  border-color: var(--cube-primary);
+  background: var(--cube-primary);
+  color: #fff;
+}
+
+.cube-surface-scope-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--cube-border-soft);
+  border-radius: 10px;
+  background: var(--cube-surface-muted);
+  color: var(--cube-text-secondary);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.cube-surface-scope-icon {
+  flex: none;
+  margin-top: 3px;
+  color: var(--cube-text-muted);
+}
+
+.cube-surface-scope-note p {
+  margin: 0;
+}
+
+.cube-surface-scope-note p + p {
+  margin-top: 2px;
+}
+
+.cube-surface-scope-note strong {
+  color: var(--cube-text);
+  font-weight: 600;
+}
+
+@media (max-width: 760px) {
+  .cube-config-actions {
+    align-items: stretch;
+  }
+
+  .cube-config-actions-buttons {
+    flex: 1 1 100%;
+    justify-content: flex-end;
+  }
+
+  .cube-surface-preference {
+    padding: 14px 14px 12px;
+  }
+
+  .cube-surface-head {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .cube-surface-state-wrap {
+    align-items: flex-start;
+    max-width: none;
+    text-align: left;
+  }
+
+  .cube-surface-options {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 420px) {
+  .cube-surface-option {
+    gap: 9px;
+    padding: 10px;
+  }
+
+  .cube-surface-preview {
+    width: 84px;
+    height: 60px;
+  }
+}
