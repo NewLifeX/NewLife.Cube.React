@@ -49,6 +49,17 @@ describe('导入结果归一', () => {
     expect(parseImportedRows('Imported [x], 12 rows.')).toBe(12);
     expect(parseImportedRows('no digits')).toBe(0);
   });
+
+  it('成功码但零行导入标记为 zeroRows（含中英文旧文案）', () => {
+    expect(normalizeImportReport({ code: 0, message: '共0行', data: { total: 0, success: 0 } }).zeroRows).toBe(true);
+    expect(normalizeImportReport({ code: 0, message: '成功[0]行', data: null }).zeroRows).toBe(true);
+    expect(normalizeImportReport({ code: 0, message: 'Imported [x.csv], 0 rows.', data: null }).zeroRows).toBe(true);
+    expect(normalizeImportReport({ code: 0, data: 0 }).zeroRows).toBe(true);
+    expect(normalizeImportReport({ code: 0, message: 'Imported 5 rows', data: { success: 5 } }).zeroRows).toBe(false);
+    expect(
+      normalizeImportReport({ code: -2, message: '共0行', data: { total: 0, success: 0, failed: 1 } }).zeroRows,
+    ).toBe(false);
+  });
 });
 
 describe('失败行 CSV', () => {

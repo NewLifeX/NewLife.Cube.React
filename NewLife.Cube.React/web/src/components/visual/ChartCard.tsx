@@ -9,13 +9,15 @@
  *
  * 预取能力：`prefetch` 为 true 时不等视口，直接取数（弹窗内图表用）。
  */
-import { useEffect, useRef, useState } from 'react';
-import { Card, Empty, Skeleton, Tooltip } from 'antd';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Button, Card, Empty, Skeleton, Tooltip } from 'antd';
 import { ReloadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import api from '@/api';
+import { t } from '@/i18n';
 import { chartUrl, layoutStyle, mergeQuery, stripQuery, unwrapData, type CubeChartItem } from '@newlifex/cube';
 import { resolveRenderer } from '@/rendering/chartRenderers';
+import { localizeChartData, translateChartDeclaration } from '@/utils/chartI18n';
 
 export interface ChartCardProps {
   item: CubeChartItem;
@@ -31,7 +33,10 @@ export interface ChartCardProps {
 const MAX_BACKOFF = 20000;
 
 export default function ChartCard({ item, api: apiPrefix, query, prefetch }: ChartCardProps) {
-  const { t } = useTranslation();
+  // 订阅语言变化触发重渲染；文案统一走 app 命名空间，避免出现 chart.loadFailed 之类的原始 key
+  const { i18n } = useTranslation();
+  const language = i18n.language;
+  const translate = useCallback((key: string) => t(key), [language]);
   const root = useRef<HTMLDivElement>(null);
   const [option, setOption] = useState<Record<string, unknown> | null>(null);
   const [failed, setFailed] = useState(false);
@@ -41,6 +46,12 @@ export default function ChartCard({ item, api: apiPrefix, query, prefetch }: Cha
   const [tick, setTick] = useState(0);
 
   const Renderer = resolveRenderer(item.renderer);
+  // 声明标题与 option 展示文字在渲染前本地化；useMemo 保证 option 引用稳定，避免每次渲染重建画布
+  const title = useMemo(
+    () => translateChartDeclaration(item, translate).title || item.key,
+    [item, translate],
+  );
+  const chartOption = useMemo(() => localizeChartData(option, translate), [option, translate]);
   const url = chartUrl(apiPrefix, item);
   const style = layoutStyle(item.layout);
 
@@ -126,11 +137,15 @@ export default function ChartCard({ item, api: apiPrefix, query, prefetch }: Cha
   const body = !Renderer ? (
     <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('chart.unsupportedRenderer')} />
   ) : failed ? (
-    <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('chart.loadFailed')} />
+    <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('chart.loadFailed')}>
+      <Button size="small" loading={loading} onClick={() => setTick((v) => v + 1)}>
+        {t('重试')}
+      </Button>
+    </Empty>
   ) : visible && !loading && !option ? (
     <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('chart.empty')} />
-  ) : option ? (
-    <Renderer option={option} />
+  ) : chartOption ? (
+    <Renderer option={chartOption} />
   ) : (
     <Skeleton active paragraph={{ rows: 4 }} />
   );
@@ -148,10 +163,10 @@ export default function ChartCard({ item, api: apiPrefix, query, prefetch }: Cha
     >
       <Card
         size="small"
-        title={item.title || item.key}
+        title={title}
         extra={
           item.refresh ? (
-            <Tooltip title={t('common.refresh')}>
+            <Tooltip title={t('刷新')}>
               <ReloadOutlined onClick={() => setTick((v) => v + 1)} />
             </Tooltip>
           ) : undefined

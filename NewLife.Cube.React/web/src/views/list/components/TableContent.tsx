@@ -4,8 +4,10 @@
  * 每列按 resolveListControl 解析渲染类型：
  * 链接(resolveUrl)/布尔标签/日期/数值/图片缩略图/颜色色块/图标/LOV 翻译/JSON 摘要等。
  */
-import { useMemo, useState } from 'react';
-import { App, Table, Tag, Tooltip, Button, Popconfirm, Switch } from 'antd';
+import { useMemo, useRef, useState } from 'react';
+import { App, Dropdown, Popover, Table, Tag, Tooltip, Button, Popconfirm, Switch } from 'antd';
+import type { MenuProps } from 'antd';
+import { ExpandAltOutlined } from '@ant-design/icons';
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
 import type { FieldMapping } from '@newlifex/cube';
 import { resolveWidthRange } from '@newlifex/cube';
@@ -32,6 +34,51 @@ import { isEnableField, isEnabledValue } from '../utils/enableStatus';
 import LovCell from '@/components/field/LovCell';
 import { t } from '@/i18n';
 import { auditColumnKind, type AuditColumnKind } from '@/utils/audit';
+import { sanitizeRichHtml } from '@/utils/safeLink';
+
+/** 单个行操作定义（内置动作与页面扩展动作共用） */
+export interface TableRowAction {
+  key: string;
+  label: React.ReactNode;
+  className?: string;
+  danger?: boolean;
+  /** 行级可见性：返回 false 的动作不显示，也不计入「3 个直显」上限 */
+  visible?: (row: Record<string, unknown>) => boolean;
+  /** 行级禁用：动作仍保留在列表但不可点击 */
+  disabled?: (row: Record<string, unknown>) => boolean;
+  onClick: (row: Record<string, unknown>) => void;
+}
+
+/** 行操作：固定列表或按行计算 */
+export type TableRowActions = TableRowAction[] | ((row: Record<string, unknown>) => TableRowAction[]);
+
+/** 操作列最多直接显示的动作数：超出即收起，第 4 个位置让给「更多」 */
+export const MAX_DIRECT_ACTIONS = 3;
+
+/**
+ * 把一行的动作切成「直接显示」与「收进更多」两段。
+ *
+ * 收起按行判定：某行过滤后不足 4 个动作时全部直显，不硬塞一个空的「更多」。
+ *
+ * @param actions 某行的动作列表（已按 visible 过滤）
+ * @returns 直显与收起的动作
+ */
+export function splitRowActions<T>(actions: T[]): { direct: T[]; overflow: T[] } {
+  if (actions.length <= MAX_DIRECT_ACTIONS) return { direct: actions, overflow: [] };
+  return { direct: actions.slice(0, MAX_DIRECT_ACTIONS), overflow: actions.slice(MAX_DIRECT_ACTIONS) };
+}
+
+/**
+ * 操作列宽度：按行动作数估算，超过 3 个按「3 个直显 + 更多」封顶，不再无限撑宽。
+ *
+ * @param maxActions 各行动作数的最大值
+ * @param extraSlots 额外占位（如行内重试徽标）
+ * @returns 列宽（px）
+ */
+export function resolveOpsColumnWidth(maxActions: number, extraSlots = 0): number {
+  const slots = Math.min(Math.max(maxActions, 0), MAX_DIRECT_ACTIONS + 1) + Math.max(extraSlots, 0);
+  return 16 + 60 * slots;
+}
 
 export interface TableContentProps {
   fields: FieldMapping[];
@@ -57,21 +104,7 @@ export interface TableContentProps {
   /** 树节点下移（LIST-18） */
   onMoveDown?: (row: Record<string, unknown>) => void;
   /** 操作列扩展按钮（如角色「权限」），渲染在编辑按钮左侧；可为按行计算的函数 */
-  rowActions?:
-    | Array<{
-        key: string;
-        label: React.ReactNode;
-        className?: string;
-        danger?: boolean;
-        onClick: (row: Record<string, unknown>) => void;
-      }>
-    | ((row: Record<string, unknown>) => Array<{
-        key: string;
-        label: React.ReactNode;
-        className?: string;
-        danger?: boolean;
-        onClick: (row: Record<string, unknown>) => void;
-      }>);
+  rowActions?: TableRowActions;
   onSortChange?: (sort?: string, desc?: boolean) => void;
   /** 当前排序列名（配合 onSortChange 受控显示排序指示，仅排序列显示箭头） */
   sortField?: string;
@@ -451,6 +484,118 @@ function EnableSwitch({
   );
 }
 
+/**
+ * 长 JSON / HTML 单元格：点击或键盘（Enter/Space）打开 Popover 查看全文，Esc 关闭。
+ *
+ * - JSON 展示格式化后的全文；HTML 展示前必须经 `sanitizeRichHtml` 净化再交给 DOM。
+ * - 截断预览仍保留原生 `title`，鼠标悬浮即可看全文；空值不弹层。
+ */
+function ExpandableCell({ kind, raw }: { kind: 'json' | 'html'; raw: unknown }) {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  if (raw === null || raw === undefined || raw === '') return <span>-</span>;
+
+  const text = String(raw);
+  const fullText = kind === 'json' ? formatJsonText(raw) : text;
+  const plainText = kind === 'json' ? fullText : text.replace(/<[^>]+>/g, '');
+  const preview = kind === 'json' ? jsonPreview(raw, 60) : plainText.slice(0, 60);
+  const titleText = kind === 'json' ? fullText : plainText;
+  const close = () => {
+    setOpen(false);
+    trigger.current?.focus();
+  };
+
+  return (
+    <Popover
+      open={open}
+      trigger="click"
+      placement="bottomLeft"
+      destroyOnHidden
+      onOpenChange={setOpen}
+      content={
+        <div
+          className="cube-cell-expand-content"
+          role="dialog"
+          aria-label={t('展开')}
+          tabIndex={-1}
+          style={{ maxWidth: 520, maxHeight: 420, overflow: 'auto' }}
+          onKeyDown={(e) => {
+            if (e.key !== 'Escape') return;
+            e.stopPropagation();
+            close();
+          }}
+        >
+          {kind === 'json' ? (
+            <pre
+              style={{
+                margin: 0,
+                whiteSpace: 'pre-wrap',
+                wordBreak: 'break-word',
+                fontFamily: 'monospace',
+                fontSize: 12,
+                lineHeight: 1.5,
+              }}
+            >
+              {fullText}
+            </pre>
+          ) : (
+            <div
+              className="cube-cell-expand-rich"
+              style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontSize: 13, lineHeight: 1.6 }}
+              // 展示前先净化：移除脚本、内联事件与危险容器
+              dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(text) }}
+            />
+          )}
+        </div>
+      }
+    >
+      <button
+        ref={trigger}
+        type="button"
+        className="cube-cell-expand"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={`${t('展开')}: ${preview}`}
+        title={titleText}
+        onClick={(e) => e.stopPropagation()}
+        onDoubleClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape' && open) {
+            e.stopPropagation();
+            setOpen(false);
+          }
+        }}
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          maxWidth: '100%',
+          padding: 0,
+          border: 0,
+          background: 'transparent',
+          color: 'inherit',
+          font: 'inherit',
+          cursor: 'pointer',
+          textAlign: 'start',
+          verticalAlign: 'middle',
+        }}
+      >
+        <span
+          className="cube-cell-expand-preview"
+          style={{
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+            ...(kind === 'json' ? { fontFamily: 'monospace', fontSize: 12 } : { maxWidth: 200 }),
+          }}
+        >
+          {preview}
+        </span>
+        <ExpandAltOutlined aria-hidden style={{ flexShrink: 0, marginInlineStart: 4, fontSize: 11, opacity: 0.55 }} />
+      </button>
+    </Popover>
+  );
+}
+
 /** 渲染单元格 */
 function CellRenderer({
   field,
@@ -561,18 +706,9 @@ function CellRenderer({
     case 'image':
       return raw ? <img src={String(raw)} alt="" style={{ width: 40, height: 40, objectFit: 'cover', borderRadius: 4 }} /> : '-';
     case 'json':
-      return raw ? (
-        <Tooltip
-          title={<pre style={{ maxHeight: 320, overflow: 'auto', margin: 0, whiteSpace: 'pre-wrap', fontFamily: 'monospace', fontSize: 12 }}>{formatJsonText(raw)}</pre>}
-          overlayStyle={{ maxWidth: 520 }}
-        >
-          <span style={{ fontFamily: 'monospace', fontSize: 12 }}>{jsonPreview(raw, 60)}</span>
-        </Tooltip>
-      ) : (
-        '-'
-      );
+      return <ExpandableCell kind="json" raw={raw} />;
     case 'html':
-      return <span style={{ maxWidth: 200, display: 'inline-block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{(raw ? String(raw) : '').replace(/<[^>]+>/g, '').slice(0, 60)}</span>;
+      return <ExpandableCell kind="html" raw={raw} />;
     case 'lov':
       return <LovCell value={raw} lovCode={meta.lovCode} dataSource={meta.dataSource} />;
     case 'file':
@@ -668,17 +804,21 @@ export default function TableContent({
   onToggled,
   auditMode = false,
 }: TableContentProps) {
+  // 收进「更多」的删除走确认弹窗（直显的删除仍用 Popconfirm）
+  const { modal } = App.useApp();
   // 表头与统计行共用同一套列呈现信息，保证统计值严格对齐到对应列
   const presentations = fields.map((f) => resolveColumnPresentation(f, auditMode));
   // 存在列宽区间的列时切到 auto 表格布局：固定布局会把 width 当成硬约束，内容无法按区间撑开
   const hasWidthRange = presentations.some((p) => !!p.widthRange?.auto);
   const tableLayout = hasWidthRange ? 'auto' : undefined;
-  const columns: ColumnsType<Record<string, unknown>> = presentations.map(({ meta, width, align, label, widthRange }, i) => {
+  const columns: ColumnsType<Record<string, unknown>> = presentations.map(({ meta, control, width, align, label, widthRange }, i) => {
     const field = fields[i];
-    // 行内跳转：仅对未自带链接的字段生效，避免 <a> 嵌套交互元素
+    // 行内跳转：仅对未自带链接的字段生效，避免 <a> 嵌套交互元素；JSON/HTML 自带展开按钮，不再套一层 role=button
+    const expandable = control === 'json' || control === 'html';
     const activatable =
       !!onActivate &&
       !meta.url &&
+      !expandable &&
       !!activateFields?.some((name) => name.toLowerCase() === meta.name.toLowerCase());
 
     return {
@@ -772,96 +912,135 @@ export default function TableContent({
   const canMove = !!treeField && !!canEdit && (!!onMoveUp || !!onMoveDown);
   const hasOpsColumn = canView || canEdit || canDelete || hasRowActions || canMove;
   if (hasOpsColumn) {
-    // 操作列宽度按可用操作数自适应：每个胶囊按钮约 60px（英文 Edit/Delete 比中文更宽）+ 单元格 16px 内边距，
-    // 仅「查看」时收窄避免大块留白，多操作时撑开容纳按钮
-    const opsCount =
+    /** 某行的全部行操作（内置在前、扩展在后；行级 visible=false 的剔除） */
+    const actionsForRow = (row: Record<string, unknown>): TableRowAction[] => {
+      const actions: TableRowAction[] = [];
+      if (canView) {
+        actions.push({ key: '__view', label: t('查看'), className: 'cube-op-btn-op-view', onClick: (r) => onView?.(r) });
+      }
+      // 操作列扩展按钮（如角色「权限」），保持渲染在编辑按钮左侧
+      const extra = typeof rowActions === 'function' ? (rowActions(row) ?? []) : (rowActions ?? []);
+      for (const action of extra) {
+        if (action.visible && !action.visible(row)) continue;
+        actions.push(action);
+      }
+      // 树节点排序（LIST-18）：调用后端 EntityTreeApiController 的 Up/Down
+      if (canMove) {
+        actions.push({ key: '__up', label: t('上移'), className: 'cube-op-btn-op-up', onClick: (r) => onMoveUp?.(r) });
+        actions.push({ key: '__down', label: t('下移'), className: 'cube-op-btn-op-down', onClick: (r) => onMoveDown?.(r) });
+      }
+      if (canEdit) {
+        actions.push({ key: '__edit', label: t('编辑'), className: 'cube-op-btn-op-edit', onClick: (r) => onEdit?.(r) });
+      }
+      if (canDelete) {
+        if (isSoftDeleted(row)) {
+          actions.push({ key: '__restore', label: t('恢复'), className: 'cube-op-btn-op-restore', onClick: (r) => onRestore?.(r) });
+        } else {
+          actions.push({ key: '__delete', label: t('删除'), className: 'cube-op-btn-op-delete', danger: true, onClick: (r) => onDelete?.(r) });
+        }
+      }
+      return actions;
+    };
+
+    // 列宽取当前页各行动作数的最大值（最多按「3 个直显 + 更多」4 格封顶），
+    // 少数行动作不足 4 个时全部直显、不硬塞「更多」。空列表按能力上限估算。
+    const staticActionCount =
       (canView ? 1 : 0) +
-      (canView && data.some((row) => rowBadge?.(row)) ? 1 : 0) +
       (canEdit ? 1 : 0) +
       (canDelete ? 1 : 0) +
       (canMove ? 2 : 0) +
       (typeof rowActions === 'function' ? 1 : (rowActions?.length ?? 0));
+    const maxActions = data.reduce((max, row) => Math.max(max, actionsForRow(row).length), 0);
+    const hasBadge = canView && data.some((row) => Boolean(rowBadge?.(row)));
+    const opsWidth = resolveOpsColumnWidth(maxActions || staticActionCount, hasBadge ? 1 : 0);
+
     columns.push({
       title: t('操作'),
       key: '__ops',
-      width: 16 + 60 * opsCount,
+      width: opsWidth,
       fixed: 'right',
-      render: (_, row) => (
-        <span>
-          {canView && rowBadge?.(row) && <span className="cube-row-badge" title={String(rowBadge(row))}>{rowBadge(row)}</span>}
-          {canView && (
-            <Button type="link" size="small" className="cube-op-btn cube-op-btn-op-view" onClick={() => onView?.(row)}>
-              {t('查看')}
-            </Button>
-          )}
-          {/* 操作列扩展按钮（如角色「权限」），渲染在编辑按钮左侧 */}
-          {(typeof rowActions === 'function' ? rowActions(row) : rowActions)?.map((a) => (
-            <Button
-              key={a.key}
-              type="link"
-              size="small"
-              className={['cube-op-btn', a.className].filter(Boolean).join(' ')}
-              danger={a.danger}
-              onClick={() => a.onClick(row)}
-            >
-              {a.label}
-            </Button>
-          ))}
-          {/* 树节点排序（LIST-18）：调用后端 EntityTreeApiController 的 Up/Down */}
-          {canMove && (
-            <>
-              <Button
-                type="link"
-                size="small"
-                className="cube-op-btn cube-op-btn-op-up"
-                onClick={() => onMoveUp?.(row)}
-              >
-                {t('上移')}
-              </Button>
-              <Button
-                type="link"
-                size="small"
-                className="cube-op-btn cube-op-btn-op-down"
-                onClick={() => onMoveDown?.(row)}
-              >
-                {t('下移')}
-              </Button>
-            </>
-          )}
-          {canEdit && (
-            <Button type="link" size="small" className="cube-op-btn cube-op-btn-op-edit" onClick={() => onEdit?.(row)}>
-              {t('编辑')}
-            </Button>
-          )}
-          {canDelete &&
-            (isSoftDeleted(row) ? (
-              <Button type="link" size="small" className="cube-op-btn cube-op-btn-op-restore" onClick={() => onRestore?.(row)}>
-                {t('恢复')}
-              </Button>
-            ) : confirmDelete ? (
-              <Popconfirm
-                title={t('确定删除该行数据吗？')}
-                okText={t('删除')}
-                okButtonProps={{ danger: true }}
-                onConfirm={() => onDelete?.(row)}
-              >
-                <Button type="link" size="small" className="cube-op-btn cube-op-btn-op-delete" danger>
-                  {t('删除')}
+      render: (_, row) => {
+        const actions = actionsForRow(row);
+        const { direct, overflow } = splitRowActions(actions);
+        const badge = canView ? rowBadge?.(row) : undefined;
+        const menuItems: NonNullable<MenuProps['items']> = overflow.map((action, index) => ({
+          key: String(index),
+          label: action.label,
+          danger: action.danger,
+          disabled: action.disabled ? action.disabled(row) : false,
+        }));
+        const runMenuAction = (index: number) => {
+          const action = overflow[index];
+          if (!action || action.disabled?.(row)) return;
+          if (action.key === '__delete' && confirmDelete) {
+            // 收进「更多」的删除同样要二次确认（直显时仍用原来的 Popconfirm）
+            modal.confirm({
+              title: t('确定删除该行数据吗？'),
+              okText: t('删除'),
+              okButtonProps: { danger: true },
+              onOk: () => action.onClick(row),
+            });
+            return;
+          }
+          action.onClick(row);
+        };
+        return (
+          <span style={{ display: 'inline-flex', alignItems: 'center', flexWrap: 'nowrap', whiteSpace: 'nowrap' }}>
+            {badge && <span className="cube-row-badge" title={String(badge)}>{badge}</span>}
+            {direct.map((action) => {
+              const disabled = action.disabled ? action.disabled(row) : false;
+              const className = ['cube-op-btn', action.className].filter(Boolean).join(' ');
+              if (action.key === '__delete' && confirmDelete && !disabled) {
+                return (
+                  <Popconfirm
+                    key={action.key}
+                    title={t('确定删除该行数据吗？')}
+                    okText={t('删除')}
+                    okButtonProps={{ danger: true }}
+                    onConfirm={() => action.onClick(row)}
+                  >
+                    <Button type="link" size="small" className={className} danger={action.danger}>
+                      {action.label}
+                    </Button>
+                  </Popconfirm>
+                );
+              }
+              return (
+                <Button
+                  key={action.key}
+                  type="link"
+                  size="small"
+                  className={className}
+                  danger={action.danger}
+                  disabled={disabled}
+                  onClick={() => action.onClick(row)}
+                >
+                  {action.label}
                 </Button>
-              </Popconfirm>
-            ) : (
-              <Button
-                type="link"
-                size="small"
-                className="cube-op-btn cube-op-btn-op-delete"
-                danger
-                onClick={() => onDelete?.(row)}
+              );
+            })}
+            {overflow.length > 0 && (
+              <Dropdown
+                trigger={['click']}
+                menu={{
+                  items: menuItems,
+                  onClick: ({ key }) => runMenuAction(Number(key)),
+                }}
               >
-                {t('删除')}
-              </Button>
-            ))}
-        </span>
-      ),
+                <Button
+                  type="link"
+                  size="small"
+                  className="cube-op-btn cube-op-btn-more"
+                  aria-label={t('更多')}
+                  aria-haspopup="menu"
+                >
+                  {t('更多')}
+                </Button>
+              </Dropdown>
+            )}
+          </span>
+        );
+      },
     });
   }
 

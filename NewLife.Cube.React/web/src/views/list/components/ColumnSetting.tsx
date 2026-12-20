@@ -12,7 +12,7 @@ import { ArrowDownOutlined, ArrowUpOutlined, SettingOutlined } from '@ant-design
 import { t } from '@/i18n';
 import { toFieldMeta } from '@/types/field';
 import type { FieldMapping } from '@newlifex/cube';
-import { clearColumnPrefs, saveColumnPrefs, type ColumnPrefs } from '../utils/columnPrefs';
+import { clearColumnPrefs, loadColumnPrefs, saveColumnPrefs, type ColumnPrefs } from '../utils/columnPrefs';
 
 export interface ColumnSettingProps {
   /** 页面路径，如 /Cube/Area */
@@ -47,6 +47,8 @@ export default function ColumnSetting({ type, allFields, visibleFields, onChange
       setOrder(names);
       const vis = new Set(visibleFields);
       setHidden(names.filter((n) => !vis.has(n)));
+      // 回显已保存的固定列；否则只改显隐再保存会把原固定列悄悄清空
+      setFixed({ ...(loadColumnPrefs(type)?.fixed ?? {}) });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);

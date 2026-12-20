@@ -10,9 +10,9 @@
  * - 数值/时间范围 → formData[`${field}_min`] / formData[`${field}_max`]
  * - 日期/日期时间范围 → formData[field] = [start, end]
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, DatePicker, InputNumber, Select, Space, TimePicker, Tooltip } from 'antd';
-import { DownOutlined, UpOutlined } from '@ant-design/icons';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Button, DatePicker, Input, InputNumber, Select, Space, TimePicker, Tooltip } from 'antd';
+import { DownOutlined, QuestionCircleOutlined, UpOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import LovSelect from '@/components/field/LovSelect';
 import FocusClearInput from '@/components/field/FocusClearInput';
@@ -26,6 +26,14 @@ import type { FieldMapping } from '@newlifex/cube';
 import type { FieldMeta, SearchControlType } from '@/types/field';
 import { useReactSetting } from '@/stores/reactSetting';
 import { t } from '@/i18n';
+import {
+  buildSearchParams,
+  resolveSearchRangeControl,
+  searchLockKeys,
+  splitSearchFields,
+} from '../utils/searchParams';
+
+export { splitSearchFields } from '../utils/searchParams';
 
 export interface SearchBarProps {
   fields: FieldMapping[];
@@ -35,6 +43,8 @@ export interface SearchBarProps {
   initialValues?: Record<string, unknown>;
   /** 页面扩展插槽（META-6）：追加在搜索/重置按钮右侧 */
   extra?: React.ReactNode;
+  /** 由当前 URL 带入的固定条件（除 q 外不可被搜索/重置改写） */
+  lockedQuery?: Record<string, unknown>;
 }
 
 /** 范围类控件（占 2 格，避免被压缩） */
@@ -282,38 +292,6 @@ function SearchControl({
   }
 }
 
-/** 搜索字段分组：keyword 关键字、range 区间、normals 普通条件 */
-export interface SearchFieldGroups {
-  /** 关键字查询项（kind=keyword，占搜索条首格） */
-  keyword?: FieldMapping;
-  /** 区间查询项（kind=range，提交 name/end 两参） */
-  ranges: FieldMapping[];
-  /** 普通查询项 */
-  normals: FieldMapping[];
-}
-
-/**
- * 按 /meta 的 `kind` 拆分搜索项（页面呈现架构 §4.3）
- *
- * @param fields 搜索字段元数据
- * @returns 关键字 / 区间 / 普通三组，组内保持原顺序
- */
-export function splitSearchFields(fields: FieldMapping[]): SearchFieldGroups {
-  const groups: SearchFieldGroups = { ranges: [], normals: [] };
-  for (const fm of fields) {
-    const kind = toFieldMeta(fm.field).kind;
-    if (kind === 'keyword') groups.keyword = fm;
-    else if (kind === 'range') groups.ranges.push(fm);
-    else groups.normals.push(fm);
-  }
-  return groups;
-}
-
-/** 区间项控件：时间类用日期时间区间，其余用数值区间 */
-function resolveRangeControl(meta: FieldMeta): SearchControlType {
-  return meta.typeName === 'DateTime' ? 'datetimeRange' : 'numberRange';
-}
-
 /** 待渲染的搜索单元格 */
 interface SearchCell {
   fm: FieldMapping;
@@ -321,7 +299,14 @@ interface SearchCell {
   range: boolean;
 }
 
-export default function SearchBar({ fields, onSearch, onReset, initialValues, extra }: SearchBarProps) {
+export default function SearchBar({
+  fields,
+  onSearch,
+  onReset,
+  initialValues,
+  extra,
+  lockedQuery,
+}: SearchBarProps) {
   const [formData, setFormData] = useState<Record<string, unknown>>({});
   const [expanded, setExpanded] = useState(false);
   const [visibleCount, setVisibleCount] = useState(0);
@@ -350,6 +335,34 @@ export default function SearchBar({ fields, onSearch, onReset, initialValues, ex
   const keywordPlaceholder = keywordField
     ? t('请输入{{name}}', { name: toFieldMeta(keywordField.field).displayName || t('关键字') })
     : t('请输入关键字');
+  const lockedKeys = useMemo(
+    () => new Set(Object.keys(lockedQuery ?? {}).map((key) => key.toLowerCase())),
+    [lockedQuery],
+  );
+  const isCellLocked = useCallback(
+    (cell: SearchCell) => {
+      const meta = toFieldMeta(cell.fm.field);
+      const control = cell.range ? resolveSearchRangeControl(meta) : resolveSearchControl(meta);
+      return searchLockKeys(meta, control, cell.range).some((key) => lockedKeys.has(key));
+    },
+    [lockedKeys],
+  );
+  const lockedFieldNames = useMemo(
+    () => new Set(cells.filter(isCellLocked).map((cell) => toFieldMeta(cell.fm.field).name)),
+    [cells, isCellLocked],
+  );
+  const editableFields = useMemo(
+    () =>
+      fields.filter((fm) => {
+        const meta = toFieldMeta(fm.field);
+        const controls = splitSearchFields([fm]);
+        const control = controls.ranges.length
+          ? resolveSearchRangeControl(meta)
+          : resolveSearchControl(meta);
+        return !searchLockKeys(meta, control, controls.ranges.length > 0).some((key) => lockedKeys.has(key));
+      }),
+    [fields, lockedKeys],
+  );
 
   // 字段变化时重置；外部 URL 参数（initialValues）优先回显
   useEffect(() => {
@@ -398,43 +411,15 @@ export default function SearchBar({ fields, onSearch, onReset, initialValues, ex
     setFormData((prev) => ({ ...prev, [key]: value }));
   };
 
-  const handleSearch = () => {
-    // 清理空值；区间项拆成 name/end 两参（如 dtStart/dtEnd），其余按控件类型归一
-    const params: Record<string, unknown> = {};
-    for (const c of cells) {
-      const meta = toFieldMeta(c.fm.field);
-      const name = meta.name;
-      const v = formData[name];
-
-      if (c.range) {
-        if (!Array.isArray(v)) continue;
-        const [start, end] = v as unknown[];
-        if (start !== null && start !== undefined && start !== '') params[name] = start;
-        const endKey = meta.end || `${name}End`;
-        if (end !== null && end !== undefined && end !== '') params[endKey] = end;
-        continue;
-      }
-      if (v === '' || v === null || v === undefined) continue;
-      if (Array.isArray(v)) {
-        const nonNull = (v as unknown[]).filter((x) => x !== null && x !== undefined);
-        if (!nonNull.length) continue;
-        // lovMulti 多选（角色/部门等）：逗号分隔字符串，如 roleId=1,2；范围类保持数组
-        const control = resolveSearchControl(meta);
-        params[name] = control === 'lovMulti' ? nonNull.join(',') : nonNull;
-        continue;
-      }
-      params[name] = v;
-    }
-    // 关键字框是独立查询项，不在 cells 里，需单独收进参数（字段名通常是 q）
-    if (keywordField) {
-      const keyword = formData[keywordName];
-      if (keyword !== '' && keyword !== null && keyword !== undefined) params[keywordName] = keyword;
-    }
-    onSearch(params);
+  const handleSearch = (override?: Record<string, unknown>) => {
+    // 固定范围由父级 withFixed 最终合并；搜索表单只提交可编辑项
+    onSearch(buildSearchParams(editableFields, override ?? formData));
   };
 
   const handleReset = () => {
-    setFormData({});
+    setFormData((prev) =>
+      Object.fromEntries(Object.entries(prev).filter(([key]) => lockedFieldNames.has(key))),
+    );
     onReset();
   };
 
@@ -455,20 +440,42 @@ export default function SearchBar({ fields, onSearch, onReset, initialValues, ex
       <div ref={gridRef} className="cube-search-fields">
         {visibleCells.map((c) => {
           const meta = toFieldMeta(c.fm.field);
-          const control = c.range ? resolveRangeControl(meta) : resolveSearchControl(meta);
+          const control = c.range ? resolveSearchRangeControl(meta) : resolveSearchControl(meta);
+          const locked = isCellLocked(c);
           return (
             <div
               key={meta.name}
               className={c.wide ? 'cube-search-item cube-search-item--wide' : 'cube-search-item'}
             >
-              <span className="cube-search-label">{meta.displayName || meta.name}</span>
+              <span className="cube-search-label">
+                {meta.displayName || meta.name}
+                {meta.description ? (
+                  <Tooltip title={meta.description}>
+                    <QuestionCircleOutlined className="cube-search-help" aria-label={meta.description} />
+                  </Tooltip>
+                ) : null}
+              </span>
               <div className="cube-search-control">
-                <SearchControl
-                  field={c.fm}
-                  control={control}
-                  value={formData[meta.name]}
-                  onChange={(v) => setValue(meta.name, v)}
-                />
+                {locked ? (
+                  <Input
+                    disabled
+                    aria-label={meta.displayName || meta.name}
+                    value={
+                      Array.isArray(formData[meta.name])
+                        ? (formData[meta.name] as unknown[])
+                            .filter((item) => item !== null && item !== undefined)
+                            .join(' ~ ')
+                        : String(formData[meta.name] ?? '')
+                    }
+                  />
+                ) : (
+                  <SearchControl
+                    field={c.fm}
+                    control={control}
+                    value={formData[meta.name]}
+                    onChange={(v) => setValue(meta.name, v)}
+                  />
+                )}
               </div>
             </div>
           );
@@ -482,10 +489,15 @@ export default function SearchBar({ fields, onSearch, onReset, initialValues, ex
               placeholder={keywordPlaceholder}
               value={(formData[keywordName] as string) ?? ''}
               onChange={(e) => setValue(keywordName, e.target.value || undefined)}
-              onPressEnter={handleSearch}
+              onClear={() => {
+                const next = { ...formData, [keywordName]: undefined };
+                setFormData(next);
+                handleSearch(next);
+              }}
+              onPressEnter={() => handleSearch()}
             />
           )}
-          <Button type="primary" onClick={handleSearch}>
+          <Button type="primary" onClick={() => handleSearch()}>
             {t('搜索')}
           </Button>
           <Button onClick={handleReset}>{t('重置')}</Button>

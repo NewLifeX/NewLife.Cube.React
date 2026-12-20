@@ -12,7 +12,7 @@
  *   - 图表按钮       按 meta.charts 分组出按钮，点击弹窗看图（不再整页切换）
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { App, Button, Card, Empty, Result, Space, Table } from 'antd';
+import { Alert, App, Button, Card, Empty, Result, Space, Table } from 'antd';
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { ToolbarItem } from '@newlifex/cube';
 import {
@@ -80,6 +80,19 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
   const urlSearch = embedded ? '' : location.search;
   // 外部跳转携带的查询参数（如工作台指标卡跳转日志页 ?dtStart=...&success=false）
   const urlQuery = useMemo(() => parseUrlQuery(urlSearch), [urlSearch]);
+  // 除关键字 q 外，地址栏带入的条件都是本次列表会话的固定范围：
+  // 搜索/重置/翻页/导出/工具栏动作必须一直携带，仅 q 由搜索框自由改写。
+  const lockedQuery = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(urlQuery).filter(([key]) => key.toLowerCase() !== 'q'),
+      ),
+    [urlQuery],
+  );
+  const freeUrlQuery = useMemo(
+    () => Object.fromEntries(Object.entries(urlQuery).filter(([key]) => key.toLowerCase() === 'q')),
+    [urlQuery],
+  );
   const fixedQuery = useMemo(() => {
     if (!baseQuery) return null;
     const entries = Object.entries(baseQuery).filter(([, v]) => v !== undefined && v !== null && v !== '');
@@ -89,10 +102,11 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
   const withFixed = useCallback(
     (params?: Record<string, unknown>) => {
       const next = { ...(params ?? {}) };
+      Object.assign(next, lockedQuery);
       if (fixedQuery) Object.assign(next, fixedQuery);
       return next;
     },
-    [fixedQuery],
+    [fixedQuery, lockedQuery],
   );
 
   // 订阅 store 状态
@@ -177,7 +191,7 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
   // 页面扩展点（META-6 M2 混合页）：未注册时全部为 undefined，走默认渲染
   const extension = useMemo(() => getPageExtension(type), [type]);
 
-  const [searchParams, setSearchParams] = useState<Record<string, unknown>>(() => ({ ...urlQuery }));
+  const [searchParams, setSearchParams] = useState<Record<string, unknown>>(() => ({ ...freeUrlQuery }));
   // 当前是否有搜索条件：有搜索时隐藏高级菜单「清空数据表」，防误删筛选后的数据（对齐 MVC page.Params.Count==0）
   const hasSearch = Object.keys(searchParams).length > 0;
   const [selectedKeys, setSelectedKeys] = useState<React.Key[]>([]);
@@ -199,6 +213,7 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
     open: false,
     row: null,
   });
+  const [metaError, setMetaError] = useState<string | null>(null);
   const [pageError, setPageError] = useState<string | null>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
   const loadRevision = useRef(0);
@@ -215,27 +230,31 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
   // 页面加载：拉字段元数据 + 列表数据（携带 URL 查询参数，如工作台指标卡跳转）
   useEffect(() => {
     let cancelled = false;
-    store
-      .getState()
-      .loadFields()
-      .then(() => {
-        if (cancelled) return;
-        setPageError(null);
+    void (async () => {
+      try {
+        await store.getState().loadFields();
+      } catch (err) {
+        if (!cancelled) setMetaError((err as Error)?.message || t('加载失败'));
+        return;
+      }
+      if (cancelled) return;
+      setMetaError(null);
+      try {
         // orderByKey：数字主键默认降序。必须同时发送 desc=true，
         // 只发 sort 会被后端理解为升序，覆盖默认降序（对齐 MVC PageSetting.OrderByKey）
         const state = store.getState();
         const keySort = resolveInitialSort(state.pageSetting?.orderByKey, state.pkField);
         if (keySort) setSortState(keySort);
-        return state.loadData(
+        await state.loadData(
           withFixed({
             ...urlQuery,
             ...(keySort ? { sort: keySort.field, desc: keySort.desc } : {}),
           }),
         );
-      })
-      .catch((err: unknown) => {
+      } catch (err) {
         if (!cancelled) setPageError((err as Error)?.message || t('加载失败'));
-      });
+      }
+    })();
     return () => {
       cancelled = true;
     };
@@ -244,21 +263,19 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
 
   // URL 查询参数变化（外部跳转携带新条件）时同步 searchParams，驱动 hasSearch/刷新等
   useEffect(() => {
-    if (Object.keys(urlQuery).length) {
-      searchRef.current = { ...urlQuery };
-      setSearchParams({ ...urlQuery });
-      void refresh();
-    }
+    searchRef.current = { ...freeUrlQuery };
+    setSearchParams({ ...freeUrlQuery });
+    if (Object.keys(urlQuery).length) void refresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [urlSearch]);
 
   // AI 助手数据上下文：把当前筛选条件登记给全局助手（搜索条件在本地状态中，不在 URL）
   useEffect(() => {
-    if (!embedded) setAiListQuery(type, searchParams);
+    if (!embedded) setAiListQuery(type, withFixed(searchParams));
     return () => {
       if (!embedded) clearAiListQuery(type);
     };
-  }, [embedded, type, searchParams]);
+  }, [embedded, type, searchParams, withFixed]);
 
   // 加载完成后回报总数（嵌入模式：父页面 Tab 标题显示条数）
   const prevLoadingRef = useRef(loading);
@@ -285,13 +302,14 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
 
   /** 错误重试：元数据未就绪（首次加载失败）时先重取字段，再重取数据 */
   const retryLoad = useCallback(() => {
+    setMetaError(null);
     setPageError(null);
     if (!store.getState().listFields.length) {
       store
         .getState()
         .loadFields()
         .then(() => refresh())
-        .catch((err: unknown) => setPageError((err as Error)?.message || t('加载失败')));
+        .catch((err: unknown) => setMetaError((err as Error)?.message || t('加载失败')));
       return;
     }
     void refresh();
@@ -304,10 +322,10 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
       query: searchParams,
       selectedKeys,
       reload: () => void refresh(),
-      loadState: { loading, error: pageError },
+      loadState: { loading, error: metaError || pageError },
       open: (mode: 'add' | 'edit', row?: Record<string, unknown>) => { setDialog({ open: true, mode, row }); externalMutationSignal(type); },
     }),
-    [type, searchParams, selectedKeys, refresh, loading, pageError],
+    [type, searchParams, selectedKeys, refresh, loading, metaError, pageError],
   );
   const pendingCtx = { ...extensionCtx, resource: type };
   const pendingRead = useRef<{ key: string; snapshot: string } | null>(null);
@@ -488,20 +506,17 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
       });
   };
 
-  const handleDeleteSelected = () => {
+  const handleDeleteSelected = async () => {
     const keys = selectedKeys.map(String);
     if (!keys.length) return;
-    void store
-      .getState()
-      .deleteSelect(keys)
-      .then(() => {
-        message.success(t('删除成功'));
-        setSelectedKeys([]);
-        void refresh();
-      })
-      .catch((err) => {
-        message.error((err as Error)?.message || t('删除失败'));
-      });
+    try {
+      await store.getState().deleteSelect(keys);
+      message.success(t('删除成功'));
+      setSelectedKeys([]);
+      void refresh();
+    } catch (err) {
+      message.error((err as Error)?.message || t('删除失败'));
+    }
   };
 
   /** 导出：axios 携带 token 获取文件流后触发浏览器下载（对齐 Vue exportData，window.open 无法携带 Bearer 头）。
@@ -711,14 +726,23 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
               </div>
             </>
           ) : (
-            <div className="cube-import-result-tip">{report.message || t('操作成功')}</div>
+            <div className="cube-import-result-tip">
+              {report.zeroRows
+                ? t('没有导入任何行，请检查表头和字段名')
+                : report.message || t('操作成功')}
+            </div>
           )}
         </div>
       );
-      const options = { title: t('导入完成'), content, okText: t('确定'), width: 640 };
+      const options = {
+        title: report.zeroRows ? t('没有导入任何行') : t('导入完成'),
+        content,
+        okText: t('确定'),
+        width: 640,
+      };
       if (report.failedAll) {
         modal.error({ ...options, title: t('导入失败') });
-      } else if (report.failed > 0 || report.invalid > 0) {
+      } else if (report.failed > 0 || report.invalid > 0 || report.zeroRows) {
         modal.warning(options);
       } else {
         modal.success(options);
@@ -870,18 +894,15 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
   };
 
   const handleFormSubmit = async (data: Record<string, unknown>) => {
-    try {
-      if (dialog.mode === 'edit') {
-        await store.getState().update(data);
-      } else {
-        await store.getState().add(data);
-      }
-      message.success(dialog.mode === 'edit' ? t('更新成功') : t('新增成功'));
-      setDialog({ open: false, mode: 'add', row: null });
-      void refresh();
-    } catch (err) {
-      message.error((err as Error)?.message || t('保存失败'));
+    // 保存失败向上抛给表单层：保留草稿/表单值并由统一入口提示错误。
+    if (dialog.mode === 'edit') {
+      await store.getState().update(data);
+    } else {
+      await store.getState().add(data);
     }
+    message.success(dialog.mode === 'edit' ? t('更新成功') : t('新增成功'));
+    setDialog({ open: false, mode: 'add', row: null });
+    void refresh();
   };
 
   const editFieldsForDialog = editFields.length ? editFields : addFields;
@@ -912,6 +933,7 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
         onSearch={handleSearch}
         onReset={handleReset}
         initialValues={searchInitialValues}
+        lockedQuery={lockedQuery}
         extra={searchExtraNode}
       />
       {enableToolbar && (
@@ -991,7 +1013,21 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
           }}
         />
       )}
-      {pageError && !loading ? (
+      {metaError && !loading ? (
+        <Result
+          status="error"
+          title={t('加载失败')}
+          subTitle={metaError}
+          extra={
+            <Space>
+              <Button type="primary" onClick={() => retryLoad()}>
+                {t('重试')}
+              </Button>
+              <Button onClick={() => navigate('/')}>{t('返回首页')}</Button>
+            </Space>
+          }
+        />
+      ) : pageError && !loading && tableData.length === 0 ? (
         <Result
           status="error"
           title={t('加载失败')}
@@ -1007,6 +1043,21 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
         />
       ) : (
         <>
+          {pageError && !loading && tableData.length > 0 && (
+            <Alert
+              type="error"
+              showIcon
+              role="alert"
+              message={t('刷新列表失败，当前仍显示上次的数据')}
+              description={pageError}
+              action={
+                <Button size="small" onClick={() => void refresh()}>
+                  {t('重试')}
+                </Button>
+              }
+              style={{ marginBottom: 12 }}
+            />
+          )}
           <TableContent
             auditMode={auditMode}
             fields={displayFields}
@@ -1094,8 +1145,18 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
           formPreset={pagePreset?.form}
           renderFooter={(info) => (
             <Space align="center" wrap>
-              <Button onClick={closeDialog}>{info.cancelText}</Button>
-              <Button type="primary" htmlType="submit" form={info.submitForm} loading={formLoading}>{info.okText}</Button>
+              <Button onClick={info.onCancel} disabled={formLoading || info.loading}>
+                {info.cancelText}
+              </Button>
+              <Button
+                type="primary"
+                htmlType="submit"
+                form={info.submitForm}
+                loading={formLoading || info.loading}
+                disabled={info.loading}
+              >
+                {info.okText}
+              </Button>
             </Space>
           )}
           // 新增弹窗用地址栏参数预填（如 ?tenantId=5 进入租户关系新增，SPA-63r）

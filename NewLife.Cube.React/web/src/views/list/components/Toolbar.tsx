@@ -251,7 +251,14 @@ export default function Toolbar({
       <div className="cube-toolbar-side">
         {extra}
         {advItems.length > 0 && (
-          <Dropdown menu={{ items: advItems }} placement="bottomRight">
+            <Dropdown
+              menu={{
+                items: advItems,
+                // 高级菜单项较多；限制高度并滚动，避免在 720p 视口中自动向上翻转被裁到视口外
+                style: { maxHeight: 'min(320px, 50vh)', overflowY: 'auto' },
+              }}
+              placement="bottomRight"
+            >
             <Button icon={<DownOutlined />}>{t('高级')}</Button>
           </Dropdown>
         )}

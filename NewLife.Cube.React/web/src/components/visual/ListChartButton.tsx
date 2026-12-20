@@ -5,9 +5,10 @@
  * 按钮按声明的 `group` 分组，不同分组各出一个按钮（组内多图时按钮文案取组名，
  * 单图时取图名），点击后按各图自己的地址并发取数，在弹窗里并排展示。
  */
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { App, Button, Empty, Modal, Spin } from "antd";
 import { LineChartOutlined } from "@ant-design/icons";
+import { useTranslation } from "react-i18next";
 import {
   chartUrl,
   mergeQuery,
@@ -17,6 +18,7 @@ import {
 } from "@newlifex/cube";
 import { api } from "@/api";
 import { t } from "@/i18n";
+import { localizeChartData, translateChartDeclaration } from "@/utils/chartI18n";
 import { ChartPanel } from "@/views/list/components/ChartView";
 
 /** 弹窗内一张图：声明标识、标题与 option 本体 */
@@ -99,6 +101,18 @@ export interface ListChartButtonProps {
   label?: string;
 }
 
+type ChartResult = { ok: true; data: unknown } | { ok: false; error: unknown };
+
+/** 从请求异常里提取可读原因（仅作加载失败提示的补充） */
+function failureReason(error: unknown): string {
+  if (typeof error !== "object" || error === null) return "";
+  const e = error as { response?: { data?: { message?: unknown } }; message?: unknown };
+  const server = e.response?.data?.message;
+  if (typeof server === "string" && server.trim()) return server.trim();
+  if (typeof e.message === "string" && e.message.trim()) return e.message.trim();
+  return "";
+}
+
 export default function ListChartButton({
   api: prefix = "",
   items = [],
@@ -106,49 +120,66 @@ export default function ListChartButton({
   label,
 }: ListChartButtonProps) {
   const { message } = App.useApp();
+  // 订阅语言切换：按钮文案、标题与 option 文字随之更新
+  const { i18n } = useTranslation();
+  const language = i18n.language;
   const [visible, setVisible] = useState(false);
   const [entries, setEntries] = useState<ChartEntry[]>([]);
   const [loadingKey, setLoadingKey] = useState("");
+  const latest = useRef(0);
 
-  const buttons = useMemo<ChartGroup[]>(() => {
-    if (label) {
-      return [{ key: "default", label, charts: dialogCharts(items) }];
-    }
-    return groupDialogCharts(items, t("图表"));
-  }, [items, label]);
+  const translate = useCallback((key: string) => t(key), [language]);
+  const localizedItems = items.map((item) => translateChartDeclaration(item, translate));
+  const buttons: ChartGroup[] = label
+    ? [{ key: "default", label, charts: dialogCharts(localizedItems) }]
+    : groupDialogCharts(localizedItems, t("图表"));
 
   const open = useCallback(
     async (group: ChartGroup) => {
       if (!prefix || group.charts.length === 0) return;
+      const requestId = ++latest.current;
       setLoadingKey(group.key);
       try {
         const responses = await Promise.all(
-          group.charts.map(async (item) => {
+          group.charts.map(async (item): Promise<ChartResult> => {
             const url = chartUrl(prefix, item);
             try {
               const res = await api.client.get(stripQuery(url), {
                 params: mergeQuery(query, url),
               });
               const payload = (res as { data?: unknown })?.data ?? res;
-              return unwrapData<Record<string, unknown>>(payload);
-            } catch {
+              return { ok: true, data: unwrapData<Record<string, unknown>>(payload) };
+            } catch (error) {
               // 单张图失败不影响其余图表；全部失败时下面统一提示
-              return null;
+              return { ok: false, error };
             }
           }),
         );
-        const list = buildChartEntries(group.charts, responses);
+        // 旧请求晚到时不覆盖新一次点击的结果
+        if (requestId !== latest.current) return;
+        const failed = responses.filter((res): res is { ok: false; error: unknown } => !res.ok);
+        if (failed.length === responses.length) {
+          const reason = failureReason(failed[0]?.error);
+          // 全部失败是加载错误，不能伪装成「暂无图表数据」；表格保持原样
+          message.error(reason ? `${t("chart.loadFailed")}: ${reason}` : t("chart.loadFailed"));
+          return;
+        }
+        const localizedCharts = group.charts.map((item) => translateChartDeclaration(item, translate));
+        const localizedOptions = responses.map((res) =>
+          res.ok ? localizeChartData(res.data, translate) : null,
+        );
+        const list = buildChartEntries(localizedCharts, localizedOptions);
         if (list.length === 0) {
-          message.warning(t("暂无图表数据"));
+          message.warning(t("chart.empty"));
           return;
         }
         setEntries(list);
         setVisible(true);
       } finally {
-        setLoadingKey("");
+        if (requestId === latest.current) setLoadingKey("");
       }
     },
-    [prefix, query, message],
+    [prefix, query, message, translate],
   );
 
   if (buttons.length === 0) return null;
@@ -175,7 +206,7 @@ export default function ListChartButton({
         onCancel={() => setVisible(false)}
       >
         {entries.length === 0 ? (
-          <Empty description={t("暂无图表数据")} />
+          <Empty description={t("chart.empty")} />
         ) : (
           <Spin spinning={loadingKey !== ""}>
             <div

@@ -34,6 +34,8 @@ export interface ImportReport {
   message: string;
   /** 是否整体失败（业务码非 0） */
   failedAll: boolean;
+  /** 操作成功但实际没有导入任何行（零行/表头不匹配，需降级为警示） */
+  zeroRows: boolean;
 }
 
 /** 非负数归一 */
@@ -113,7 +115,9 @@ export function normalizeImportReport(response: unknown): ImportReport {
   if (!total) total = success + invalid + failed;
   if (!failed && errors.length) failed = errors.length;
 
-  return { total, success, invalid, failed, errors, message, failedAll };
+  const zeroMessage = /共\s*0\s*行|成功\s*(?:\[|【)?\s*0\s*(?:\]|】)?\s*行|\b0\s*rows?\b/i.test(message);
+  const zeroRows = !failedAll && success === 0 && failed === 0 && (total === 0 || zeroMessage);
+  return { total, success, invalid, failed, errors, message, failedAll, zeroRows };
 }
 
 /** CSV 单元格转义 */

@@ -7,10 +7,14 @@
  * - 失败指数退避
  * - 卡片声明了 `chart` 时点击打开对应图表弹窗；否则按 `link` 占位符跳转
  * - 环比颜色由后端给出的 changeType 决定语义
+ *
+ * LF-20：多个 stats 分组用 `Promise.allSettled` 并发，单组失败不拖累其它组；
+ * 失败组保留重试入口，无键且加载完成显示 0 而不是永久骨架；可点卡片键盘可达。
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Card, Modal, Skeleton } from "antd";
+import { Button, Card, Empty, Modal, Skeleton } from "antd";
 import { LineChartOutlined } from "@ant-design/icons";
+import { useTranslation } from "react-i18next";
 import api from "@/api";
 import {
   cardUrl,
@@ -24,8 +28,9 @@ import {
   type CubeCardValue,
   type CubeChartItem,
 } from "@newlifex/cube";
-import { t } from "@/i18n";
+import { localizeChartData, translateChartDeclaration } from "@/utils/chartI18n";
 import { ChartPanel } from "@/views/list/components/ChartView";
+import { buildChartEntries, type ChartEntry } from "./ListChartButton";
 
 export interface CardRowProps {
   items?: CubeCardItem[];
@@ -39,12 +44,17 @@ export interface CardRowProps {
   compact?: boolean;
 }
 
-/** 弹窗内一张图 */
-interface ChartEntry {
+/** 卡片点开的图表弹窗状态 */
+interface CardChartDialog {
   key: string;
   title: string;
-  option: Record<string, unknown>;
+  entries: ChartEntry[];
+  /** 所有绑定图表都取数失败（区别于后端尚未配置数据） */
+  failed: boolean;
+  item: CubeCardItem;
 }
+
+type ChartResult = { ok: true; data: unknown } | { ok: false; error: unknown };
 
 /** 失败退避上限（毫秒） */
 const MAX_BACKOFF = 20000;
@@ -57,6 +67,12 @@ function chartsForKey(all: CubeChartItem[], key: string): CubeChartItem[] {
   return all.filter((item) => item.group === main.group);
 }
 
+function asValueRow(value: unknown): Record<string, CubeCardValue> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, CubeCardValue>)
+    : {};
+}
+
 export default function CardRow({
   items = [],
   api: prefix = "",
@@ -64,16 +80,26 @@ export default function CardRow({
   charts = [],
   compact = false,
 }: CardRowProps) {
-  const [values, setValues] = useState<Record<string, CubeCardValue>>({});
+  // app 命名空间：与 t() 一致，并订阅语言切换
+  const { t: translate } = useTranslation("app");
+  /** 每个 stats 分组最近一次成功的结果：分组 URL → 该组的值 */
+  const [groupValues, setGroupValues] = useState<
+    Record<string, Record<string, CubeCardValue>>
+  >({});
+  /** 失败的分组（成功或重试成功后移除） */
+  const [failedGroups, setFailedGroups] = useState<Record<string, boolean>>({});
+  /** 正在手动重试的分组 */
+  const [retrying, setRetrying] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(false);
-  const [tick, setTick] = useState(0);
+  const [initial, setInitial] = useState(false);
   const failures = useRef(0);
+  const generationRef = useRef(0);
+  const mountedRef = useRef(false);
+  const retryingRef = useRef<Record<string, boolean>>({});
   /** 卡片点开的图表弹窗 */
-  const [dialog, setDialog] = useState<{
-    title: string;
-    entries: ChartEntry[];
-  } | null>(null);
+  const [dialog, setDialog] = useState<CardChartDialog | null>(null);
   const [chartLoading, setChartLoading] = useState("");
+  const latestChart = useRef(0);
 
   // 卡片按 url 分组：同一组只发一次请求
   const groups = useMemo(
@@ -97,108 +123,235 @@ export default function CardRow({
     return list.length ? Math.min(...list) : 0;
   }, [items]);
 
+  /** 所有分组成功值的合并视图：供 `link` 占位符 `{cards.xxx.value}` 解析 */
+  const flatValues = useMemo(() => {
+    const merged: Record<string, CubeCardValue> = {};
+    for (const row of Object.values(groupValues)) Object.assign(merged, row);
+    return merged;
+  }, [groupValues]);
+
+  // 标记挂载状态：手动重试的晚到响应在卸载后不再写状态
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  // 分组取数：Promise.allSettled + 轮询/退避/标签页暂停恢复
+  useEffect(() => {
+    if (!prefix || groups.length === 0) {
+      setInitial(false);
+      setLoading(false);
+      return;
+    }
+    const urls = [...groups];
+    let cancelled = false;
+    let timer: number | undefined;
+    let inflight = false;
+    let pending = false;
+    const generation = ++generationRef.current;
+    setInitial(true);
+
+    const stopTimer = () => {
+      if (timer !== undefined) {
+        window.clearTimeout(timer);
+        timer = undefined;
+      }
+    };
+
+    const scheduleNext = () => {
+      stopTimer();
+      if (cancelled || refreshSeconds <= 0 || document.hidden) return;
+      const delay =
+        failures.current > 0
+          ? Math.min(MAX_BACKOFF, 5000 * 2 ** (failures.current - 1))
+          : refreshSeconds * 1000;
+      timer = window.setTimeout(() => {
+        timer = undefined;
+        void load();
+      }, delay);
+    };
+
+    const load = async (): Promise<void> => {
+      if (cancelled) return;
+      if (inflight) {
+        // 正在取数又来一次刷新（如切回标签页）：结束后补跑一次
+        pending = true;
+        return;
+      }
+      inflight = true;
+      stopTimer();
+      setLoading(true);
+      try {
+        const settled = await Promise.allSettled(
+          urls.map((url) =>
+            api.client.get(stripQuery(url), { params: mergeQuery(query, url) }),
+          ),
+        );
+        if (cancelled || generationRef.current !== generation) return;
+        const nextValues: Record<string, Record<string, CubeCardValue>> = {};
+        const nextFailed: Record<string, boolean> = {};
+        let failedCount = 0;
+        settled.forEach((result, index) => {
+          const url = urls[index];
+          if (result.status === "fulfilled") {
+            // api.client 返回 axios 响应，业务体在 res.data；统一信封再解一层
+            const payload =
+              (result.value as { data?: unknown })?.data ?? result.value;
+            nextValues[url] = asValueRow(
+              unwrapData<Record<string, CubeCardValue>>(payload),
+            );
+          } else {
+            nextFailed[url] = true;
+            failedCount += 1;
+          }
+        });
+        // 成功组整体替换本次值；失败组保留上次成功值，仅标记失败
+        setGroupValues((prev) => {
+          const merged: Record<string, Record<string, CubeCardValue>> = {};
+          for (const url of urls) {
+            const row = nextValues[url];
+            if (row !== undefined) merged[url] = row;
+            else if (prev[url] !== undefined) merged[url] = prev[url];
+          }
+          return merged;
+        });
+        setFailedGroups(nextFailed);
+        failures.current = failedCount > 0 ? failures.current + 1 : 0;
+      } catch {
+        // Promise.allSettled 本身不会 reject，这里兜底意外异常
+        if (!cancelled && generationRef.current === generation) failures.current += 1;
+      } finally {
+        if (!cancelled && generationRef.current === generation) {
+          setLoading(false);
+          setInitial(false);
+          inflight = false;
+          if (pending) {
+            pending = false;
+            void load();
+          } else {
+            scheduleNext();
+          }
+        }
+      }
+    };
+
+    const onVisibility = () => {
+      if (document.hidden) {
+        stopTimer();
+      } else {
+        void load();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    void load();
+
+    return () => {
+      cancelled = true;
+      if (generationRef.current === generation) generationRef.current += 1;
+      stopTimer();
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [prefix, groups, query, refreshSeconds]);
+
+  /** 只重试一个失败分组；成功值不会覆盖其它组 */
+  const retryGroup = async (url: string): Promise<void> => {
+    if (retryingRef.current[url]) return;
+    const generation = generationRef.current;
+    retryingRef.current[url] = true;
+    setRetrying((prev) => ({ ...prev, [url]: true }));
+    try {
+      const res = await api.client.get(stripQuery(url), {
+        params: mergeQuery(query, url),
+      });
+      if (generationRef.current !== generation || !mountedRef.current) return;
+      const payload = (res as { data?: unknown })?.data ?? res;
+      const row = asValueRow(unwrapData<Record<string, CubeCardValue>>(payload));
+      setGroupValues((prev) => ({ ...prev, [url]: row }));
+      setFailedGroups((prev) => {
+        if (!prev[url]) return prev;
+        const next = { ...prev };
+        delete next[url];
+        return next;
+      });
+      failures.current = 0;
+    } catch {
+      // 重试仍失败：保持失败态与重试按钮
+    } finally {
+      delete retryingRef.current[url];
+      if (mountedRef.current) {
+        setRetrying((prev) => {
+          if (!prev[url]) return prev;
+          const next = { ...prev };
+          delete next[url];
+          return next;
+        });
+      }
+    }
+  };
+
   /** 打开卡片绑定的图表；返回 false 表示没有绑定（调用方继续走跳转） */
   const openChart = async (item: CubeCardItem): Promise<boolean> => {
     const declarations = item.chart ? chartsForKey(charts, item.chart) : [];
     if (!prefix || declarations.length === 0) return false;
 
+    const requestId = ++latestChart.current;
     setChartLoading(item.key);
     try {
       const responses = await Promise.all(
-        declarations.map(async (chart) => {
+        declarations.map(async (chart): Promise<ChartResult> => {
           const url = chartUrl(prefix, chart);
           try {
             const res = await api.client.get(stripQuery(url), {
               params: mergeQuery(query, url),
             });
             const payload = (res as { data?: unknown })?.data ?? res;
-            return unwrapData<Record<string, unknown>>(payload);
-          } catch {
-            // 单张图失败不影响其余图表；全部失败时弹窗显示空状态
-            return null;
+            return {
+              ok: true,
+              data: unwrapData<Record<string, unknown>>(payload),
+            };
+          } catch (error) {
+            // 单张图失败不影响其余图表；全部失败时弹窗显示错误与重试
+            return { ok: false, error };
           }
         }),
       );
-      const entries: ChartEntry[] = [];
-      declarations.forEach((chart, index) => {
-        const option = responses[index];
-        if (option && typeof option === "object") {
-          entries.push({
-            key: chart.key,
-            title: chart.title || chart.key,
-            option,
-          });
-        }
+      if (requestId !== latestChart.current) return true;
+      const localized = declarations.map((chart) =>
+        translateChartDeclaration(chart, (key) => translate(key)),
+      );
+      const entries = buildChartEntries(
+        localized,
+        responses.map((res) =>
+          res.ok
+            ? localizeChartData(res.data, (key) => translate(key))
+            : null,
+        ),
+      );
+      setDialog({
+        key: item.key,
+        title: item.title || item.key,
+        entries,
+        failed: responses.length > 0 && responses.every((res) => !res.ok),
+        item,
       });
-      setDialog({ title: item.title || item.key, entries });
       return true;
     } finally {
-      setChartLoading("");
+      if (requestId === latestChart.current) setChartLoading("");
     }
   };
 
-  useEffect(() => {
-    if (!prefix || groups.length === 0) return;
-    let cancelled = false;
-    let timer: number | undefined;
-
-    const load = async () => {
-      setLoading(true);
-      try {
-        const responses = await Promise.all(
-          groups.map((url) =>
-            api.client.get(stripQuery(url), { params: mergeQuery(query, url) }),
-          ),
-        );
-        if (cancelled) return;
-        const merged: Record<string, CubeCardValue> = {};
-        for (const res of responses) {
-          // api.client 返回 axios 响应，业务体在 res.data
-          const payload = (res as { data?: unknown })?.data ?? res;
-          Object.assign(
-            merged,
-            unwrapData<Record<string, CubeCardValue>>(payload) ?? {},
-          );
-        }
-        setValues(merged);
-        failures.current = 0;
-      } catch {
-        if (!cancelled) failures.current += 1;
-      } finally {
-        // finally 里提前 return 会吞掉异常（ESLint no-unsafe-finally），改成条件分支
-        if (!cancelled) {
-          setLoading(false);
-          if (refreshSeconds > 0 && !document.hidden) {
-            const delay =
-              failures.current > 0
-                ? Math.min(MAX_BACKOFF, 5000 * 2 ** (failures.current - 1))
-                : refreshSeconds * 1000;
-            timer = window.setTimeout(() => void load(), delay);
-          }
-        }
-      }
-    };
-
-    void load();
-
-    const onVisibility = () => {
-      if (document.hidden) {
-        if (timer !== undefined) window.clearTimeout(timer);
-        timer = undefined;
-      } else {
-        void load();
-      }
-    };
-    document.addEventListener("visibilitychange", onVisibility);
-
-    return () => {
-      cancelled = true;
-      if (timer !== undefined) window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange", onVisibility);
-    };
-  }, [prefix, groups, query, refreshSeconds, tick]);
+  const closeDialog = () => {
+    // 关闭后使仍在途的响应失效，避免弹窗被晚到回包重新打开
+    latestChart.current += 1;
+    setDialog(null);
+    setChartLoading("");
+  };
 
   if (items.length === 0) return null;
+
+  const loadingOrInitial = loading || initial;
 
   return (
     <>
@@ -214,24 +367,48 @@ export default function CardRow({
         }}
       >
         {items.map((item) => {
-          const value =
+          const url = item.value == null && prefix ? cardUrl(prefix, item) : "";
+          const value: CubeCardValue =
             item.value != null
               ? { value: item.value }
-              : (values[item.key] ?? {});
-          const link = resolveCardLink(item.link ?? value.url, values);
+              : url
+                ? (groupValues[url]?.[item.key] ?? {})
+                : {};
+          const failed = Boolean(url && failedGroups[url]);
+          const retryPending = Boolean(url && retrying[url]);
+          const link = resolveCardLink(item.link ?? value.url, flatValues);
+          const title = item.title || item.key;
           const openable = Boolean(item.chart && chartKeys.has(item.chart));
+          const clickable = openable || Boolean(link);
+          const activate = () => {
+            if (openable) {
+              void openChart(item);
+              return;
+            }
+            if (link) window.location.assign(link);
+          };
           return (
             <Card
               key={item.key}
               size="small"
-              hoverable={openable || Boolean(link)}
-              onClick={() => {
-                if (openable) {
-                  void openChart(item);
-                  return;
-                }
-                if (link) window.location.assign(link);
-              }}
+              hoverable={clickable}
+              role={clickable ? "button" : undefined}
+              tabIndex={clickable ? 0 : undefined}
+              aria-label={
+                openable ? `${title} ${translate("查看图表")}` : clickable ? title : undefined
+              }
+              onClick={clickable ? activate : undefined}
+              onKeyDown={
+                clickable
+                  ? (e) => {
+                      // 只响应卡片自身聚焦时的按键，避免卡片里的重试按钮回传给卡片
+                      if (e.target !== e.currentTarget) return;
+                      if (e.key !== "Enter" && e.key !== " ") return;
+                      e.preventDefault();
+                      activate();
+                    }
+                  : undefined
+              }
               style={
                 compact
                   ? { flex: "0 0 auto", minWidth: 132 }
@@ -266,7 +443,7 @@ export default function CardRow({
                     textOverflow: "ellipsis",
                   }}
                 >
-                  {item.title || item.key}
+                  {title}
                 </div>
                 <div
                   style={{
@@ -276,10 +453,29 @@ export default function CardRow({
                     lineHeight: compact ? "20px" : "24px",
                   }}
                 >
-                  {value.value == null ? (
+                  {value.value != null ? (
+                    value.value
+                  ) : failed ? (
+                    <span role="alert" style={{ display: "inline-flex", alignItems: "center" }}>
+                      <Button
+                        type="link"
+                        size="small"
+                        loading={retryPending}
+                        title={translate("chart.loadFailed")}
+                        aria-label={`${translate("重试")} ${title}`}
+                        style={{ padding: 0, height: "auto", fontSize: compact ? 12 : 14 }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void retryGroup(url);
+                        }}
+                      >
+                        {translate("重试")}
+                      </Button>
+                    </span>
+                  ) : loadingOrInitial ? (
                     <Skeleton.Input active size="small" style={{ width: 60 }} />
                   ) : (
-                    value.value
+                    0
                   )}
                   {value.change ? (
                     <span
@@ -303,7 +499,7 @@ export default function CardRow({
               {/* 绑定了图表的卡片给出「点开看图表」提示，避免用户不知道卡片可点 */}
               {openable && (
                 <LineChartOutlined
-                  aria-label={t("查看图表")}
+                  aria-hidden
                   spin={chartLoading === item.key}
                   style={{ flexShrink: 0, opacity: 0.45 }}
                 />
@@ -314,27 +510,46 @@ export default function CardRow({
       </div>
       <Modal
         open={Boolean(dialog)}
-        title={dialog?.title ?? t("图表")}
+        title={dialog?.title ?? translate("图表")}
         width={960}
         footer={null}
         destroyOnHidden
-        onCancel={() => setDialog(null)}
+        onCancel={closeDialog}
       >
-        {dialog && dialog.entries.length > 0 && (
-          <div
-            className="cube-chart-dialog-grid"
-            style={{ maxHeight: "72vh", overflowY: "auto" }}
-          >
-            {dialog.entries.map((entry) => (
-              <section key={entry.key} className="cube-chart-dialog-panel">
-                {dialog.entries.length > 1 && (
-                  <h4 className="cube-chart-dialog-title">{entry.title}</h4>
-                )}
-                <ChartPanel option={entry.option} height={340} />
-              </section>
-            ))}
-          </div>
-        )}
+        {dialog &&
+          (dialog.entries.length > 0 ? (
+            <div
+              className="cube-chart-dialog-grid"
+              style={{ maxHeight: "72vh", overflowY: "auto" }}
+            >
+              {dialog.entries.map((entry) => (
+                <section key={entry.key} className="cube-chart-dialog-panel">
+                  {dialog.entries.length > 1 && (
+                    <h4 className="cube-chart-dialog-title">{entry.title}</h4>
+                  )}
+                  <ChartPanel option={entry.option} height={340} />
+                </section>
+              ))}
+            </div>
+          ) : dialog.failed ? (
+            <Empty
+              image={Empty.PRESENTED_IMAGE_SIMPLE}
+              description={translate("chart.loadFailed")}
+            >
+              <Button
+                size="small"
+                loading={chartLoading === dialog.key}
+                onClick={() => void openChart(dialog.item)}
+              >
+                {translate("重试")}
+              </Button>
+            </Empty>
+          ) : (
+            <Empty
+              image={Empty.PRESENTED_IMAGE_SIMPLE}
+              description={translate("chart.empty")}
+            />
+          ))}
       </Modal>
     </>
   );

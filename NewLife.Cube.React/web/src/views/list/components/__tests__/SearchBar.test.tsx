@@ -181,3 +181,35 @@ describe('SearchBar 查询项语义（LIST-11）', () => {
     clearFieldRenderers();
   });
 });
+
+describe('SearchBar URL 固定范围', () => {
+  it('固定范围只读显示、不随搜索提交，重置后仍保留', () => {
+    const onSearch = vi.fn();
+    const onReset = vi.fn();
+    const fields: FieldMapping[] = [
+      textField('Name', '名称'),
+      {
+        widget: 'number',
+        field: { name: 'CreateUserId', displayName: '用户编号', typeName: 'Int32' },
+      },
+    ];
+    render(
+      <SearchBar
+        fields={fields}
+        initialValues={{ Name: 'abc', CreateUserId: [1, 9] }}
+        lockedQuery={{ CreateUserId_min: 1, CreateUserId_max: 9, q: 'abc' }}
+        onSearch={onSearch}
+        onReset={onReset}
+      />,
+    );
+    const fixed = screen.getByLabelText('用户编号');
+    expect(fixed).toBeDisabled();
+    expect(fixed).toHaveValue('1 ~ 9');
+    fireEvent.click(screen.getByRole('button', { name: /搜\s*索/ }));
+    expect(onSearch).toHaveBeenCalledWith({ Name: 'abc' });
+    fireEvent.click(screen.getByRole('button', { name: /重\s*置/ }));
+    expect(onReset).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText('用户编号')).toHaveValue('1 ~ 9');
+    expect(screen.getByPlaceholderText(/请输入名称/)).toHaveValue('');
+  });
+});
