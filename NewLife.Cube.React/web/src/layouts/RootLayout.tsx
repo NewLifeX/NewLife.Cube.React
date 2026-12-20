@@ -12,7 +12,7 @@ import { Spin } from 'antd';
 import MainLayout from '@/layouts/MainLayout';
 import { useUserStore, useIsLoggedIn } from '@/stores/user';
 import { useMenuStore } from '@/stores/menu';
-import { useTabsStore } from '@/stores/tabs';
+import { buildTabId, useTabsStore } from '@/stores/tabs';
 import { getConfig } from '@/configure';
 import type { RouteMeta } from '@/router';
 
@@ -79,5 +79,7 @@ export default function RootLayout({ children }: { children?: ReactNode }) {
     );
   }
 
-  return <MainLayout>{children ?? <Outlet key={`${location.pathname}:${refreshKeys[location.pathname] ?? 0}`} />}</MainLayout>;
+  const fullPath = location.pathname + location.search + location.hash;
+  const tabId = buildTabId(location.pathname, fullPath);
+  return <MainLayout>{children ?? <Outlet key={`${tabId}:${refreshKeys[tabId] ?? 0}`} />}</MainLayout>;
 }

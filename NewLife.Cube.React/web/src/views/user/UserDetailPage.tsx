@@ -289,6 +289,7 @@ export default function UserDetailPage() {
 
     useTabsStore.getState().addTab({
       path: location.pathname,
+      fullPath: location.pathname + location.search + location.hash,
       title: `${t('用户详情')} - ${name}`,
       closable: true,
     });
