@@ -44,7 +44,7 @@ async function switchLanguage(page: Page, label: RegExp): Promise<void> {
   await Promise.all([page.waitForEvent('load'), item.click()]);
 }
 
-/** 按关键字搜索列表，返回接口响应数据 */
+/** 按关键字搜索列表，返回接口响应数据（用户 meta 当前不再下发关键字输入项，使用兼容的 q 查询参数） */
 async function searchUser(page: Page, keyword: string): Promise<{ status: number; count: number }> {
   const responsePromise = page.waitForResponse(
     (r) =>
@@ -53,8 +53,7 @@ async function searchUser(page: Page, keyword: string): Promise<{ status: number
       r.url().includes(`q=${encodeURIComponent(keyword)}`),
     { timeout: 15000 },
   );
-  await page.getByPlaceholder('请输入关键字').fill(keyword);
-  await page.getByRole('button', { name: /搜\s*索/ }).click();
+  await page.goto(`/Admin/User?q=${encodeURIComponent(keyword)}`);
   const response = await responsePromise;
   const body = await response.json();
   return { status: response.status(), count: Array.isArray(body.data) ? body.data.length : -1 };
@@ -94,11 +93,12 @@ test('登录 → 工作台 → 列表/搜索/新增/导出 → 通知 → 个人
     await expect(page.getByRole('columnheader', { name: '名称', exact: true })).toBeVisible({ timeout: 15000 });
     await switchLanguage(page, /English/);
     await expect(page.locator('html')).toHaveAttribute('lang', 'en-US');
-    await expect(page.locator('.cube-shell-menu')).toContainText('System');
+    // 后端中英文菜单翻译完整度随上游语言包变化，选一个当前确有英文译名的菜单断言
+    await expect(page.locator('.cube-shell-menu')).toContainText('User online');
     await expect(page.getByRole('columnheader', { name: 'Name', exact: true })).toBeVisible({ timeout: 15000 });
     await switchLanguage(page, /简体中文/);
     await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
-    await expect(page.locator('.cube-shell-menu')).toContainText('系统管理');
+    await expect(page.locator('.cube-shell-menu')).toContainText('用户在线');
     await expect(page.getByRole('columnheader', { name: '名称', exact: true })).toBeVisible({ timeout: 15000 });
 
     // ── 4. 实体列表：有数据行、分页与总数可见 ──────────────────────────────

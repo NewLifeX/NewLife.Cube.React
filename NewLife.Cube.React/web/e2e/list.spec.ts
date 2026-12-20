@@ -148,10 +148,8 @@ test.describe('通用列表页（/Admin/User）', () => {
 
     // 修改昵称（DisplayName，非首字段）为唯一新值并保存（成功 → 弹窗关闭）
     const display2 = `${PREFIX}-改名`;
-    const editDisplayCell = page.locator('.ant-modal:visible .cube-form-inline-cell', { hasText: '昵称' });
-    if ((await editDisplayCell.count()) > 0) {
-      await editDisplayCell.locator('input').fill(display2, { force: true });
-    }
+    // 账号级 ReactSetting 可能在并行用例中切换为 vertical（标签一行控件一行），按 placeholder 定位两种布局通用
+    await page.locator('.ant-modal:visible input[placeholder="昵称"]').fill(display2);
     await page.getByRole('button', { name: /保\s*存/ }).click();
     await expect(page.locator('.ant-modal:not([style*="display: none"])')).toHaveCount(0, { timeout: 8000 });
 
@@ -164,10 +162,7 @@ test.describe('通用列表页（/Admin/User）', () => {
     // 重新打开编辑：昵称预填为新值（证明编辑从后端详情加载，非前端缓存）
     await edited.getByRole('button', { name: '编辑' }).click();
     await page.waitForSelector('.ant-modal:not([style*="display: none"])', { timeout: 8000 });
-    const reEditCell = page.locator('.ant-modal:visible .cube-form-inline-cell', { hasText: '昵称' });
-    if ((await reEditCell.count()) > 0) {
-      await expect(reEditCell.locator('input')).toHaveValue(display2);
-    }
+    await expect(page.locator('.ant-modal:visible input[placeholder="昵称"]')).toHaveValue(display2);
   });
 
   test('查看详情弹窗从后端加载，刷新后仍可查', async ({ page }) => {
@@ -313,15 +308,10 @@ test.describe('通用列表页（/Admin/User）', () => {
     const resultDialog = page.locator('.ant-modal:visible').filter({ hasText: /导入完成|导入失败/ });
     await expect(resultDialog).toBeVisible({ timeout: 15000 });
     await resultDialog.getByRole('button', { name: /确\s*定/ }).click();
-    // 搜索确认落库
-    const searchInput = page.locator('.ant-card input[type="text"], .ant-card input:not([type])').first();
-    if (await searchInput.isVisible().catch(() => false)) {
-      await searchInput.fill(name);
-      await page.getByRole('button', { name: /搜\s*索/ }).click();
-      await page.waitForTimeout(1000);
-      // 名称列优先显示昵称（CSV 导入的 DisplayName），用户名仅用于搜索定位
-      await expect(page.locator('.ant-table-tbody').getByText('导入测试').first()).toBeVisible({ timeout: 10000 });
-    }
+    // 按关键字 q 确认落库（与其它导入用例一致；搜索区的首个文本框是角色 LOV，不能用来按名称检索）
+    await gotoUserList(page, name);
+    // 名称列优先显示昵称（CSV 导入的 DisplayName），用户名仅用于搜索定位
+    await expect(page.locator('.ant-table-tbody').getByText('导入测试').first()).toBeVisible({ timeout: 10000 });
   });
 
   test('导入 Zip（内含 Csv）新增用户并落库', async ({ page }) => {

@@ -60,7 +60,8 @@ const branchQuick = (page: Page, displayName: string, label: '全部权限' | '�
 /** 保存并等待成功提示，再等状态变为「已保存」 */
 async function savePermission(page: Page) {
   await page.getByTestId('role-save-permission').click();
-  await expect(page.locator('.ant-message').getByText('权限保存成功')).toBeVisible({ timeout: 8000 });
+  // 连续两次保存时上一条成功提示可能尚未消失，取最新一条避免 strict mode 命中两个
+  await expect(page.locator('.ant-message').getByText('权限保存成功').last()).toBeVisible({ timeout: 8000 });
   await expect(page.getByTestId('role-permission-status')).toHaveText('已保存', { timeout: 8000 });
   await page.waitForTimeout(500);
 }

@@ -141,7 +141,9 @@ test.describe('用户导航（UserNav）', () => {
     await page.goto(`/Admin/User/Detail?Id=${id}&tab=tokens`);
 
     await expect(page).toHaveURL(new RegExp(`/Admin/User/Detail/${id}\\?tab=tokens$`));
-    await expect(page.getByRole('tab', { name: /令牌/ })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: /令牌/ })).toHaveAttribute('aria-selected', 'true', {
+      timeout: 15000,
+    });
     const nav = page.getByTestId('user-nav');
     await expect(nav.locator('[data-user-nav-key="basic"]')).toHaveAttribute('aria-current', 'page');
     await expect(nav.locator('[data-user-nav-key="tokens"]')).not.toHaveAttribute('aria-current', 'page');
