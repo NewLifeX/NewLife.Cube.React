@@ -14,7 +14,10 @@ import { useMenuStore } from '@/stores/menu';
 import { getConfig } from '@/configure';
 import { t } from '@/i18n';
 import { useCaptcha } from '@/hooks/useLoginConfig';
-import type { LoginConfig, OAuthPendingInfo } from '@newlifex/cube';
+import { parsePasswordRules } from '@/utils/passwordRules';
+import { resolveApiErrorMessage } from '@/utils/apiError';
+import { normalizeAuthRedirect } from '@/utils/safeLink';
+import type { LoginConfig, LoginResult, OAuthPendingInfo } from '@newlifex/cube';
 
 const useRegisterStore = createZustandRegisterStore(api);
 
@@ -36,13 +39,18 @@ export default function RegisterPanel({ config, onBack }: RegisterPanelProps) {
   );
   const [oauthPending, setOauthPending] = useState<OAuthPendingInfo | null>(null);
   // 注册成功但未自动登录（需要激活）时展示待激活提示（A-02）
-  const [pendingActivation, setPendingActivation] = useState<{ account: string } | null>(null);
+  const [pendingActivation, setPendingActivation] = useState<(Partial<LoginResult> & { account?: string }) | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [resending, setResending] = useState(false);
+  const passwordValue = (Form.useWatch('password', form) as string | undefined) ?? '';
+  // 密码规则由后端安全策略驱动；passwordComplexity=false 时关闭复杂度校验，只保留必填
+  const passwordRuleDefs =
+    config.security?.passwordComplexity === false ? [] : parsePasswordRules(config.security?.passwordStrength);
   const { redirectKey } = getConfig().auth;
-  const redirect = params.get(redirectKey) || params.get('redirect') || '/';
+  const redirect = normalizeAuthRedirect(params.get(redirectKey) || params.get('redirect') || '/');
   const oauthToken = params.get('oauthToken') || '';
 
   const sending = useRegisterStore((s) => s.sending);
-  const submitting = useRegisterStore((s) => s.submitting);
   const countdown = useRegisterStore((s) => s.countdown);
   const error = useRegisterStore((s) => s.error);
 
@@ -79,8 +87,14 @@ export default function RegisterPanel({ config, onBack }: RegisterPanelProps) {
   const requireMobile = !!register?.requireMobileVerify;
 
   const sendCode = async (channel: 'mobile' | 'mail') => {
-    const values = await form.validateFields([channel === 'mobile' ? 'mobile' : 'email']);
-    const account = channel === 'mobile' ? values.mobile : values.email;
+    const field = channel === 'mobile' ? 'mobile' : 'email';
+    let values: Record<string, unknown>;
+    try {
+      values = await form.validateFields([field]);
+    } catch {
+      return;
+    }
+    const account = String(values[field] ?? '').trim();
     const ok =
       channel === 'mobile'
         ? await useRegisterStore.getState().sendSmsCode(account)
@@ -89,27 +103,101 @@ export default function RegisterPanel({ config, onBack }: RegisterPanelProps) {
   };
 
   const handleSubmit = async () => {
-    const values = await form.validateFields();
-    const payload = { ...values, confirmPassword: undefined };
-    let ok: boolean;
-    if (oauthToken) {
-      // OAuth 回跳注册：category=oauth + oauthToken 绑定第三方账号
-      ok = await useRegisterStore.getState().registerByOAuth({ ...payload, oauthToken } as never);
-    } else if (category === 'mobile') ok = await useRegisterStore.getState().registerByPhone(payload);
-    else if (category === 'mail') ok = await useRegisterStore.getState().registerByEmail(payload);
-    else ok = await useRegisterStore.getState().registerByPassword(payload);
-    if (ok) {
-      // 注册成功：已自动登录则直接进入系统；否则提示待激活（不静默返回登录页）
-      if (api.tokenManager.getToken()) {
+    if (submitting) return;
+    let values: Record<string, unknown>;
+    try {
+      values = await form.validateFields();
+    } catch {
+      return;
+    }
+
+    // 直接调用注册接口以保留服务端返回的待激活 targets/channels；共享 store 只返回布尔结果会丢失这些字段
+    const registerCategory = oauthToken
+      ? 'oauth'
+      : category === 'mobile'
+        ? 'mobile'
+        : category === 'mail'
+          ? 'mail'
+          : '';
+    const payload = {
+      ...values,
+      username: typeof values.username === 'string' ? values.username.trim() : values.username,
+      email: typeof values.email === 'string' ? values.email.trim() : values.email,
+      mobile: typeof values.mobile === 'string' ? values.mobile.trim() : values.mobile,
+      confirmPassword: values.confirmPassword,
+      category: registerCategory,
+      ...(oauthToken ? { oauthToken } : {}),
+      ...(register?.captcha ? { captchaId: captcha?.captchaId, captchaCode: values.captchaCode } : {}),
+    };
+    setSubmitting(true);
+    try {
+      const res = await api.user.register(payload as Parameters<typeof api.user.register>[0]);
+      if (res && typeof res.code === 'number' && res.code !== 0) {
+        message.error(res.message || '注册失败，请稍后重试');
+        return;
+      }
+      const data = (res?.data ?? null) as Partial<LoginResult> | null;
+      if (data?.accessToken) {
+        // 注册成功且后端已颁发令牌：与共享认证逻辑一致写入本地并进入系统
+        api.tokenManager.setToken(data.accessToken, data.expireIn);
         message.success(t('注册成功'));
         useUserStore.getState().fetchUserInfo().catch(() => {});
         useUserStore.getState().fetchMenus().then((menus) => useMenuStore.getState().setFlatMenus(menus)).catch(() => {});
         navigate(redirect);
-      } else {
-        const account = values.mobile || values.email || values.username || '';
-        setPendingActivation({ account });
-        message.success(t('注册成功，请先激活账号'));
+        return;
       }
+      // 注册成功但未自动登录：原样保留服务端 targets/channels，并保留当前账号作为无 targets 时的兜底
+      const fallbackAccount = String(values.mobile || values.email || values.username || '');
+      setPendingActivation({
+        pendingActivation: true,
+        channels: Array.isArray(data?.channels) ? data.channels : [],
+        targets: Array.isArray(data?.targets) ? data.targets : [],
+        account: fallbackAccount,
+      });
+      message.success(t('注册成功，请先激活账号'));
+    } catch (err) {
+      message.error(resolveApiErrorMessage(err, '注册失败，请稍后重试'));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const pendingTargets = (pendingActivation?.targets ?? []).map((item) => String(item ?? '')).filter(Boolean);
+  const pendingAccount = pendingActivation?.account || '';
+  const displayedTargets = pendingTargets.length > 0 ? pendingTargets : pendingAccount ? [pendingAccount] : [];
+  const pendingChannels = (pendingActivation?.channels ?? [])
+    .map((item) => String(item ?? '').toLowerCase())
+    .filter((item) => item === 'sms' || item === 'mail');
+  const channelLabel = Array.from(
+    new Set(
+      pendingChannels.length > 0
+        ? pendingChannels
+        : displayedTargets.map((target) => (/^1[3-9]\d{9}$/.test(target) ? 'sms' : 'mail')),
+    ),
+  )
+    .map((item) => (item === 'sms' ? t('短信') : t('邮件')))
+    .join(' / ');
+  const resendTarget = displayedTargets[0] || '';
+  const activationAccount = resendTarget || pendingAccount;
+
+  /** 待激活重发：优先按服务端 channels 判断渠道，缺失时按手机号格式推断 */
+  const handleResendPending = async () => {
+    if (!resendTarget || resending) return;
+    const inferred = pendingChannels[0] || (/^1[3-9]\d{9}$/.test(resendTarget) ? 'sms' : 'mail');
+    setResending(true);
+    try {
+      const res = await api.user.sendActivateCode(inferred === 'sms' ? 'Sms' : 'Mail', resendTarget);
+      if (res && typeof res.code === 'number' && res.code !== 0) {
+        message.error(res.message || t('发送失败'));
+        return;
+      }
+      message.success(
+        res?.data?.target ? t('已发送至 {{target}}', { target: res.data.target }) : t('验证码已发送'),
+      );
+    } catch (err) {
+      message.error(resolveApiErrorMessage(err, t('发送失败')));
+    } finally {
+      setResending(false);
     }
   };
 
@@ -123,10 +211,20 @@ export default function RegisterPanel({ config, onBack }: RegisterPanelProps) {
           message={t('注册成功')}
           description={t('账号注册成功，请先通过邮箱或手机验证码激活后再登录。')}
         />
-        <Alert type="info" showIcon message={t('待激活账号：{{account}}', { account: pendingActivation.account || '—' })} />
-        <Button type="primary" block size="large" onClick={() => navigate(`/activate?account=${encodeURIComponent(pendingActivation.account)}`)}>
+        <Alert
+          type="info"
+          showIcon
+          message={t('待激活账号：{{account}}', { account: displayedTargets.join(', ') || '—' })}
+          description={channelLabel ? `${t('发送渠道')}：${channelLabel}` : undefined}
+        />
+        <Button type="primary" block size="large" disabled={!activationAccount} onClick={() => navigate(`/activate?account=${encodeURIComponent(activationAccount)}`)}>
           {t('去激活')}
         </Button>
+        {resendTarget ? (
+          <Button block loading={resending} disabled={resending} onClick={() => void handleResendPending()}>
+            {t('重新发送')}
+          </Button>
+        ) : null}
         <Button block onClick={onBack}>
           {t('返回登录')}
         </Button>
@@ -217,6 +315,7 @@ export default function RegisterPanel({ config, onBack }: RegisterPanelProps) {
           <Space.Compact style={{ width: '100%' }}>
             <Input placeholder={t('验证码')} />
             <Button
+              loading={sending}
               disabled={countdown > 0 || sending}
               onClick={() => void sendCode(category)}
             >
@@ -226,9 +325,40 @@ export default function RegisterPanel({ config, onBack }: RegisterPanelProps) {
         </Form.Item>
       )}
 
-      <Form.Item name="password" label={t('密码')} rules={[{ required: true, message: t('请输入密码') }, { min: 6, message: t('密码至少 6 位') }]}>
+      <Form.Item
+        name="password"
+        label={t('密码')}
+        rules={[
+          { required: true, message: t('请输入密码') },
+          ...(passwordRuleDefs.length > 0
+            ? [
+                {
+                  validator: (_: unknown, value: unknown) => {
+                    if (!value) return Promise.resolve();
+                    const failed = passwordRuleDefs.find((rule) => !rule.test(String(value)));
+                    return failed
+                      ? Promise.reject(new Error(`密码不符合要求：${failed.label}`))
+                      : Promise.resolve();
+                  },
+                },
+              ]
+            : []),
+        ]}
+      >
         <Input.Password placeholder={t('请输入密码')} autoComplete="new-password" />
       </Form.Item>
+      {passwordValue && passwordRuleDefs.length > 0 ? (
+        <div className="cube-auth-password-rules" data-testid="register-password-rules">
+          {passwordRuleDefs.map((rule, index) => {
+            const satisfied = rule.test(passwordValue);
+            return (
+              <div key={index} className={satisfied ? 'cube-auth-password-rule-ok' : undefined}>
+                {satisfied ? '✓' : '○'} {rule.label}
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
       <Form.Item name="confirmPassword" label={t('确认密码')} dependencies={['password']} rules={[
         { required: true, message: t('请确认密码') },
         ({ getFieldValue }) => ({

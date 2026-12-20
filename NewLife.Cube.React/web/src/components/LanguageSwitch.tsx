@@ -28,8 +28,10 @@ export default function LanguageSwitch() {
   const server = useServerLanguageStore((state) => state.info);
   // 站点锁定语言（CubeSetting.LanguageLocked）：隐藏切换入口，避免用户改了又被服务端覆盖
   const siteLocked = useSiteStore((state) => !!state.config?.language?.locked);
+  // 站点/租户策略关闭切换入口：即使后端未强制语言，也不向用户展示切换器
+  const siteAllowSwitch = useSiteStore((state) => state.config?.language?.allowSwitch);
   const siteOptions = useSiteStore((state) => state.config?.language?.options);
-  const locked = !!server?.forced || siteLocked || isLanguageLocked();
+  const locked = !!server?.forced || siteLocked || isLanguageLocked() || siteAllowSwitch === false;
 
   useEffect(() => {
     void useServerLanguageStore.getState().load();
@@ -44,6 +46,9 @@ export default function LanguageSwitch() {
 
   const current = getCurrentLanguage();
   const selected = server?.forced || (hasExplicitLanguage() ? current : AUTO_KEY);
+
+  // 锁定/强制语言或站点禁止切换时隐藏整个入口（不再只显示一个禁用按钮）
+  if (locked) return null;
 
   const items = options.map((item) => ({
     key: item.value,

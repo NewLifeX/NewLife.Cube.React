@@ -12,65 +12,116 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import AuthLayout from '@/components/auth/AuthLayout';
 import { api } from '@/api';
 import { t } from '@/i18n';
+import { resolveApiErrorMessage } from '@/utils/apiError';
+
+/** 与登录/找回一致的手机号识别（11 位中国大陆手机号） */
+function isMobileAccount(value: string): boolean {
+  return /^1[3-9]\d{9}$/.test(value.trim());
+}
 
 export default function ActivatePage() {
   const { message } = App.useApp();
   const [form] = Form.useForm();
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  const tokenParam = params.get('token') || '';
+  const accountParam = (params.get('account') || '').trim();
   const [done, setDone] = useState(false);
   const [linkError, setLinkError] = useState('');
+  const [linkChecking, setLinkChecking] = useState(false);
   const [sending, setSending] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [channel, setChannel] = useState<'mail' | 'sms'>('mail');
+  const [channel, setChannel] = useState<'mail' | 'sms'>(() => (isMobileAccount(accountParam) ? 'sms' : 'mail'));
 
-  // 链接直达激活
+  // 链接直达激活：仅 code=0 且 data.activated=true 才算成功；失败保留验证码表单并保留服务端原因
   useEffect(() => {
-    const token = params.get('token');
-    const account = params.get('account');
-    if (token && account) {
-      api.user
-        .activateByLink(token, account)
-        .then(() => setDone(true))
-        .catch((err: Error) => setLinkError(err.message || t('激活链接无效或已过期')));
-    }
+    let cancelled = false;
+    if (accountParam) form.setFieldsValue({ account: accountParam });
+    if (!tokenParam || !accountParam) return;
+
+    setDone(false);
+    setLinkError('');
+    setLinkChecking(true);
+    api.user
+      .activateByLink(tokenParam, accountParam)
+      .then((res) => {
+        if (cancelled) return;
+        if (res?.code === 0 && res.data?.activated === true) {
+          setLinkError('');
+          setDone(true);
+          message.success(t('激活成功'));
+        } else {
+          setLinkError(res?.message || t('激活链接无效或已过期'));
+        }
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setLinkError(resolveApiErrorMessage(err, t('激活链接无效或已过期')));
+      })
+      .finally(() => {
+        if (!cancelled) setLinkChecking(false);
+      });
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [tokenParam, accountParam]);
+
+  // 从待激活页/邮件链接带入账号时，按账号格式同步默认激活渠道
+  useEffect(() => {
+    if (accountParam) setChannel(isMobileAccount(accountParam) ? 'sms' : 'mail');
+  }, [accountParam]);
 
   const handleSendCode = async () => {
-    const values = await form.validateFields(['account']);
+    if (sending) return;
+    let values: Record<string, unknown>;
+    try {
+      values = await form.validateFields(['account']);
+    } catch {
+      return;
+    }
+    const account = String(values.account ?? '').trim();
     setSending(true);
     try {
-      await api.user.sendCode({
+      const res = await api.user.sendCode({
         channel: channel === 'mail' ? 'Mail' : 'Sms',
-        username: values.account,
+        username: account,
         action: 'activate',
       });
+      if (res && typeof res.code === 'number' && res.code !== 0) {
+        message.error(res.message || t('发送失败'));
+        return;
+      }
       message.success(t('验证码已发送'));
     } catch (err) {
-      message.error((err as Error)?.message || t('发送失败'));
+      message.error(resolveApiErrorMessage(err, t('发送失败')));
     } finally {
       setSending(false);
     }
   };
 
   const handleSubmit = async () => {
-    const values = await form.validateFields();
+    if (submitting) return;
+    let values: Record<string, unknown>;
+    try {
+      values = await form.validateFields();
+    } catch {
+      return;
+    }
     setSubmitting(true);
     try {
       const res = await api.user.activateByCode({
         channel: channel === 'mail' ? 'Mail' : 'Sms',
-        account: values.account,
-        code: values.code,
+        account: String(values.account ?? '').trim(),
+        code: String(values.code ?? '').trim(),
       });
-      if (res.data?.activated) {
+      if (res?.code === 0 && res.data?.activated === true) {
         message.success(t('激活成功'));
         setDone(true);
       } else {
-        message.warning(t('激活未完成，请检查验证码'));
+        message.warning(res?.message || t('激活未完成，请检查验证码'));
       }
     } catch (err) {
-      message.error((err as Error)?.message || t('激活失败'));
+      message.error(resolveApiErrorMessage(err, t('激活失败')));
     } finally {
       setSubmitting(false);
     }
@@ -97,13 +148,21 @@ export default function ActivatePage() {
           </Button>
         </div>
       ) : (
-        <Form form={form} layout="vertical" requiredMark={false}>
+        <Form form={form} layout="vertical" requiredMark={false} initialValues={{ account: accountParam }}>
+          {linkChecking && (
+            <Alert
+              type="info"
+              showIcon
+              message="正在验证激活链接…"
+              style={{ marginBottom: 16 }}
+            />
+          )}
           {linkError && (
-            <Alert type="warning" showIcon message={linkError} description={t('您也可以在下方输入验证码完成激活')} style={{ marginBottom: 16 }} />
+            <Alert type="error" showIcon message={linkError} description={t('您也可以在下方输入验证码完成激活')} style={{ marginBottom: 16 }} />
           )}
 
           <Form.Item label={t('激活渠道')}>
-            <Radio.Group value={channel} onChange={(e) => setChannel(e.target.value)}>
+            <Radio.Group value={channel} onChange={(e) => setChannel(e.target.value as 'mail' | 'sms')}>
               <Radio.Button value="mail">{t('邮箱激活')}</Radio.Button>
               <Radio.Button value="sms">{t('手机激活')}</Radio.Button>
             </Radio.Group>

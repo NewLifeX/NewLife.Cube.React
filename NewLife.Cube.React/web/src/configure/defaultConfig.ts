@@ -21,6 +21,7 @@ export const defaultConfig: CubeConfig = {
   auth: {
     loginPageUrl: '/login',
     redirectKey: 'r',
+    tokenRefresh: { enabled: true },
   },
   ui: {
     layout: {

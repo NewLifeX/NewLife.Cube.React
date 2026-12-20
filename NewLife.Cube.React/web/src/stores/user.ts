@@ -11,8 +11,36 @@ import { api, CUBE_TOKEN_EVENT } from '@/api';
 import { useMenuStore } from './menu';
 import { useTabsStore } from './tabs';
 import { getConfig } from '@/configure';
+import { applyLoginSession, getRememberLogin } from '@/utils/tokenRefresh';
 
-export const useUserStore = createZustandAuthStore(api);
+const authStore = createZustandAuthStore(api);
+const baseLogin = authStore.getState().login;
+
+export const useUserStore = authStore;
+
+// 共享 AuthLogic 只保存访问令牌；这里保留完整登录结果以保存刷新令牌与会话资格。
+useUserStore.setState({
+  login: async (username, password, captchaId, captchaCode, remember) => {
+    const res = await baseLogin(username, password, captchaId, captchaCode, remember);
+    applyLoginSession(res?.data, !!remember, username);
+    return res;
+  },
+  // 验证码登录同样使用后端 remember 语义；旧签名不传 remember，读取登录页保存的当前偏好。
+  loginByCode: async (username, code, category, captchaId, captchaCode) => {
+    const remember = getRememberLogin();
+    const res = await api.user.login({
+      username,
+      password: code,
+      category,
+      ...(captchaId ? { captchaId } : {}),
+      ...(captchaCode ? { captchaCode } : {}),
+      remember,
+    });
+    if (res.data?.accessToken) api.tokenManager.setToken(res.data.accessToken, res.data.expireIn);
+    applyLoginSession(res.data, remember, username);
+    return res;
+  },
+});
 
 // 便捷选择器
 export const useUserInfo = () => useUserStore((s) => s.userInfo);

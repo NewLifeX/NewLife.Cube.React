@@ -18,6 +18,21 @@ import { isSpecialApiPath, isTenantMemberPath } from '@/utils/specialPage';
 import { isFormPath } from '@/utils/route';
 import { api } from '@/api';
 import TenantMemberPage from '@/views/tenant/TenantMemberPage';
+import NotFoundPage from '@/pages/NotFound';
+
+type ProbeStatus = 'idle' | 'ok' | 'explain' | 'not-found';
+
+/** 已知无实体元数据的接口型控制器：保留降级说明页（如首页 /Admin/Index 仅提供监控/工作台数据接口） */
+function isKnownExplainPath(path: string): boolean {
+  return /^\/admin\/index\/?$/i.test(path);
+}
+
+/** 后端返回了真实的对象元数据（无 list，但有 setting/editForm 等字段），区别于空响应/错误信封 */
+function hasObjectMeta(res: unknown): boolean {
+  if (!res || typeof res !== 'object') return false;
+  const data = (res as { data?: unknown }).data;
+  return !!data && typeof data === 'object' && !Array.isArray(data) && Object.keys(data as object).length > 0;
+}
 
 export default function DefaultEntityPage() {
   const location = useLocation();
@@ -37,30 +52,39 @@ export default function DefaultEntityPage() {
 
   // 隐藏菜单实体页（如 /Admin/UserOnline、/Admin/UserStat，控制器 [Menu(0,false)] 不在菜单树）：
   // 菜单未命中时探测后端 meta，含列表字段即按实体页渲染，否则 404
-  const [probe, setProbe] = useState<'idle' | 'ok' | 'none'>('idle');
+  const [probe, setProbe] = useState<{ path: string; status: ProbeStatus }>({ path: '', status: 'idle' });
+  const probeStatus: ProbeStatus = probe.path === basePath ? probe.status : 'idle';
   useEffect(() => {
     if (matched || config) return;
     // 租户成员管理（K-03）：菜单默认隐藏且 Searchable=false，只能从租户页进入，直接放行
     if (isTenantMemberPath(basePath)) {
-      setProbe('ok');
+      setProbe({ path: basePath, status: 'ok' });
       return;
     }
     // 已知特殊页（如服务器信息 /Admin/Index/Main）：不探测 meta，直接放行给 DefaultListPage 按路径分发
     if (isSpecialApiPath(location.pathname)) {
-      setProbe('ok');
+      setProbe({ path: basePath, status: 'ok' });
       return;
     }
     let cancelled = false;
-    setProbe('idle');
+    setProbe({ path: basePath, status: 'idle' });
     api.page
       .getPage(routeToApiPrefix(basePath))
       .then((res) => {
         if (cancelled) return;
-        // 配置页/ObjectController 的 meta 也只有 JSON，必须以是否含列表字段区分
-        setProbe(isEntityMeta(res) ? 'ok' : 'none');
+        // 实体元数据（含列表字段）→ 正常列表/表单页；
+        // 已知接口型控制器或后端确实返回了对象元数据 → 保留降级说明页；其余未知路径 → 404
+        if (isEntityMeta(res)) setProbe({ path: basePath, status: 'ok' });
+        else if (isKnownExplainPath(basePath) || hasObjectMeta(res)) {
+          setProbe({ path: basePath, status: 'explain' });
+        } else {
+          setProbe({ path: basePath, status: 'not-found' });
+        }
       })
       .catch(() => {
-        if (!cancelled) setProbe('none');
+        if (!cancelled) {
+          setProbe({ path: basePath, status: isKnownExplainPath(basePath) ? 'explain' : 'not-found' });
+        }
       });
     return () => {
       cancelled = true;
@@ -74,15 +98,19 @@ export default function DefaultEntityPage() {
 
   if (!matched && !config) {
     // 探测中：加载占位
-    if (probe === 'idle') {
+    if (probeStatus === 'idle') {
       return (
         <Card size="small" styles={{ body: { display: 'flex', justifyContent: 'center', padding: 48 } }}>
-          <Spin />
+          <div role="status" aria-live="polite" aria-busy="true">
+            <Spin />
+          </div>
         </Card>
       );
     }
-    // 后端无此实体：接口型/无元数据控制器走降级说明页（H-07/SPA-54），不再白屏或裸 404
-    if (probe === 'none') return <ExplainPage />;
+    // 未知路径（菜单未命中、后端无该实体元数据）显示 404 状态页
+    if (probeStatus === 'not-found') return <NotFoundPage />;
+    // 已知接口型/无元数据控制器保留降级说明页（H-07/SPA-54）
+    if (probeStatus === 'explain') return <ExplainPage />;
     // 隐藏菜单实体页命中（meta 返回 JSON）或特殊页放行 → 按列表页渲染（DefaultListPage 内部再探测分发）
   }
 

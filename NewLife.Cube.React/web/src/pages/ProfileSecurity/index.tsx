@@ -50,17 +50,20 @@ export default function ProfileSecurityPage() {
   const [sending, setSending] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [pwdSubmitting, setPwdSubmitting] = useState(false);
+  // 旧密码是否必填/显示由后端策略决定；查询失败或未返回布尔值时保持保守默认 true
+  const [requireOldPass, setRequireOldPass] = useState(true);
 
-  /** 修改密码：POST /Admin/User/ChangePassword（SSO 登录可免原密码，本地登录须原密码） */
+  /** 修改密码：POST /Admin/User/ChangePassword（SSO 登录按策略免原密码且不提交该字段） */
   const handleChangePassword = async () => {
     const values = await pwdForm.validateFields();
     setPwdSubmitting(true);
     try {
-      await api.user.changePassword({
-        oldPassword: values.oldPassword ?? '',
+      const payload = {
         newPassword: values.newPassword,
         newPassword2: values.newPassword2,
-      });
+        ...(requireOldPass ? { oldPassword: values.oldPassword ?? '' } : {}),
+      };
+      await api.user.changePassword(payload);
       message.success(t('密码修改成功'));
       pwdForm.resetFields();
     } catch (err) {
@@ -112,6 +115,25 @@ export default function ProfileSecurityPage() {
   };
   const securityScore = computeSecurityScore(securityPosture);
   const securityNextAction = nextSecurityAction(securityPosture);
+
+  useEffect(() => {
+    let cancelled = false;
+    api.user
+      .changePasswordPolicy()
+      .then((res) => {
+        if (cancelled) return;
+        if ((res?.code === undefined || res.code === 0) && typeof res.data?.requireOldPass === 'boolean') {
+          setRequireOldPass(res.data.requireOldPass);
+        }
+      })
+      .catch(() => {
+        // 策略接口失败保持 requireOldPass=true，避免错误隐藏本地登录的旧密码校验
+        if (!cancelled) setRequireOldPass(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     api.user
@@ -368,14 +390,15 @@ export default function ProfileSecurityPage() {
       {/* 修改密码（对齐 MVC ChangePassword 页） */}
       <Card title={t('修改密码')} style={{ marginBottom: 16 }}>
         <Form form={pwdForm} layout="vertical" style={{ maxWidth: 520 }} onFinish={handleChangePassword}>
-          <Form.Item
-            name="oldPassword"
-            label={t('原密码')}
-            rules={[{ required: true, message: t('请输入原密码') }]}
-            extra={t('SSO 第三方登录用户可留空')}
-          >
-            <Input.Password prefix={<LockOutlined />} placeholder={t('请输入原密码')} autoComplete="current-password" />
-          </Form.Item>
+          {requireOldPass && (
+            <Form.Item
+              name="oldPassword"
+              label={t('原密码')}
+              rules={[{ required: true, message: t('请输入原密码') }]}
+            >
+              <Input.Password prefix={<LockOutlined />} placeholder={t('请输入原密码')} autoComplete="current-password" />
+            </Form.Item>
+          )}
           <Form.Item
             name="newPassword"
             label={t('新密码')}

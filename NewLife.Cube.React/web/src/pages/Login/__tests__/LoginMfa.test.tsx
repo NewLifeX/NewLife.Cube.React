@@ -9,6 +9,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { App as AntApp } from 'antd';
+import { ApiError } from '@newlifex/cube';
 import LoginPage from '../index';
 
 // ── 模块 Mock（vi.hoisted 保证 hoist 安全）────────────────────
@@ -117,5 +118,62 @@ describe('登录页 MFA 二步验证（共享 MfaLoginLogic）', () => {
     expect(await screen.findByText('验证码错误，请重试')).toBeInTheDocument();
     expect(mockSetToken).not.toHaveBeenCalled();
     expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it('resolved code=449 且令牌在 data.mfaToken 时仍进入二步验证', async () => {
+    mockLogin.mockResolvedValue({
+      code: 449,
+      message: '需要二次验证',
+      data: { mfaToken: 'tok-structured' },
+    });
+    mockMfaVerify.mockResolvedValue({ data: { accessToken: 'access-structured' } });
+    renderLogin();
+
+    await submitPasswordLogin();
+    const input = await screen.findByPlaceholderText('6 位动态验证码');
+    fireEvent.change(input, { target: { value: '654321' } });
+    fireEvent.click(screen.getByRole('button', { name: /^验\s*证$/ }));
+
+    await waitFor(() =>
+      expect(mockMfaVerify).toHaveBeenCalledWith({ mfaToken: 'tok-structured', code: '654321' }),
+    );
+    expect(mockSetToken).toHaveBeenCalledWith('access-structured', undefined);
+    expect(mockNavigate).toHaveBeenCalledWith('/', { replace: true });
+  });
+
+  it('真实拦截器以 ApiError 拒绝 449 时从 response 信封恢复令牌并进入二步验证', async () => {
+    mockLogin.mockRejectedValue(
+      new ApiError({
+        code: 449,
+        message: 'mfa_required:tok-from-error',
+        data: { mfaToken: 'tok-from-error' },
+      }),
+    );
+    mockMfaVerify.mockResolvedValue({ data: { accessToken: 'access-after-error' } });
+    renderLogin();
+
+    await submitPasswordLogin();
+    const input = await screen.findByPlaceholderText('6 位动态验证码');
+    fireEvent.change(input, { target: { value: '112233' } });
+    fireEvent.click(screen.getByRole('button', { name: /^验\s*证$/ }));
+
+    await waitFor(() =>
+      expect(mockMfaVerify).toHaveBeenCalledWith({ mfaToken: 'tok-from-error', code: '112233' }),
+    );
+    expect(mockSetToken).toHaveBeenCalledWith('access-after-error', undefined);
+    expect(mockNavigate).toHaveBeenCalledWith('/', { replace: true });
+  });
+
+  it('MFA 空验证码提示输入且不调用验证接口', async () => {
+    mockLogin.mockResolvedValue({ message: 'mfa_required:tok-empty', data: null });
+    renderLogin();
+
+    await submitPasswordLogin();
+    await screen.findByPlaceholderText('6 位动态验证码');
+    fireEvent.click(screen.getByRole('button', { name: /^验\s*证$/ }));
+
+    expect(await screen.findByText('请输入验证码')).toBeInTheDocument();
+    expect(mockMfaVerify).not.toHaveBeenCalled();
+    expect(mockSetToken).not.toHaveBeenCalled();
   });
 });

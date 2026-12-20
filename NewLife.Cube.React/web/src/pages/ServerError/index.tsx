@@ -1,25 +1,21 @@
 /**
  * 500 服务器错误页（B-08 / J-02）
  *
- * 展示 traceId（可复制）、重试与返回工作台入口；不显示堆栈或内部路径。
+ * 展示真实错误编号（traceId / traceID / errorCode / errorId，可复制并反馈）、重试与返回首页入口；
+ * 不显示堆栈或内部路径。
  */
-import { Button, Card, Result, Space, Typography } from 'antd';
+import { useMemo } from 'react';
+import { Button, Card, Result, Space } from 'antd';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { t } from '@/i18n';
+import StatusCopyCode from '@/pages/components/StatusCopyCode';
+import { readTraceCode } from '@/pages/statePageLogic';
 
 export default function ServerErrorPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const traceId = params.get('traceId') || params.get('traceid') || '';
-
-  const copy = async () => {
-    if (!traceId) return;
-    try {
-      await navigator.clipboard.writeText(traceId);
-    } catch {
-      // 剪贴板不可用时忽略
-    }
-  };
+  const query = useMemo(() => Object.fromEntries(params.entries()), [params]);
+  const traceId = readTraceCode(query);
 
   return (
     <div className="cube-status-page">
@@ -31,13 +27,7 @@ export default function ServerErrorPage() {
           extra={
             <Space direction="vertical" size={12} align="center">
               {traceId && (
-                <Space>
-                  <Typography.Text type="secondary">{t('错误编号')}:</Typography.Text>
-                  <Typography.Text code>{traceId}</Typography.Text>
-                  <Button size="small" onClick={() => void copy()}>
-                    {t('复制')}
-                  </Button>
-                </Space>
+                <StatusCopyCode code={traceId} />
               )}
               <Space>
                 <Button type="primary" onClick={() => window.location.reload()}>

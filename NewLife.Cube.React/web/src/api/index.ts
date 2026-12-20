@@ -20,9 +20,14 @@ import { getMessage } from '@/utils/antdApp';
 import { wrapResponseData } from '@/utils/caseInsensitive';
 import { emitFieldErrors } from '@/utils/fieldErrors';
 import { getTenantHeaders } from './tenantHeader';
+import { CUBE_TOKEN_EVENT } from './tokenEvents';
+import {
+  createTokenRefreshPolicy,
+  removeRefreshToken,
+  revokeRefreshSession,
+} from '@/utils/tokenRefresh';
 
-/** Token 变更事件（登录/登出时派发，供响应式登录态使用） */
-export const CUBE_TOKEN_EVENT = 'cube:token-change';
+export { CUBE_TOKEN_EVENT } from './tokenEvents';
 
 /** 从 Cookie 读取指定键（localStorage 丢失时回退） */
 function readCookie(key: string): string | null {
@@ -51,6 +56,9 @@ const tokenStorage: TokenStorage = {
     return token;
   },
   setToken: (t, expireIn) => {
+    // 新登录/换号的访问令牌使旧刷新会话立即失效；随后由登录完成流程授予新资格
+    revokeRefreshSession();
+    removeRefreshToken();
     lastValidToken = t;
     localStorage.setItem('token', t);
     // 有有效期（保存密码=365 天）写持久 Cookie，否则会话级
@@ -59,6 +67,8 @@ const tokenStorage: TokenStorage = {
     window.dispatchEvent(new Event(CUBE_TOKEN_EVENT));
   },
   clearToken: () => {
+    revokeRefreshSession();
+    removeRefreshToken();
     localStorage.removeItem('token');
     document.cookie = 'token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
     window.dispatchEvent(new Event(CUBE_TOKEN_EVENT));
@@ -90,6 +100,8 @@ const handleFieldError = (fieldErrors: { field: string; message: string }[]) => 
 };
 
 const handleBusinessError = (_code: number, msg: string) => {
+  // 449 是登录二步验证的中间状态，由登录页接管展示，不应先弹“操作失败”
+  if (_code === 449) return;
   // 微任务中执行：若同一响应已通过 onFieldError 弹出字段级错误则跳过
   Promise.resolve()
     .then(() => {
@@ -143,6 +155,7 @@ const handleUnauthorized = (url?: string) => {
 /** 公共请求配置（令牌只走 Authorization 头，不放 URL） */
 const commonOptions = {
   tokenStorage,
+  tokenRefresh: createTokenRefreshPolicy(),
   tokenHeaderPrefix: getConfig().request.tokenHeaderPrefix ?? 'Bearer ',
   timeout: getConfig().request.timeout,
   // 元数据缓存按语言隔离；账号切换由 token 事件清空，租户切换会刷新页面

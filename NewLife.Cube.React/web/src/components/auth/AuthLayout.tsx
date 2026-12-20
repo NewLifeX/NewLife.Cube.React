@@ -8,6 +8,8 @@ import { t } from '@/i18n';
 import { Card, Space, Tag } from 'antd';
 import { AppstoreOutlined } from '@ant-design/icons';
 import LanguageSwitch from '@/components/LanguageSwitch';
+import { useSiteStore } from '@/stores/site';
+import { sanitizeHtml, sanitizeLoginBackground } from '@/utils/safeLink';
 
 export interface AuthHighlight {
   icon?: ReactNode;
@@ -24,7 +26,11 @@ export interface AuthLayoutProps {
   brandSubtitle?: ReactNode;
   highlights?: AuthHighlight[];
   actions?: ReactNode;
+  /** 普通页脚内容（纯文本或 ReactNode），不按 HTML 执行 */
   footer?: ReactNode;
+  /** 站点版权 HTML：经 DOMPurify 清洗后才渲染 */
+  copyright?: string;
+  /** 登录背景地址：仅接受 HTTPS 或站内绝对路径，非法值不写入样式 */
   background?: string;
   children: ReactNode;
 }
@@ -39,10 +45,17 @@ export default function AuthLayout({
   highlights = [],
   actions,
   footer,
+  copyright,
   background,
   children,
 }: AuthLayoutProps) {
-  const shellStyle = background ? { background } : undefined;
+  // 站点关闭切换或锁定语言时，不在认证壳层渲染语言入口（顶部导航组件自身也遵守同一策略）
+  const allowSwitch = useSiteStore((state) => state.config?.language?.allowSwitch);
+  const siteLocked = useSiteStore((state) => !!state.config?.language?.locked);
+  const showLanguage = allowSwitch !== false && !siteLocked;
+  const safeBackground = sanitizeLoginBackground(background);
+  const safeCopyright = copyright ? sanitizeHtml(copyright) : '';
+  const shellStyle = safeBackground ? { backgroundImage: `url("${safeBackground}")` } : undefined;
 
   return (
     <div className="cube-auth-layout" style={shellStyle}>
@@ -94,9 +107,11 @@ export default function AuthLayout({
             </div>
           </div>
           {/* 登录前也允许切换语言；偏好写入 localStorage 与语言 Cookie，刷新页面后服务端文案同步 */}
-          <div className="cube-auth-lang">
-            <LanguageSwitch />
-          </div>
+          {showLanguage ? (
+            <div className="cube-auth-lang">
+              <LanguageSwitch />
+            </div>
+          ) : null}
         </div>
 
         <section className="cube-auth-panel">
@@ -110,7 +125,12 @@ export default function AuthLayout({
 
               <div className="cube-auth-card-body">{children}</div>
 
-              {footer ? <div className="cube-auth-card-footer">{footer}</div> : null}
+              {footer || safeCopyright ? (
+                <div className="cube-auth-card-footer">
+                  {footer}
+                  {safeCopyright ? <span dangerouslySetInnerHTML={{ __html: safeCopyright }} /> : null}
+                </div>
+              ) : null}
             </Space>
           </Card>
         </section>

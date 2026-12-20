@@ -54,6 +54,39 @@ function platformName(item: { name?: string; nickName?: string }): string {
   return item.nickName || item.name || t('第三方');
 }
 
+/** 官方个人数据导出地址（实体客户端自动补 /api 前缀，仅本人可下载） */
+export const PERSONAL_DATA_EXPORT_URL = '/Admin/User/ExportData';
+/** 个人数据下载文件名 */
+export const PERSONAL_DATA_FILE_NAME = 'personal-data.json';
+
+/**
+ * 识别 200 响应中伪装成 JSON 文件的业务错误信封；官方导出文件是 JSON 个人数据，不含顶层 code 错误码。
+ *
+ * @param blob 后端返回的二进制 Blob
+ * @returns 业务错误消息；正常文件或空文件返回空串
+ */
+async function readExportEnvelopeError(blob: Blob): Promise<string> {
+  const type = typeof blob.type === 'string' ? blob.type.toLowerCase() : '';
+  if (!type.includes('json')) return '';
+  let body: unknown;
+  try {
+    body = JSON.parse(await blob.text());
+  } catch {
+    return '';
+  }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return '';
+  const record = body as Record<string, unknown>;
+  const rawCode = record.code;
+  const numericCode = typeof rawCode === 'number' ? rawCode : typeof rawCode === 'string' && rawCode.trim() ? Number(rawCode) : NaN;
+  if (!Number.isNaN(numericCode) && numericCode !== 0 && numericCode !== 200) {
+    return typeof record.message === 'string' && record.message ? record.message : '';
+  }
+  if (record.success === false) {
+    return typeof record.message === 'string' && record.message ? record.message : '';
+  }
+  return '';
+}
+
 export default function ProfilePage() {
   const { message, modal } = App.useApp();
   const navigate = useNavigate();
@@ -69,8 +102,8 @@ export default function ProfilePage() {
   // 第三方授权
   const [binds, setBinds] = useState<BindsResult | null>(null);
   const [unbinding, setUnbinding] = useState<string | null>(null);
-  // 数据导出（K-04）：正在导出的类型
-  const [exporting, setExporting] = useState<'profile' | 'loginlog' | null>(null);
+  // 数据导出（K-04/P2）：官方个人数据文件下载中
+  const [exporting, setExporting] = useState(false);
 
   // 用户卡数据：工作台接口优先，降级 userInfo / profile
   const user = wb?.user;
@@ -195,37 +228,28 @@ export default function ProfilePage() {
   };
 
   /**
-   * 导出本人数据（K-04/SPA-64）
+   * 导出本人完整个人数据（K-04/P2）
    *
-   * 资料导出复用当前用户信息接口，登录记录复用本人账号的日志列表接口（按当前用户名过滤），
-   * 两者都只返回本人可见数据；浏览器下载失败（含后端错误信封）时统一提示。
-   *
-   * @param kind `profile` 资料 / `loginlog` 登录记录
+   * 调用官方 `/Admin/User/ExportData` 并请求 blob，使用与全局客户端相同的 Authorization 头，
+   * 不把令牌写进 URL；后端返回的 JSON 文件直接原样保存，业务错误信封/空文件统一提示。
    */
-  const handleExport = async (kind: 'profile' | 'loginlog') => {
-    const userId = profile?.id ?? userInfo?.id;
-    if (!userId) {
-      message.error(t('未获取到当前用户信息，无法导出'));
-      return;
-    }
-    setExporting(kind);
+  const handleExport = async () => {
+    if (exporting) return;
+    setExporting(true);
     try {
-      const me = await api.user.profile();
-      const data =
-        kind === 'profile'
-          ? me.data
-          : (
-              await api.client.get('/Admin/Log', {
-                params: { category: 'Login', userId, pageIndex: 1, pageSize: 1000 },
-              })
-            ).data;
-      const json = JSON.stringify({ exportedAt: new Date().toISOString(), type: kind, data }, null, 2);
-      saveBlob(new Blob([json], { type: 'application/json;charset=utf-8' }), `my-${kind}-${userId}.json`);
+      const res = await api.client.get(PERSONAL_DATA_EXPORT_URL, { responseType: 'blob' });
+      const blob = res?.data as Blob | undefined;
+      if (!(blob instanceof Blob) || blob.size === 0) {
+        throw new Error('导出文件为空');
+      }
+      const envelopeError = await readExportEnvelopeError(blob);
+      if (envelopeError) throw new Error(envelopeError);
+      saveBlob(blob, PERSONAL_DATA_FILE_NAME);
       message.success(t('导出成功'));
     } catch (err) {
       message.error(resolveApiErrorMessage(err, t('导出失败')));
     } finally {
-      setExporting(null);
+      setExporting(false);
     }
   };
 
@@ -411,25 +435,19 @@ export default function ProfilePage() {
         </Space>
       </Card>
 
-      {/* 数据导出（K-04/SPA-64）：导出本人资料与本人登录记录，不暴露其他用户数据 */}
+      {/* 数据导出（K-04/P2）：官方接口生成本人完整数据文件，不暴露其他用户数据 */}
       <Card title={t('数据导出')} style={{ marginTop: 16 }}>
         <div style={{ color: 'var(--cube-text-muted)', fontSize: 12, marginBottom: 12 }}>
-          {t('导出本人在本系统的资料与登录记录，仅包含你自己的数据。')}
+          导出当前账号的完整个人数据（由服务端生成 JSON 文件，仅包含你自己的数据）。
         </div>
         <Space wrap>
           <Button
             icon={<CloudDownloadOutlined />}
-            loading={exporting === 'profile'}
-            onClick={() => void handleExport('profile')}
+            loading={exporting}
+            disabled={exporting}
+            onClick={() => void handleExport()}
           >
             {t('导出我的资料')}
-          </Button>
-          <Button
-            icon={<CloudDownloadOutlined />}
-            loading={exporting === 'loginlog'}
-            onClick={() => void handleExport('loginlog')}
-          >
-            {t('导出我的登录记录')}
           </Button>
         </Space>
       </Card>

@@ -34,6 +34,10 @@ export interface AuthConfig {
   loginPageUrl: string;
   /** 登录后回跳 URL 的 query 参数名 */
   redirectKey: string;
+  /** 自动续期（默认开启；关闭后不显示/发送“保存密码”，也不授予刷新资格） */
+  tokenRefresh?: {
+    enabled: boolean;
+  };
 }
 
 /** 布局配置 */

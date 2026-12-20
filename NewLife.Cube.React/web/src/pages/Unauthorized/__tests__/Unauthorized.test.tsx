@@ -36,6 +36,7 @@ describe('UnauthorizedPage 多租户提示', () => {
       tenantId: 2,
       tenantName: '测试租户',
       tenantDeniedTip: true,
+      enableTenant: true,
       tenants: [{ id: 1, name: '另一个租户' }],
     };
 
@@ -50,6 +51,7 @@ describe('UnauthorizedPage 多租户提示', () => {
       tenantId: 2,
       tenantName: '测试租户',
       tenantDeniedTip: false,
+      enableTenant: true,
       tenants: [{ id: 1, name: '另一个租户' }],
     };
 
@@ -61,7 +63,7 @@ describe('UnauthorizedPage 多租户提示', () => {
   });
 
   it('关闭多租户（无租户上下文）时不显示任何租户元素', () => {
-    mockUserInfo.current = { tenantId: 0, tenantName: undefined, tenants: [] };
+    mockUserInfo.current = { tenantId: 0, tenantName: undefined, enableTenant: false, tenants: [] };
 
     renderPage();
 
