@@ -152,6 +152,43 @@ export function isEditableFormField(field: FieldMeta): boolean {
   return !!field.lovCode || hasDataSource(field) || isNumericMapKey(field);
 }
 
+/** XCode 服务端自动填充的审计列（精确名，大小写不敏感） */
+const SERVER_AUDIT_FILL_FIELDS: ReadonlySet<string> = new Set([
+  'createuserid',
+  'createtime',
+  'createip',
+  'updateuserid',
+  'updatetime',
+  'updateip',
+]);
+
+/** 是否为服务端审计自动填充列 */
+export function isServerAuditFillField(field: FieldMeta): boolean {
+  return SERVER_AUDIT_FILL_FIELDS.has(field.name.trim().toLowerCase());
+}
+
+/**
+ * 字段是否必填（表单星号与提交校验的唯一口径，对齐最新 Vue 皮肤）。
+ *
+ * 优先级：preset 动态必填 > 显式 required > 旧 nullable=false 推导。
+ * 主键/只读、Boolean、映射字段与后端审计自动列不强制用户填写。
+ *
+ * @param field 字段元数据
+ * @param requiredOverride preset.requiredWhen 的结果；未传时回退字段自身声明
+ * @returns 是否需要用户必填
+ */
+export function isRequiredField(field: FieldMeta, requiredOverride?: boolean): boolean {
+  if (field.primaryKey || (field.readOnly && !field.mapField) || resolveControl(field) === 'readonly') return false;
+  if (requiredOverride !== undefined) return requiredOverride;
+  if (field.required !== undefined) return field.required === true;
+  return (
+    field.nullable === false &&
+    field.typeName !== 'Boolean' &&
+    !field.mapField &&
+    !isServerAuditFillField(field)
+  );
+}
+
 /** 已知基元类型集合。不在其中的 typeName 视为枚举（选项由后端 dataSource 下发，对齐 MVC _Form_Int） */
 const PRIMITIVE_TYPES: ReadonlySet<string> = new Set([
   ...NUMERIC_TYPES,
@@ -1096,6 +1133,14 @@ export function mapUrlParamsToSearchValues(
       if (start != null || end != null) {
         rs[name] = [start != null ? String(start) : null, end != null ? String(end) : null];
       }
+      continue;
+    }
+
+    if (control === 'numberRange' || control === 'timeRange') {
+      // 数值/时间范围与最新 Vue 一致使用 `${name}_min` / `${name}_max`
+      const min = lowerMap.get(`${lk}_min`);
+      const max = lowerMap.get(`${lk}_max`);
+      if (min != null || max != null) rs[name] = [min ?? null, max ?? null];
       continue;
     }
 

@@ -192,16 +192,16 @@ describe('FormDialog 表单弹窗', () => {
     });
   });
 
-  it('非字符串必填字段（数值/枚举）不拦截提交，服务端取默认值', async () => {
+  it('显式 required 的数值/枚举同样拦截提交（必填统一口径）', async () => {
     let submitted: Record<string, unknown> | null = null;
     const { unmount } = render(
       <FormDialog
         open
         mode="add"
         fields={[
-          mapping('Name', { required: true }),
-          mapping('Logins', { required: true, typeName: 'Int32' }),
-          mapping('Sex', { required: true, typeName: 'SexKinds', dataSource: { 0: '未知', 1: '男' } }),
+          mapping('Name', { required: true, displayName: '名称' }),
+          mapping('Logins', { required: true, typeName: 'Int32', displayName: '登录数' }),
+          mapping('Sex', { required: true, typeName: 'SexKinds', displayName: '性别', dataSource: { 0: '未知', 1: '男' } }),
         ]}
         onSubmit={async (data) => {
           submitted = data;
@@ -210,10 +210,9 @@ describe('FormDialog 表单弹窗', () => {
     );
     fireEvent.change(screen.getAllByRole('textbox')[0], { target: { value: 'u1' } });
     fireEvent.click(screen.getByRole('button', { name: /保\s*存/ }));
-    await waitFor(() => {
-      expect(submitted).not.toBeNull();
-    });
-    expect(submitted!.Name).toBe('u1');
+    expect((await screen.findAllByText('请输入登录数')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('请输入性别')).length).toBeGreaterThan(0);
+    expect(submitted).toBeNull();
     unmount();
   });
 

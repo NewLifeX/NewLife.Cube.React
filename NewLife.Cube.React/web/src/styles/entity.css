@@ -660,3 +660,11 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* 必填星号用伪元素呈现：保留标签可访问名/文本匹配，不改变 DOM 文案 */
+.cube-form-label-required::before {
+  content: '*';
+  margin-inline-end: 4px;
+  color: var(--ant-color-error, #ff4d4f);
+  font-family: SimSun, sans-serif;
+}

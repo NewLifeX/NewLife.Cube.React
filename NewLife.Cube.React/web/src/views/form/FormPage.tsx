@@ -11,7 +11,12 @@ import { Alert, App, Button, Card, Form, Row, Space, Spin, Tabs } from 'antd';
 import type { FieldError } from '@newlifex/cube';
 import { ArrowLeftOutlined, SaveOutlined } from '@ant-design/icons';
 import { useLocation, useSearchParams } from 'react-router-dom';
-import { useFormPageDraft, useReturnToList, restoreVisibleFields } from './useFormPageDraft';
+import {
+  restoreVisibleFields,
+  serializeVisibleFields,
+  useFormPageDraft,
+  useReturnToList,
+} from './useFormPageDraft';
 import FormFieldItem from './FormFieldItem';
 import {
   groupByCategory,
@@ -54,6 +59,7 @@ export default function FormPage({ title }: FormPageProps) {
   useEffect(() => { if (draft.draft) draftRead.current += 1; }, [draft.draft]);
   const [fieldErrors, setFieldErrors] = useState<FieldError[] | null>(null);
   const [draftRestored, setDraftRestored] = useState(false);
+  const [activeGroup, setActiveGroup] = useState<string | undefined>(undefined);
   const addFields = store((s) => s.addFields);
   const editFields = store((s) => s.editFields);
   const formLoading = store((s) => s.formLoading);
@@ -167,16 +173,9 @@ export default function FormPage({ title }: FormPageProps) {
   const closeForm = () => back();
   const onDraft = () => {
     const values = form.getFieldsValue(true) as Record<string, unknown>;
-    const serialized = serializeSubmitModel(values, metas);
-    const summary: Record<string, unknown> = {};
-    for (const field of visibleMetas) {
-      const key = field.mapField || field.name;
-      if (!Object.prototype.hasOwnProperty.call(serialized, key)) continue;
-      const target = serialized[key];
-      const label = Object.entries(field.dataSource ?? {}).find(([value, text]) => value === String(target) || text === String(target))?.[1];
-      summary[key] = label && !String(target).includes(',') ? label : target;
-    }
-    if (draft.save(summary)) message.success(t('保存成功'));
+    // 草稿保存原始表单值（枚举码值/多选数组/0/false），不得先序列化为标签或逗号串
+    const raw = serializeVisibleFields(visibleMetas, values, pagePreset?.form);
+    if (draft.save(raw)) message.success(t('保存成功'));
     else message.warning(t('保存失败'));
   };
 
@@ -232,6 +231,9 @@ export default function FormPage({ title }: FormPageProps) {
       const details = (err as { errorFields?: { name: (string | number)[]; errors: string[] }[] })?.errorFields;
       if (details?.length) {
         setFieldErrors(details.map((item) => ({ field: String(item.name[0]), message: item.errors[0] })));
+        const first = String(details[0]?.name?.[0] ?? '');
+        const hit = groups?.find((group) => group.fields.some((meta) => (meta.mapField || meta.name) === first));
+        if (hit) setActiveGroup(hit.category);
       } else if ((err as Error)?.message && !details) {
         message.error((err as Error).message);
       }
@@ -258,6 +260,8 @@ export default function FormPage({ title }: FormPageProps) {
         <Form form={form} layout="vertical" requiredMark={false} style={{ maxWidth: 1040 }} onValuesChange={() => setDirty(true)}>
           {layout.mode === 'tabs' && groups ? (
             <Tabs
+              activeKey={activeGroup ?? groups[0]?.category}
+              onChange={setActiveGroup}
               items={groups.map((g) => ({
                 key: g.category,
                 label: g.category,
@@ -318,7 +322,9 @@ export default function FormPage({ title }: FormPageProps) {
             <Button type="primary" loading={submitting} disabled={saveDisabled} onClick={() => void handleSubmit()}>
               {t('保存')}
             </Button>
-            <Button icon={<SaveOutlined />} disabled={saveDisabled} onClick={() => { if (saving.current) return; onDraft(); }}>{t('保存')}</Button>
+            <Button icon={<SaveOutlined />} disabled={saveDisabled} onClick={() => { if (saving.current) return; onDraft(); }}>
+              {t('保存草稿')}
+            </Button>
             <Button onClick={closeForm}>{t('返回')}</Button>
           </div>
         </Form>
@@ -327,8 +333,21 @@ export default function FormPage({ title }: FormPageProps) {
         <Button size="small" style={{ marginTop: 12 }} disabled={saveDisabled} onClick={() => {
           draft.clear();
           form.resetFields();
+          if (isEdit && detailRef.current) {
+            form.setFieldsValue(mapDataToFormValues(detailRef.current, metas));
+          } else {
+            const defaults: Record<string, unknown> = {};
+            applyPresetDefaults(defaults, metas, pagePreset?.form?.patch);
+            const prefilled = mapUrlParamsToFormDefaults(
+              Object.fromEntries(params.entries()),
+              metas,
+              pagePreset?.form?.patch,
+            );
+            form.setFieldsValue({ ...defaults, ...prefilled });
+          }
           setDirty(false);
           setDraftRestored(false);
+          message.success(t('已恢复为初始值'));
         }}>{t('重置')}</Button>
       )}
     </Card>

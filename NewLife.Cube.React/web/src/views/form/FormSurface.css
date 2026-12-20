@@ -1,0 +1,121 @@
+/*
+ * 列表表单统一壳层样式。
+ * Drawer / Modal 共用同一套页头、滚动内容区和固定底栏节奏。
+ */
+.cube-form-surface .cube-form-surface__panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: calc(100vh - 48px);
+  max-height: calc(100dvh - 48px);
+  padding: 0 !important;
+  overflow: hidden;
+}
+
+.cube-form-surface.cube-form-surface--drawer .cube-form-surface__panel {
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+}
+
+.cube-form-surface .cube-form-surface__header {
+  flex: 0 0 auto;
+  margin: 0 !important;
+  padding: 16px 24px 14px;
+  border-bottom: 1px solid var(--cube-border-soft);
+  background: var(--cube-surface-bg);
+}
+
+.cube-form-surface.cube-form-surface--modal .cube-form-surface__header {
+  padding-right: 48px;
+}
+
+.cube-form-surface-heading {
+  min-width: 0;
+}
+
+.cube-form-surface-title {
+  color: var(--cube-text);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.cube-form-surface-subtitle {
+  margin-top: 4px;
+  color: var(--cube-text-secondary);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.cube-form-surface .cube-form-surface__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 16px 24px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.cube-form-surface .cube-form-surface__footer {
+  flex: 0 0 auto;
+  margin: 0 !important;
+  padding: 12px 24px;
+  border-top: 1px solid var(--cube-border-soft);
+  border-radius: 0;
+  background: var(--cube-surface-bg);
+  text-align: right;
+}
+
+/* 手机端：右侧抽屉与居中弹窗都全屏单栏，内容区继续独立滚动 */
+@media (max-width: 760px) {
+  .cube-form-surface.cube-form-surface--drawer .ant-drawer-content-wrapper,
+  .cube-form-surface.cube-form-surface--drawer .cube-form-surface__panel {
+    width: 100vw !important;
+    max-width: 100vw !important;
+  }
+
+  .cube-form-surface.cube-form-surface--drawer .cube-form-surface__panel {
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100dvh;
+  }
+
+  .cube-form-surface.cube-form-surface--modal .ant-modal {
+    top: 0 !important;
+    width: 100vw !important;
+    max-width: 100vw !important;
+    margin: 0 !important;
+    padding-bottom: 0 !important;
+  }
+
+  .cube-form-surface.cube-form-surface--modal .cube-form-surface__panel {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    border-radius: 0;
+  }
+
+  .cube-form-surface .cube-form-surface__header {
+    padding: 14px 16px 12px;
+  }
+
+  .cube-form-surface.cube-form-surface--modal .cube-form-surface__header {
+    padding-right: 48px;
+  }
+
+  .cube-form-surface .cube-form-surface__body {
+    padding: 14px 16px;
+  }
+
+  .cube-form-surface .cube-form-surface__footer {
+    padding: 10px 16px;
+  }
+}

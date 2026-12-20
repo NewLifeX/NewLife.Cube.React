@@ -11,7 +11,14 @@ import { Col, Form } from 'antd';
 import type { RuleObject } from 'antd/es/form';
 import FieldControl from '@/components/field/FieldControl';
 import { t } from '@/i18n';
-import { isFullWidthControl, isUserField, mapValueKey, resolveControl, resolveDescription } from '@/utils/fieldControl';
+import {
+  isFullWidthControl,
+  isRequiredField,
+  isUserField,
+  mapValueKey,
+  resolveControl,
+  resolveDescription,
+} from '@/utils/fieldControl';
 import { isValidJsonText } from '@/utils/json';
 import { validateCronDetail } from '@/utils/cron';
 import type { FieldMeta } from '@/types/field';
@@ -30,29 +37,11 @@ export interface FormFieldItemProps {
   required?: boolean;
 }
 
-/**
- * 是否应在表单上强制填写
- *
- * 后端 meta 的 required 对非空值类型（数值/布尔/枚举/日期）同样为 true，
- * 但它表示数据库列不可空，而非用户必须输入：省略时服务端取 CLR 默认值（与 MVC 表单一致）。
- * 只有非空引用类型（String）缺失会触发 ApiController 隐式必填 400，才需要前端拦截。
- *
- * @param meta 字段元数据
- * @param required preset.requiredWhen 的显式覆盖
- * @returns 是否需要必填校验
- */
-function needsRequiredRule(meta: FieldMeta, required?: boolean): boolean {
-  if (required !== undefined) return required;
-  // 用户/大基数关联（ItemType=user）以编号存储，数值类型也要按元数据必填，避免空选提交 0/不传
-  if (isUserField(meta)) return meta.required === true;
-  return meta.required === true && meta.typeName === 'String';
-}
-
 /** 构建字段校验规则（必填 + 邮箱/手机格式） */
 function buildRules(meta: FieldMeta, required?: boolean): RuleObject[] {
   const rules: RuleObject[] = [];
   const label = meta.displayName || meta.name;
-  if (needsRequiredRule(meta, required)) {
+  if (isRequiredField(meta, required)) {
     if (isUserField(meta)) {
       // Ant Form 把数字 0 视为有效值；用户编号 0 表示未选择，必须额外拦截
       rules.push({
@@ -112,6 +101,7 @@ function buildRules(meta: FieldMeta, required?: boolean): RuleObject[] {
 
 export default function FormFieldItem({ field, apiPrefix, recordId, columns = 2, required }: FormFieldItemProps) {
   const control = resolveControl(field);
+  const requiredField = isRequiredField(field, required);
   const fullWidth = isFullWidthControl(control);
   const displayName = field.displayName || field.name;
   const desc = resolveDescription(field);
@@ -130,20 +120,22 @@ export default function FormFieldItem({ field, apiPrefix, recordId, columns = 2,
 
   // antd6 风格：标签一行 + 控件一行，注释小字跟在标签后（descMode=1）或问号图标悬浮（descMode=2）
   if (formStyle === 'vertical') {
+    const nameNode = (
+      <span className={requiredField ? 'cube-form-label-required' : undefined}>{displayName}</span>
+    );
     const labelNode =
       desc && descMode === 1 ? (
         <span className="cube-form-vertical-label">
-          {displayName}
+          {nameNode}
           <span className="cube-form-vertical-desc">{desc}</span>
         </span>
-      ) : (
-        displayName
-      );
+      ) : nameNode;
     return (
       <Col {...colProps}>
         <Form.Item
           name={mapValueKey(field)}
           label={labelNode}
+          required={requiredField}
           tooltip={descMode === 2 && desc ? desc : undefined}
           rules={buildRules(field, required)}
           className="cube-form-vertical-item"
@@ -167,9 +159,14 @@ export default function FormFieldItem({ field, apiPrefix, recordId, columns = 2,
     <Col {...colProps}>
       <div className={cls}>
         <label className="cube-form-inline-label" title={displayName}>
-          {displayName}
+          <span className={requiredField ? 'cube-form-label-required' : undefined}>{displayName}</span>
         </label>
-        <Form.Item name={mapValueKey(field)} rules={buildRules(field, required)} className="cube-form-inline-control">
+        <Form.Item
+          name={mapValueKey(field)}
+          required={requiredField}
+          rules={buildRules(field, required)}
+          className="cube-form-inline-control"
+        >
           <FieldControl field={field} apiPrefix={apiPrefix} recordId={recordId} parent={parentValue} />
         </Form.Item>
         {desc && (

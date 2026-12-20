@@ -35,7 +35,11 @@ export function useUnsavedChanges(dirty: boolean): void {
 
   // SPA 内路由跳转：阻塞并确认
   const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) => dirty && currentLocation.pathname !== nextLocation.pathname,
+    ({ currentLocation, nextLocation }) =>
+      dirty &&
+      (currentLocation.pathname !== nextLocation.pathname ||
+        currentLocation.search !== nextLocation.search ||
+        currentLocation.hash !== nextLocation.hash),
   );
 
   useEffect(() => {
