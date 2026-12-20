@@ -1,0 +1,31 @@
+/**
+ * 全局界面密度：舒适（默认）/ 紧凑。
+ * 主题只控制颜色，本文件只控制控件与表格的尺寸变量，不改壳层结构。
+ */
+html[data-skin-density='comfortable'],
+html[data-cube-density='medium'] {
+  --cube-density-index: 1;
+  --cube-density-row-height: 54px;
+  --cube-density-toolbar-height: 54px;
+  --cube-density-row-padding: 16px;
+  --cube-density-control-gap: 12px;
+}
+
+html[data-skin-density='compact'],
+html[data-cube-density='compact'] {
+  --cube-density-index: 0;
+  --cube-density-row-height: 42px;
+  --cube-density-toolbar-height: 44px;
+  --cube-density-row-padding: 10px;
+  --cube-density-control-gap: 8px;
+}
+
+html[data-skin-density='comfortable'] .ant-table-wrapper .ant-table-thead > tr > th,
+html[data-skin-density='comfortable'] .ant-table-wrapper .ant-table-tbody > tr.ant-table-row > td {
+  padding-block: 16px;
+}
+
+html[data-skin-density='compact'] .ant-table-wrapper .ant-table-thead > tr > th,
+html[data-skin-density='compact'] .ant-table-wrapper .ant-table-tbody > tr.ant-table-row > td {
+  padding-block: 10px;
+}

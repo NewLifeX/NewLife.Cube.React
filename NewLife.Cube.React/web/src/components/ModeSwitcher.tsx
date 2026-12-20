@@ -9,14 +9,16 @@ import { t } from '@/i18n';
 export default function ModeSwitcher() {
   const mode = useThemeStore((s) => s.mode);
   const toggleMode = useThemeStore((s) => s.toggleMode);
+  const label = mode === 'dark' ? t('切换到浅色模式') : t('切换到深色模式');
 
   return (
-    <Tooltip title={mode === 'dark' ? t('切换到浅色模式') : t('切换到深色模式')}>
+    <Tooltip title={label}>
       <Button
         type="text"
         className="cube-header-action"
         icon={mode === 'dark' ? <SunOutlined /> : <MoonOutlined />}
         onClick={toggleMode}
+        aria-label={label}
       />
     </Tooltip>
   );

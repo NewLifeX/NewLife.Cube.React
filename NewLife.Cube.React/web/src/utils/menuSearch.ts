@@ -6,6 +6,7 @@
  * 但后端声明 `searchable=false` 的页面只能从业务入口进入，不参与搜索；无路径的分类节点同样过滤。
  */
 import type { FlatMenuItem } from '@/stores/menu';
+import { normalizeMenuUrl } from '@/utils/url';
 
 /** 菜单搜索结果。path 为从顶层到当前菜单的显示名路径 */
 export interface MenuSearchResult {
@@ -22,11 +23,14 @@ export function getSearchTokens(keyword?: string): string[] {
     .filter((token) => token.length > 0);
 }
 
-/** 是否参与搜索：隐藏菜单同样参与，但后端声明 searchable=false 的页面不参与；后端区域根菜单（~）与无路径的分类节点不参与 */
+/**
+ * 是否参与搜索：隐藏菜单同样参与，但后端声明 searchable=false 的页面不参与；
+ * 裸区域根占位与无路径的分类节点不参与；历史 `~/Admin/User` 是有效站内菜单。
+ */
 export function isSearchableMenu(menu: FlatMenuItem): boolean {
   if (menu.searchable === false) return false;
-  const path = menu.path;
-  return !!path && path !== '~' && !path.startsWith('~/');
+  const path = menu.path?.trim();
+  return !!path && path !== '~' && path !== '~/' && path !== '/~' && path !== '/~/';
 }
 
 interface MenuPathInfo {
@@ -75,7 +79,7 @@ export function getMenuPath(menus: FlatMenuItem[], menu: FlatMenuItem): string {
  * 0 完全相同，1 显示名前缀，2 首字母前缀，3 全拼前缀，4 名称前缀，
  * 5 显示名包含，6 名称包含，7 路径拼音前缀，8 地址包含，9 其它。
  */
-function scoreMenu(menu: FlatMenuItem, keyword: string, pathInfo: MenuPathInfo): number {
+export function scoreMenu(menu: FlatMenuItem, keyword: string, pathInfo: MenuPathInfo): number {
   const title = (menu.title || '').toLowerCase();
   const name = (menu.name || '').toLowerCase();
   const path = (menu.path || '').toLowerCase();
@@ -105,12 +109,14 @@ function scoreMenu(menu: FlatMenuItem, keyword: string, pathInfo: MenuPathInfo):
  * @param menus 平铺菜单
  * @param keyword 搜索关键字
  * @param limit 最大返回条数
+ * @param recentUrls 最近使用的菜单 URL（最近的在前）；有历史的命中项排在同等质量之前
  * @returns 搜索结果，未命中返回空数组
  */
 export function searchMenus(
   menus: FlatMenuItem[] | undefined,
   keyword: string,
   limit = 10,
+  recentUrls: string[] = [],
 ): MenuSearchResult[] {
   const tokens = getSearchTokens(keyword);
   if (tokens.length === 0 || !menus?.length) return [];
@@ -122,10 +128,12 @@ export function searchMenus(
 
     // 父级显示名/拼音也参与匹配：输入“系统 用户”或“xitong yh”可命中“系统管理 › 用户”
     const info = getMenuPathInfo(pathMap, menu);
+    const normalizedPath = normalizeMenuUrl(menu.path);
     const haystack = [
       menu.title,
       menu.name,
       menu.path,
+      normalizedPath,
       menu.pinYin,
       menu.initials,
       info.path,
@@ -140,11 +148,78 @@ export function searchMenus(
   }
 
   const first = tokens[0];
+  const recent = recentUrls
+    .filter((url): url is string => typeof url === 'string' && url.trim().length > 0)
+    .map((url) => normalizeMenuUrl(url.trim()));
   candidates.sort((a, b) => {
+    // 最近使用优先，其次按匹配质量；与 Vue 生产 SearchBar 口径一致。
+    const ra = recent.indexOf(normalizeMenuUrl(a.menu.path));
+    const rb = recent.indexOf(normalizeMenuUrl(b.menu.path));
+    if (ra >= 0 || rb >= 0) {
+      if (ra < 0) return 1;
+      if (rb < 0) return -1;
+      if (ra !== rb) return ra - rb;
+    }
     const scoreA = scoreMenu(a.menu, first, a.info);
     const scoreB = scoreMenu(b.menu, first, b.info);
     return scoreA !== scoreB ? scoreA - scoreB : a.info.path.length - b.info.path.length;
   });
 
   return candidates.slice(0, limit).map(({ menu, info }) => ({ menu, path: info.path }));
+}
+
+/**
+ * 最近使用的菜单
+ *
+ * 按 recentUrls 顺序映射为可搜索菜单，兼容 `~/` 历史键，去重并跳过已失效/不再可搜索的菜单。
+ */
+export function getRecentMenus(
+  menus: FlatMenuItem[] | undefined,
+  recentUrls: string[] | undefined,
+  limit = 8,
+): MenuSearchResult[] {
+  if (!menus?.length || !recentUrls?.length) return [];
+
+  const pathMap = new Map(menus.map((item) => [String(item.id), item]));
+  const byUrl = new Map<string, FlatMenuItem>();
+  for (const menu of menus) {
+    if (!isSearchableMenu(menu)) continue;
+    const url = normalizeMenuUrl(menu.path);
+    if (!byUrl.has(url)) byUrl.set(url, menu);
+  }
+
+  const results: MenuSearchResult[] = [];
+  const used = new Set<string>();
+  for (const rawUrl of recentUrls) {
+    if (typeof rawUrl !== 'string' || !rawUrl.trim()) continue;
+    const url = normalizeMenuUrl(rawUrl.trim());
+    if (!url || used.has(url)) continue;
+    used.add(url);
+
+    const menu = byUrl.get(url);
+    if (!menu) continue;
+    results.push({ menu, path: getMenuPathInfo(pathMap, menu).path });
+    if (results.length >= limit) break;
+  }
+  return results;
+}
+
+/**
+ * 高亮分段：返回纯文本片段，由界面决定用 <mark> 包裹，避免使用 HTML 注入。
+ */
+export function highlightSegments(text: string, keyword: string): { text: string; match: boolean }[] {
+  if (!text) return [];
+  const kw = (keyword ?? '').trim().toLowerCase();
+  if (!kw) return [{ text, match: false }];
+
+  const index = text.toLowerCase().indexOf(kw);
+  if (index < 0) return [{ text, match: false }];
+
+  const segments: { text: string; match: boolean }[] = [];
+  if (index > 0) segments.push({ text: text.slice(0, index), match: false });
+  segments.push({ text: text.slice(index, index + kw.length), match: true });
+  if (index + kw.length < text.length) {
+    segments.push({ text: text.slice(index + kw.length), match: false });
+  }
+  return segments;
 }

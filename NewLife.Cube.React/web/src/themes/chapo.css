@@ -1,0 +1,53 @@
+/** 茶珀 · 暖纸 · 茶金 */
+html[data-theme='chapo'] {
+  --theme-primary: #7F532F;
+  --theme-primary-soft: #F2E6D5;
+  --theme-success: #397142;
+  --theme-warning: #7D6500;
+  --theme-danger: #B24235;
+  --theme-info: #2F6E7A;
+  --theme-page-bg: #F5F0E7;
+  --theme-container-bg: #FFFDF8;
+  --theme-elevated-bg: #FFFDF8;
+  --theme-fill-light: #FAF4EA;
+  --theme-border: #E8DDCC;
+  --theme-border-light: #EFE5D6;
+  --theme-border-dark: #D6C5AF;
+  --theme-text: #2B2116;
+  --theme-text-regular: #514333;
+  --theme-text-secondary: #6B5B48;
+  --theme-text-placeholder: #736350;
+  --theme-sidebar-bg: #FAF6EE;
+  --theme-nav-bg: #FDFAF4;
+  --theme-hero-bg: linear-gradient(116deg, #4A2F16 0%, #7B4A1E 48%, #B27739 100%);
+  --theme-auth-bg: #F4EEE4;
+  --theme-row-hover: #FDF8F0;
+  --theme-shadow-soft: 0 1px 2px rgba(54, 37, 18, .025), 0 10px 30px -26px rgba(54, 37, 18, .27);
+  --theme-scrollbar-thumb: #D7C7B0;
+}
+html.dark[data-theme='chapo'] {
+  --theme-primary: #D3AD70;
+  --theme-primary-soft: #342919;
+  --theme-success: #91C78B;
+  --theme-warning: #D9BE68;
+  --theme-danger: #F09483;
+  --theme-info: #88BEC5;
+  --theme-page-bg: #14100A;
+  --theme-container-bg: #1C1710;
+  --theme-elevated-bg: #1C1710;
+  --theme-fill-light: #241E15;
+  --theme-border: #3A3022;
+  --theme-border-light: #2C2419;
+  --theme-border-dark: #514330;
+  --theme-text: #F4EBDD;
+  --theme-text-regular: #D7C8B1;
+  --theme-text-secondary: #B8A68B;
+  --theme-text-placeholder: #A7967D;
+  --theme-sidebar-bg: #17130C;
+  --theme-nav-bg: #18140D;
+  --theme-hero-bg: linear-gradient(116deg, #2D1F12 0%, #51361C 48%, #745028 100%);
+  --theme-auth-bg: #100D09;
+  --theme-row-hover: #231E14;
+  --theme-shadow-soft: 0 1px 0 rgba(255, 255, 255, .015) inset, 0 12px 30px -24px rgba(0, 0, 0, .8);
+  --theme-scrollbar-thumb: #493D2C;
+}

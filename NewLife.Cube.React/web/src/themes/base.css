@@ -1,0 +1,77 @@
+/**
+ * 主题种子 → React 现有 --cube-* 设计变量与图表读取的 --el-* 变量。
+ * 同时给 html 与 body 赋值，以覆盖旧全局样式里的 body[data-cube-mode='dark'] 兜底。
+ */
+html[data-theme],
+html[data-theme] body,
+html:not([data-theme]),
+html:not([data-theme]) body {
+  --el-color-primary: var(--theme-primary);
+  --el-color-primary-light-9: var(--theme-primary-soft);
+  --el-color-success: var(--theme-success);
+  --el-color-warning: var(--theme-warning);
+  --el-color-danger: var(--theme-danger);
+  --el-color-info: var(--theme-info);
+  --el-bg-color: var(--theme-container-bg);
+  --el-bg-color-page: var(--theme-page-bg);
+  --el-bg-color-overlay: var(--theme-elevated-bg);
+  --el-fill-color-light: var(--theme-fill-light);
+  --el-border-color: var(--theme-border);
+  --el-border-color-light: var(--theme-border-light);
+  --el-border-color-lighter: var(--theme-border-light);
+  --el-border-color-extra-light: var(--theme-border-light);
+  --el-border-color-dark: var(--theme-border-dark);
+  --el-text-color-primary: var(--theme-text);
+  --el-text-color-regular: var(--theme-text-regular);
+  --el-text-color-secondary: var(--theme-text-secondary);
+  --el-text-color-placeholder: var(--theme-text-placeholder);
+  --el-text-color-disabled: var(--theme-text-placeholder);
+
+  --cube-primary: var(--theme-primary);
+  --cube-primary-strong: color-mix(in srgb, var(--theme-primary) 82%, #000000);
+  --cube-primary-soft: var(--theme-primary-soft);
+  --cube-primary-border: color-mix(in srgb, var(--theme-primary) 32%, var(--theme-container-bg));
+  --cube-page-bg: var(--theme-page-bg);
+  --cube-shell-bg: var(--theme-container-bg);
+  --cube-auth-bg: var(--theme-auth-bg);
+  --cube-hero-bg: var(--theme-hero-bg);
+  --cube-surface-bg: var(--theme-container-bg);
+  --cube-surface-elevated: var(--theme-elevated-bg);
+  --cube-surface-muted: var(--theme-fill-light);
+  --cube-border-soft: var(--theme-border-light);
+  --cube-border-strong: var(--theme-border-dark);
+  --cube-text: var(--theme-text);
+  --cube-text-secondary: var(--theme-text-regular);
+  --cube-text-desc: var(--theme-text-regular);
+  --cube-text-muted: var(--theme-text-secondary);
+  --cube-shadow-soft: var(--theme-shadow-soft);
+  --cube-success: var(--theme-success);
+  --cube-warning: var(--theme-warning);
+  --cube-danger: var(--theme-danger);
+  --cube-table-header-bg: var(--theme-fill-light);
+  --cube-table-row-hover-bg: var(--theme-row-hover);
+  --cube-table-striped-bg: var(--theme-fill-light);
+  --cube-scrollbar-thumb: var(--theme-scrollbar-thumb);
+  --cube-scrollbar-thumb-hover: var(--theme-text-placeholder);
+  --cube-layout-sidebar-bg: var(--theme-sidebar-bg);
+  --cube-layout-nav-bg: var(--theme-nav-bg);
+  --cube-layout-content-bg: var(--theme-page-bg);
+  --cube-layout-border-color: var(--theme-border-light);
+}
+
+html[data-theme] {
+  color-scheme: light;
+}
+
+html:not([data-theme]) {
+  color-scheme: light;
+}
+
+html.dark[data-theme],
+html.dark[data-theme] body {
+  --cube-primary-strong: var(--theme-primary);
+}
+
+html.dark[data-theme] {
+  color-scheme: dark;
+}

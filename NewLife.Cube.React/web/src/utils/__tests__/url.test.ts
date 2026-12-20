@@ -10,6 +10,9 @@ import {
   setValueByKey,
   resolveUrl,
   parseUrlQuery,
+  normalizeMenuUrl,
+  isExternalUrl,
+  toKebabCase,
 } from '@/utils/url';
 
 describe('toPascalCase / toCamelCase', () => {
@@ -138,5 +141,34 @@ describe('resolveUrl 占位符（LIST-16）', () => {
     expect(
       resolveUrl('/x?f={Id}&q={page:q}&miss={Nothing}', { Id: 7 }, { q: 'k' }),
     ).toBe('/x?f=7&q=k&miss=');
+  });
+});
+
+describe('normalizeMenuUrl 菜单地址归一', () => {
+  it('历史 ~/ 与 /~/ 前缀都转为站点根路径', () => {
+    expect(normalizeMenuUrl('~/Admin/User')).toBe('/Admin/User');
+    expect(normalizeMenuUrl('/~/Admin/User')).toBe('/Admin/User');
+    expect(normalizeMenuUrl('~/Admin/User?tab=list#top')).toBe('/Admin/User?tab=list#top');
+    expect(normalizeMenuUrl('/~/Admin/User?tab=list')).toBe('/Admin/User?tab=list');
+  });
+
+  it('合并重复斜杠并可选短横线风格', () => {
+    expect(normalizeMenuUrl('/Admin//User')).toBe('/Admin/User');
+    expect(normalizeMenuUrl('~/Admin/EnergyReport', 'kebab')).toBe('/admin/energy-report');
+    expect(toKebabCase('EnergyReport')).toBe('energy-report');
+  });
+
+  it('站外地址原样返回，不作为站内路径拼接', () => {
+    expect(isExternalUrl('https://example.com/a')).toBe(true);
+    expect(isExternalUrl('//example.com/a')).toBe(true);
+    expect(isExternalUrl('~/Admin/User')).toBe(false);
+    expect(normalizeMenuUrl('https://example.com/a?x=1', 'kebab')).toBe('https://example.com/a?x=1');
+    expect(normalizeMenuUrl('//example.com/a', 'kebab')).toBe('//example.com/a');
+  });
+
+  it('根路径与空值安全', () => {
+    expect(normalizeMenuUrl('/')).toBe('/');
+    expect(normalizeMenuUrl('~/')).toBe('/');
+    expect(normalizeMenuUrl('')).toBe('');
   });
 });

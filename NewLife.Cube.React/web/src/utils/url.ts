@@ -20,6 +20,56 @@ export function toCamelCase(str: string): string {
   return s.charAt(0).toLowerCase() + s.slice(1);
 }
 
+/** 路由命名风格 */
+export type RouteNamingStyle = 'pascal' | 'kebab';
+
+/** 将 PascalCase/camelCase 转为短横线风格 */
+export function toKebabCase(str: string): string {
+  return str
+    .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
+    .replace(/([A-Z])([A-Z][a-z])/g, '$1-$2')
+    .toLowerCase();
+}
+
+/** 是否为站外地址（完整 http(s) URL 或协议相对地址） */
+export function isExternalUrl(url?: string): boolean {
+  return typeof url === 'string' && /^(?:https?:)?\/\//i.test(url);
+}
+
+/**
+ * 归一化后端菜单 URL
+ *
+ * - 站外地址原样返回；
+ * - 历史菜单的 `~/Admin/User`、`/~/Admin/User` 都按站点根路径 `/Admin/User` 处理；
+ * - 合并重复斜杠，按指定风格转换路径段，保留查询参数与 hash。
+ *
+ * @param url 后端菜单原始地址
+ * @param style 路径命名风格，默认 pascal
+ * @returns 归一化后的地址
+ */
+export function normalizeMenuUrl(url: string, style: RouteNamingStyle = 'pascal'): string {
+  if (!url || typeof url !== 'string') return url;
+  if (isExternalUrl(url)) return url;
+
+  const hashIndex = url.indexOf('#');
+  const hash = hashIndex >= 0 ? url.slice(hashIndex) : '';
+  const withoutHash = hashIndex >= 0 ? url.slice(0, hashIndex) : url;
+  const queryIndex = withoutHash.indexOf('?');
+  const query = queryIndex >= 0 ? withoutHash.slice(queryIndex) : '';
+  let rawPath = queryIndex >= 0 ? withoutHash.slice(0, queryIndex) : withoutHash;
+
+  // 兼容历史菜单的 ASP.NET 应用根路径前缀（含前导斜杠写法）。
+  if (rawPath.startsWith('/~/')) rawPath = rawPath.slice(3);
+  else if (rawPath.startsWith('~/')) rawPath = rawPath.slice(2);
+
+  const normalizedPath = rawPath
+    .split('/')
+    .filter(Boolean)
+    .map((segment) => (style === 'kebab' ? toKebabCase(segment) : segment))
+    .join('/');
+  return `/${normalizedPath}${query}${hash}`;
+}
+
 /** 翻转首字母大小写（PascalCase ↔ camelCase） */
 export function toPascalAndCamel(str: string): string {
   if (!str) return '';
@@ -127,4 +177,15 @@ export function parseUrlQuery(search: string): Record<string, unknown> {
   return rs;
 }
 
-export default { toPascalCase, toCamelCase, routeToApiPrefix, getValueByKey, setValueByKey, resolveUrl, parseUrlQuery };
+export default {
+  toPascalCase,
+  toCamelCase,
+  toKebabCase,
+  isExternalUrl,
+  normalizeMenuUrl,
+  routeToApiPrefix,
+  getValueByKey,
+  setValueByKey,
+  resolveUrl,
+  parseUrlQuery,
+};

@@ -1,13 +1,12 @@
 /**
- * 主布局（Sider 动态菜单 + Header + 多标签 + Content + Footer）
+ * 主布局（统一固定壳层：Sider 动态菜单 + Header + 多标签 + Content + Footer）
  *
- * - 布局模式（B-07）：side 左右 / top 顶部 / mix 混合（顶部一级 + 左侧二级），持久化
- * - 桌面端：左侧 Sider 可折叠；移动端（<lg）：Sider 隐藏，顶栏按钮打开 Drawer 导航（B-10）
+ * - 不再提供 side/top/mix 切换；旧本地值一律进入当前统一壳层
+ * - 桌面端：左侧 Sider 可折叠并记住折叠偏好；移动端（<lg）使用 Drawer 导航
  * - Content 内容居中限制最大宽度，保证大屏观感
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { Drawer, Layout } from 'antd';
-import { useLocation } from 'react-router-dom';
 import SiderMenu from './SiderMenu';
 import HeaderBar from './HeaderBar';
 import TabsView from '@/components/TabsView';
@@ -16,9 +15,7 @@ import { t } from '@/i18n';
 import AiAssistant from '@/components/ai/AiAssistant';
 import { getConfig } from '@/configure';
 import { useSiteStore } from '@/stores/site';
-import { useLayoutStore } from '@/stores/layout';
-import { useMenuStore } from '@/stores/menu';
-import { findRootMenu } from '@/utils/menuNav';
+import { readSidebarCollapsed, writeSidebarCollapsed } from '@/stores/layout';
 
 const { Sider, Content, Footer } = Layout;
 
@@ -35,10 +32,7 @@ export default function MainLayout({ children }: { children: ReactNode }) {
   const base = getConfig().base;
   const siteConfig = useSiteStore((s) => s.config);
   const loadSite = useSiteStore((s) => s.load);
-  const layoutMode = useLayoutStore((s) => s.mode);
-  const flatMenus = useMenuStore((s) => s.flatMenus);
-  const location = useLocation();
-  const [collapsed, setCollapsed] = useState(cfg.sider.defaultCollapsed);
+  const [collapsed, setCollapsed] = useState(() => readSidebarCollapsed(cfg.sider.defaultCollapsed));
   const [isMobile, setIsMobile] = useState(isMobileViewport);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -57,10 +51,16 @@ export default function MainLayout({ children }: { children: ReactNode }) {
     void loadSite();
   }, [loadSite]);
 
+  /** 桌面折叠写入本机偏好；移动断点触发的自动折叠不覆盖桌面偏好。 */
+  const changeCollapsed = (next: boolean, persist = true) => {
+    setCollapsed(next);
+    if (persist) writeSidebarCollapsed(next);
+  };
+
   // 导航切换：移动端打开 Drawer，桌面端折叠/展开 Sider
   const toggleNav = () => {
     if (isMobile) setDrawerOpen(true);
-    else setCollapsed((c) => !c);
+    else changeCollapsed(!collapsed);
   };
 
   const brand = {
@@ -69,9 +69,7 @@ export default function MainLayout({ children }: { children: ReactNode }) {
     logo: siteConfig?.logo || base.logo,
   };
 
-  // 混合布局：侧栏只显示当前一级菜单的子项
-  const mixRoot = layoutMode === 'mix' ? findRootMenu(flatMenus, location.pathname) : null;
-  const showSider = cfg.sider.show && layoutMode !== 'top';
+  const showSider = cfg.sider.show;
 
   const siderPanel = (isDrawer: boolean) => (
     <div className="cube-shell-sider-panel">
@@ -85,7 +83,7 @@ export default function MainLayout({ children }: { children: ReactNode }) {
         </div>
       </div>
       <div className="cube-shell-menu-wrap">
-        <SiderMenu onNavigate={isDrawer ? () => setDrawerOpen(false) : undefined} root={isDrawer ? null : mixRoot} />
+        <SiderMenu onNavigate={isDrawer ? () => setDrawerOpen(false) : undefined} />
       </div>
       <div className="cube-shell-menu-footer">NewLife.Cube.React</div>
     </div>
@@ -98,7 +96,7 @@ export default function MainLayout({ children }: { children: ReactNode }) {
           className="cube-shell-sider"
           collapsible
           collapsed={collapsed}
-          onCollapse={setCollapsed}
+          onCollapse={(next) => changeCollapsed(next, !isMobile)}
           trigger={null}
           breakpoint="lg"
           collapsedWidth={0}
@@ -110,7 +108,7 @@ export default function MainLayout({ children }: { children: ReactNode }) {
       )}
       <Layout className="cube-main-content">
         {cfg.header.show && (
-          <HeaderBar collapsed={collapsed} showToggle={isMobile || layoutMode !== 'top'} onToggle={toggleNav} />
+          <HeaderBar collapsed={collapsed} showToggle={isMobile || cfg.sider.show} onToggle={toggleNav} />
         )}
         <TabsView />
         <Content className="cube-shell-body">
