@@ -8,10 +8,12 @@ import { test, expect } from '@playwright/test';
 
 /** 从列表首行头像进入详情页并返回用户主键 */
 async function openFirstUserDetail(page: import('@playwright/test').Page): Promise<string> {
-  await page.goto('/Admin/User');
-  await expect(page.locator('.ant-table-tbody tr.ant-table-row').first()).toBeVisible({ timeout: 15000 });
+  // 固定用 admin 用户：新导入/新建的测试用户可能没有任何操作日志，会误判关联列表无数据
+  await page.goto('/Admin/User?q=admin');
+  const row = page.locator('.ant-table-tbody tr.ant-table-row', { hasText: 'admin' }).first();
+  await expect(row).toBeVisible({ timeout: 15000 });
 
-  const cell = page.locator('.cube-cell-activate').first();
+  const cell = row.locator('.cube-cell-activate').first();
   await expect(cell).toBeVisible();
   await cell.click();
   await expect(page).toHaveURL(/\/Admin\/User\/Detail\/\d+/);

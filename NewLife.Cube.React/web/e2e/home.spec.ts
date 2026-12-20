@@ -41,21 +41,30 @@ test.describe('首页（/）', () => {
     await page.goto('/');
     const card = page.locator('.cube-home-kpi-card[data-key="error24h"]');
     await expect(card).toBeVisible({ timeout: 10000 });
+    const listRequest = page.waitForRequest(
+      (r) => r.method() === 'GET' && /\/api\/Admin\/Log(\?|$)/.test(r.url()) && /[?&]success=/.test(r.url()),
+      { timeout: 15000 },
+    );
     // 点击卡片主体（避开右上角拖拽/隐藏菜单区）
     await card.click({ position: { x: 70, y: 40 } });
     // 跳转到审计日志页并携带时间范围 + 失败条件
     await page.waitForURL(/\/Admin\/Log\?.*(dtStart|success=false)/, { timeout: 10000 });
-    // 搜索区回显时间范围（开始/结束日期非空）
-    // 旧版 Cube 的日志页会同时下发实体时间字段与 dtStart 区间项（两个同名日期输入），
-    // 新版已合并为单个区间控件；这里只要求「至少一个」开始/结束日期被回显，两种都兼容。
-    for (const placeholder of ['开始日期', '结束日期']) {
-      const inputs = page.getByPlaceholder(placeholder);
-      await expect(inputs.first()).toBeVisible({ timeout: 5000 });
-      const anyFilled = await inputs.evaluateAll((els) => els.some((e) => (e as HTMLInputElement).value !== ''));
-      expect(anyFilled, `搜索区应回显${placeholder}`).toBe(true);
-    }
-    // 成功条件回显为「否」（success=false）
-    await expect(page.locator('.ant-card').getByText('成功').locator('..').getByText('否')).toBeVisible({ timeout: 5000 });
+    const url = new URL((await listRequest).url());
+    expect(url.searchParams.get('success')).toBe('false');
+    expect(url.searchParams.get('dtStart')).toBeTruthy();
+    expect(url.searchParams.get('dtEnd')).toBeTruthy();
+
+    // URL 带入的范围是固定条件：固定字段以只读输入展示，点重置后请求仍保留这些条件。
+    await expect(page.locator('.cube-search-panel input:disabled').first()).toBeVisible({ timeout: 8000 });
+    const resetRequest = page.waitForRequest(
+      (r) => r.method() === 'GET' && /\/api\/Admin\/Log(\?|$)/.test(r.url()) && /[?&]success=/.test(r.url()),
+      { timeout: 15000 },
+    );
+    await page.locator('.cube-search-panel').getByRole('button', { name: /重\s*置/ }).click();
+    const resetUrl = new URL((await resetRequest).url());
+    expect(resetUrl.searchParams.get('success')).toBe('false');
+    expect(resetUrl.searchParams.get('dtStart')).toBe(url.searchParams.get('dtStart'));
+    expect(resetUrl.searchParams.get('dtEnd')).toBe(url.searchParams.get('dtEnd'));
   });
 
   test('点击横幅头像进入个人中心', async ({ page }) => {

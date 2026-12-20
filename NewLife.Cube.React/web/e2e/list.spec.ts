@@ -31,6 +31,13 @@ async function gotoUserList(page: Page, keyword: string) {
   await page.waitForTimeout(800);
 }
 
+/** 用户新增表单的显式必填枚举（性别），补齐后数字/字符串必填项才可通过校验 */
+async function chooseRequiredSex(page: Page) {
+  const cell = page.locator('.ant-modal:visible .cube-form-inline-cell', { hasText: '性别' }).first();
+  await cell.locator('.ant-select').click();
+  await page.locator('.ant-select-dropdown:visible').getByText('男', { exact: true }).click();
+}
+
 test.describe('通用列表页（/Admin/User）', () => {
   test('列表页加载无错误且展示数据', async ({ page }) => {
     const errors: string[] = [];
@@ -73,11 +80,12 @@ test.describe('通用列表页（/Admin/User）', () => {
     await page.goto('/Admin/User');
     await page.waitForSelector(ROW, { timeout: TABLE_TIMEOUT });
     const name = `${PREFIX}-user`;
-    await page.getByRole('button', { name: /新增/ }).click();
+    await page.locator('.cube-page-actions').getByRole('button', { name: /新增/ }).click();
     // 并发负载下 meta/表单渲染较慢，弹窗等待放宽到 15s
     await page.waitForSelector('.ant-modal:not([style*="display: none"])', { timeout: 15000 });
     // 填写必填字段（用户名，主键已过滤，首个输入框为名称）
     await page.locator('.ant-modal input').first().fill(name);
+    await chooseRequiredSex(page);
     await page.getByRole('button', { name: /保\s*存/ }).click();
     await expect(page.locator('.ant-message')).toBeVisible({ timeout: 15000 });
     // 按关键字 q 定位（后端生效，URL 参数透传），避免依赖不存在的搜索框
@@ -100,9 +108,10 @@ test.describe('通用列表页（/Admin/User）', () => {
 
     // 自建用户仅填用户名（无昵称）→ 名称列回退显示用户名
     const name = `${PREFIX}-nick`;
-    await page.getByRole('button', { name: /新增/ }).click();
+    await page.locator('.cube-page-actions').getByRole('button', { name: /新增/ }).click();
     await page.waitForSelector('.ant-modal:not([style*="display: none"])', { timeout: 8000 });
     await page.locator('.ant-modal input').first().fill(name);
+    await chooseRequiredSex(page);
     await page.getByRole('button', { name: /保\s*存/ }).click();
     await expect(page.locator('.ant-modal:not([style*="display: none"])')).toHaveCount(0, { timeout: 8000 });
 
@@ -117,9 +126,10 @@ test.describe('通用列表页（/Admin/User）', () => {
     await page.waitForSelector(ROW, { timeout: TABLE_TIMEOUT });
     // 自建测试用户（仅填登录名），避免依赖预置数据
     const name = `${PREFIX}-edit`;
-    await page.getByRole('button', { name: /新增/ }).click();
+    await page.locator('.cube-page-actions').getByRole('button', { name: /新增/ }).click();
     await page.waitForSelector('.ant-modal:not([style*="display: none"])', { timeout: 8000 });
     await page.locator('.ant-modal input').first().fill(name);
+    await chooseRequiredSex(page);
     await page.getByRole('button', { name: /保\s*存/ }).click();
     // 新增成功 → 弹窗关闭（失败则弹窗保持并显示错误）
     await expect(page.locator('.ant-modal:not([style*="display: none"])')).toHaveCount(0, { timeout: 8000 });
@@ -195,9 +205,10 @@ test.describe('通用列表页（/Admin/User）', () => {
     await page.goto('/Admin/User');
     await page.waitForSelector(ROW, { timeout: TABLE_TIMEOUT });
     const name = `${PREFIX}-del`;
-    await page.getByRole('button', { name: /新增/ }).click();
+    await page.locator('.cube-page-actions').getByRole('button', { name: /新增/ }).click();
     await page.waitForSelector('.ant-modal:not([style*="display: none"])', { timeout: 15000 });
     await page.locator('.ant-modal input').first().fill(name);
+    await chooseRequiredSex(page);
     await page.getByRole('button', { name: /保\s*存/ }).click();
     await expect(page.locator('.ant-modal:not([style*="display: none"])')).toHaveCount(0, { timeout: 8000 });
 
@@ -226,8 +237,9 @@ test.describe('通用列表页（/Admin/User）', () => {
 
   test('空状态（不存在的实体 → 404）', async ({ page }) => {
     await page.goto('/NoSuchEntity/XYZ');
-    // 无元数据的地址由 DefaultEntity 的降级说明页承载（不再显示裸 404）
-    await expect(page.getByText('无法识别的页面').first()).toBeVisible({ timeout: 8000 });
+    // 完全未知的地址进入 404 状态页，不再是接口型/无元数据说明页
+    await expect(page.getByText('页面走丢了').first()).toBeVisible({ timeout: 8000 });
+    await expect(page.getByText('404').first()).toBeVisible();
   });
 
   test('导出 CSV 触发文件下载', async ({ page }) => {
@@ -342,7 +354,8 @@ test.describe('通用列表页（/Admin/User）', () => {
   });
 
   test('导出 JSON / XML 各触发一次对应格式下载', async ({ page }) => {
-    await page.goto('/Admin/Log');
+    // 使用用户列表的单条结果验证格式，避免审计日志全量导出体积过大触发 20s 超时
+    await page.goto('/Admin/User?q=admin');
     await page.waitForSelector(ROW, { timeout: TABLE_TIMEOUT });
     for (const [label, ext] of [
       ['导出 JSON', '.json'],
@@ -397,7 +410,7 @@ test.describe('通用列表页（/Admin/User）', () => {
   test('新增弹窗空提交被校验拦截', async ({ page }) => {
     await page.goto('/Admin/User');
     await page.waitForSelector(ROW, { timeout: TABLE_TIMEOUT });
-    await page.getByRole('button', { name: /新增/ }).click();
+    await page.locator('.cube-page-actions').getByRole('button', { name: /新增/ }).click();
     await page.waitForSelector('.ant-modal:not([style*="display: none"])', { timeout: 8000 });
     // 不填用户名直接保存 → 前端必填校验 或 后端错误提示（至少其一出现，拦截提交）
     await page.getByRole('button', { name: /保\s*存/ }).click();
@@ -412,9 +425,10 @@ test.describe('通用列表页（/Admin/User）', () => {
     // 先新增两个测试用户
     for (let i = 0; i < 2; i++) {
       const name = `${PREFIX}-bd${i}`;
-      await page.getByRole('button', { name: /新增/ }).click();
+      await page.locator('.cube-page-actions').getByRole('button', { name: /新增/ }).click();
       await page.waitForSelector('.ant-modal:not([style*="display: none"])', { timeout: 8000 });
       await page.locator('.ant-modal input').first().fill(name);
+      await chooseRequiredSex(page);
       await page.getByRole('button', { name: /保\s*存/ }).click();
       await expect(page.locator('.ant-message')).toBeVisible({ timeout: 8000 });
     }
@@ -484,19 +498,24 @@ test.describe('通用列表页（/Admin/User）', () => {
     expect(hScroll.ok, `横向滚动异常: ${JSON.stringify(hScroll)}`).toBeTruthy();
   });
 
-  test('新增弹窗按字段分类分组展示（Tabs）', async ({ page }) => {
+  test('新增弹窗按字段分类分组展示（分区或 Tabs）', async ({ page }) => {
     await page.goto('/Admin/User');
     await page.waitForSelector(ROW, { timeout: TABLE_TIMEOUT });
-    await page.getByRole('button', { name: /新增/ }).click();
+    await page.locator('.cube-page-actions').getByRole('button', { name: /新增/ }).click();
     await page.waitForSelector('.ant-modal:not([style*="display: none"])', { timeout: 8000 });
-    // 字段带 Category → 弹窗内按分类 Tabs 分组展示
+    // 字段带 Category → 弹窗内按分类分区展示（2~3 分类默认 sections，preset 强制 tabs 时仍为标签页）
+    const sections = page.locator('.ant-modal:visible .cube-form-section-title');
     const tabs = page.locator('.ant-modal:visible .ant-tabs-tab');
-    await expect(tabs.first()).toBeVisible({ timeout: 8000 });
-    const labels = await tabs.allTextContents();
-    expect(labels.length).toBeGreaterThan(1);
-    // 切换分组后展示该组字段
-    await tabs.nth(1).click();
-    await expect(page.locator('.ant-modal:visible .ant-tabs-tab-active')).toHaveText(labels[1]);
+    await expect
+      .poll(async () => (await sections.count()) + (await tabs.count()), { timeout: 8000 })
+      .toBeGreaterThan(1);
+    if (await tabs.count()) {
+      const labels = await tabs.allTextContents();
+      await tabs.nth(1).click();
+      await expect(page.locator('.ant-modal:visible .ant-tabs-tab-active')).toHaveText(labels[1]);
+    } else {
+      await expect(sections.nth(1)).toBeVisible();
+    }
     // 关闭弹窗，避免影响后续用例
     await page.locator('.ant-modal:visible button:has-text("取 消")').click();
   });

@@ -14,8 +14,8 @@
  */
 import { expect, test } from '@playwright/test';
 
-/** 页面类型：list=实体列表（表格），config=配置页（表单卡片） */
-const ROUTES: Array<{ path: string; kind: 'list' | 'config' }> = [
+/** 页面类型：list=实体列表（表格），config=配置页（表单卡片），role=角色权限工作区 */
+const ROUTES: Array<{ path: string; kind: 'list' | 'config' | 'role' }> = [
   // 魔方管理
   { path: '/Cube/AppLog', kind: 'list' },
   { path: '/Cube/PrincipalAgent', kind: 'list' },
@@ -46,7 +46,7 @@ const ROUTES: Array<{ path: string; kind: 'list' | 'config' }> = [
   { path: '/Admin/Log', kind: 'list' },
   { path: '/Admin/Tenant', kind: 'list' },
   { path: '/Admin/Menu', kind: 'list' },
-  { path: '/Admin/Role', kind: 'list' },
+  { path: '/Admin/Role', kind: 'role' },
   { path: '/Admin/Department', kind: 'list' },
   { path: '/Admin/User', kind: 'list' },
   { path: '/Admin/Lov', kind: 'list' },
@@ -69,7 +69,11 @@ test.describe('全站页面冒烟（菜单全部页面）', () => {
         timeout: 15000,
       });
 
-      if (kind === 'list') {
+      if (kind === 'role') {
+        // 新版角色工作区为自绘左右分栏（左角色列表、右权限矩阵），不再是通用实体表格
+        await expect(page.locator('[data-testid^="role-item-"]').first()).toBeVisible({ timeout: 15000 });
+        await expect(page.getByTestId('role-permission-matrix')).toBeVisible({ timeout: 15000 });
+      } else if (kind === 'list') {
         await expect(page.locator('.ant-table')).toBeVisible({
           timeout: 15000,
         });

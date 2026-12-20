@@ -32,6 +32,7 @@ test.describe('工作台卡片（卡片三能力）', () => {
     const card = page.locator('.cube-home-widget', { hasText: title }).first();
     await card.locator('.ant-card-head .ant-btn').first().click();
     await page.locator('.ant-dropdown:visible').getByText('隐藏卡片').click();
+    await saveLayout(page);
   }
 
   /** 恢复指定卡片：点横幅「已隐藏 N」→ 恢复面板 → 该卡「恢复」按钮（对齐 MVC btn-widget-hidden + wb-hidden-pop） */
@@ -41,6 +42,18 @@ test.describe('工作台卡片（卡片三能力）', () => {
       .locator('.cube-hidden-pop-item', { hasText: title })
       .getByRole('button', { name: /恢\s*复/ })
       .click();
+    await saveLayout(page);
+  }
+
+  /** 保存工作台布局草稿（新版：隐藏/恢复/拖拽先改草稿，保存后才落库） */
+  async function saveLayout(page: import('@playwright/test').Page) {
+    const response = page.waitForResponse(
+      (r) => r.url().includes('/SaveWidgetLayout') && r.request().method() === 'POST',
+      { timeout: 10000 },
+    );
+    await page.getByRole('button', { name: /保存布局/ }).click();
+    expect((await response).status()).toBe(200);
+    await expect(page.getByRole('button', { name: /保存布局/ })).toBeDisabled({ timeout: 8000 });
   }
 
   /** 等待工作台加载完成（内容部件出现且真实 KPI 替换降级 KPI） */
@@ -135,7 +148,8 @@ test.describe('工作台卡片（卡片三能力）', () => {
       )
       .not.toEqual(before);
 
-    // 刷新后仍保持新顺序（即时保存服务端）
+    // 保存草稿后再刷新，仍保持新顺序
+    await saveLayout(page);
     await page.reload();
     await expect(page.locator('.cube-home-grid > .cube-home-kpi-card').first()).toBeVisible({ timeout: 10000 });
     const after = await page

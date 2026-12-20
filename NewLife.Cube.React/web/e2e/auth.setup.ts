@@ -31,5 +31,7 @@ setup('登录并保存会话', async ({ page }) => {
   // 断言无 JS 错误
   expect(errors.filter((e) => !e.includes('favicon')), `控制台错误: ${errors.join('; ')}`).toEqual([]);
 
+  // 既有回归大多按居中弹窗交互编写；默认抽屉由 form-surface.spec 单独覆盖。
+  await page.evaluate(() => localStorage.setItem('cube-form-surface', 'modal'));
   await page.context().storageState({ path: process.env.E2E_AUTH_FILE || '.auth/admin.json' });
 });

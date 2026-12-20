@@ -18,7 +18,7 @@ test.describe('用户表单字段控件（/Admin/User 新增弹窗）', () => {
   test('性别枚举渲染下拉且选项为 未知/男/女', async ({ page }) => {
     await page.goto('/Admin/User');
     await page.waitForSelector(ROW, { timeout: TABLE_TIMEOUT });
-    await page.getByRole('button', { name: /新增/ }).click();
+    await page.locator('.cube-page-actions').getByRole('button', { name: /新增/ }).click();
     await page.waitForSelector('.ant-modal:not([style*="display: none"])', { timeout: 8000 });
 
     // 常规设置 Tab（默认激活）内性别字段
@@ -39,7 +39,7 @@ test.describe('用户表单字段控件（/Admin/User 新增弹窗）', () => {
   test('生日渲染纯日期选择（无时间）', async ({ page }) => {
     await page.goto('/Admin/User');
     await page.waitForSelector(ROW, { timeout: TABLE_TIMEOUT });
-    await page.getByRole('button', { name: /新增/ }).click();
+    await page.locator('.cube-page-actions').getByRole('button', { name: /新增/ }).click();
     await page.waitForSelector('.ant-modal:not([style*="display: none"])', { timeout: 8000 });
 
     const cell = fieldCell(page, '生日');
@@ -62,7 +62,7 @@ test.describe('用户表单字段控件（/Admin/User 新增弹窗）', () => {
   test('角色组渲染多选下拉', async ({ page }) => {
     await page.goto('/Admin/User');
     await page.waitForSelector(ROW, { timeout: TABLE_TIMEOUT });
-    await page.getByRole('button', { name: /新增/ }).click();
+    await page.locator('.cube-page-actions').getByRole('button', { name: /新增/ }).click();
     await page.waitForSelector('.ant-modal:not([style*="display: none"])', { timeout: 8000 });
 
     // 切到「登录信息」Tab
@@ -92,7 +92,7 @@ test.describe('用户表单字段控件（/Admin/User 新增弹窗）', () => {
   test('备注渲染 wangEditor 富文本（工具栏 + 编辑区）', async ({ page }) => {
     await page.goto('/Admin/User');
     await page.waitForSelector(ROW, { timeout: TABLE_TIMEOUT });
-    await page.getByRole('button', { name: /新增/ }).click();
+    await page.locator('.cube-page-actions').getByRole('button', { name: /新增/ }).click();
     await page.waitForSelector('.ant-modal:not([style*="display: none"])', { timeout: 8000 });
 
     // 切到「扩展」Tab

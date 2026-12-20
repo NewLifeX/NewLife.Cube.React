@@ -77,13 +77,15 @@ test('登录 → 工作台 → 列表/搜索/新增/导出 → 通知 → 个人
     expect((await loginResponse).status()).toBe(200);
     await page.waitForURL((url) => url.pathname === '/', { timeout: 15000 });
     await expectWorkbench(page);
+    await page.evaluate(() => localStorage.setItem('cube-form-surface', 'modal'));
 
     // ── 2. 主题深浅切换：根节点 data-cube-mode 与本地持久化同时变化 ─────────
     await expect(page.locator('body')).toHaveAttribute('data-cube-mode', 'light');
+    const lightBackground = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     await page.locator('button.cube-header-action:has(.anticon-moon)').click();
     await expect(page.locator('body')).toHaveAttribute('data-cube-mode', 'dark');
-    expect(await page.evaluate(() => localStorage.getItem('cube-react-theme'))).toContain('"dark"');
-    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(0, 0, 0)');
+    expect(await page.evaluate(() => localStorage.getItem('cube-appearance-mode'))).toBe('dark');
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).not.toBe(lightBackground);
     await page.locator('button.cube-header-action:has(.anticon-sun)').click();
     await expect(page.locator('body')).toHaveAttribute('data-cube-mode', 'light');
 
@@ -128,7 +130,7 @@ test('登录 → 工作台 → 列表/搜索/新增/导出 → 通知 → 个人
     await expect(page.locator('.ant-table-tbody .ant-empty-description', { hasText: '暂无数据' }).first()).toBeVisible();
 
     // ── 6. 新增（只填必填项）→ 列表可查 ───────────────────────────────────
-    await page.getByRole('button', { name: /新增/ }).click();
+    await page.locator('.cube-page-actions').getByRole('button', { name: /新增/ }).click();
     const modal = page.locator('.ant-modal:visible');
     await expect(modal).toBeVisible({ timeout: 15000 });
     await modal.getByRole('textbox', { name: '名称' }).fill(name);

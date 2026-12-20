@@ -25,5 +25,6 @@ setup('登录多租户宿主并保存会话', async ({ page }) => {
   await page.waitForURL('**/');
   await expect(page.locator('.cube-home-grid').first()).toBeVisible({ timeout: 15000 });
 
+  await page.evaluate(() => localStorage.setItem('cube-form-surface', 'modal'));
   await page.context().storageState({ path: process.env.E2E_TENANT_AUTH_FILE || '.auth/tenant.json' });
 });
