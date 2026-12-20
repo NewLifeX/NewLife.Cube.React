@@ -158,6 +158,30 @@ describe('ConfigPage 配置页用户关联', () => {
     expect(mocks.put.mock.calls[0][1]).toEqual({ UserId: null, Title: 'new' });
   });
 
+  it('配置元数据统一标记 virtual=true 时仍提交全部配置键，避免把其它设置恢复默认', async () => {
+    mocks.getPage.mockResolvedValue({
+      data: {
+        editForm: [
+          { name: 'Title', displayName: '标题', typeName: 'String', nullable: true, virtual: true },
+          { name: 'AISwitch', displayName: 'AI 总开关', typeName: 'Boolean', nullable: true, virtual: true },
+        ],
+      },
+    });
+    mocks.get.mockResolvedValue({ data: { data: { title: 'old', aiSwitch: true } } });
+    render(
+      <App>
+        <ConfigPage type="/Admin/Cube" />
+      </App>,
+    );
+    await waitFor(() => expect(screen.getByDisplayValue('old')).toBeInTheDocument());
+
+    fireEvent.change(screen.getByDisplayValue('old'), { target: { value: 'new' } });
+    fireEvent.click(screen.getAllByRole('button', { name: /保存设置/ })[0]);
+    await waitFor(() => expect(mocks.put).toHaveBeenCalledTimes(1));
+
+    expect(mocks.put.mock.calls[0][1]).toEqual({ Title: 'new', AISwitch: true });
+  });
+
   it('映射键初值 null 未触碰且只改其他字段时，PUT 原样包含 UserId:null', async () => {
     mocks.getPage.mockResolvedValue(MAP_FIELD_META_WITH_TITLE);
     mocks.get.mockResolvedValue({ data: { data: { userId: null, title: 'old' } } });

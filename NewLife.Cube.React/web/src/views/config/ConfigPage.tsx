@@ -226,7 +226,10 @@ export default function ConfigPage({ type }: ConfigPageProps) {
 
       // ObjectController 为整对象绑定：空用户关联按实际加载值原样提交（null 不能省略），
       // 避免构造器默认值覆盖原 null；从有值清空已在上面显式阻断。
-      const model = serializeSubmitModel(currentValues, fields, { userClear: 'object' });
+      // ObjectController 的配置字段在元数据里统一带 virtual=true（表示由配置对象承载，并非实体列）；
+      // 不能按实体表单口径剔除，否则保存会提交空对象并把其它分类设置恢复为模型默认值。
+      const serializeFields = fields.map((field) => (field.virtual ? { ...field, virtual: false } : field));
+      const model = serializeSubmitModel(currentValues, serializeFields, { userClear: 'object' });
       for (const field of userFields) {
         const key = mapValueKey(field);
         if (!Object.prototype.hasOwnProperty.call(savedValues, key)) continue;
