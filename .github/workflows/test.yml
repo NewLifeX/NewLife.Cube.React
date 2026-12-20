@@ -10,6 +10,7 @@ on:
 jobs:
   build-test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
     - name: Checkout
@@ -36,6 +37,10 @@ jobs:
     - name: Type check
       working-directory: NewLife.Cube.React/web
       run: pnpm type-check
+
+    - name: Lint
+      working-directory: NewLife.Cube.React/web
+      run: pnpm lint
 
     - name: Unit test
       working-directory: NewLife.Cube.React/web

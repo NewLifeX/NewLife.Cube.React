@@ -13,12 +13,16 @@ permissions:
 jobs:
   build-publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
     - name: Checkout
       uses: actions/checkout@v7
       with:
         fetch-depth: 0
+
+    - name: 校验正式版依赖门禁
+      run: node scripts/check-release-gate.mjs
 
     - name: Setup pnpm
       uses: pnpm/action-setup@v6
@@ -32,11 +36,25 @@ jobs:
         cache: pnpm
         cache-dependency-path: NewLife.Cube.React/web/pnpm-lock.yaml
 
+    - name: Install web dependencies
+      working-directory: NewLife.Cube.React/web
+      run: pnpm install --frozen-lockfile
+
+    - name: Type check
+      working-directory: NewLife.Cube.React/web
+      run: pnpm type-check
+
+    - name: Lint
+      working-directory: NewLife.Cube.React/web
+      run: pnpm lint
+
+    - name: Unit test
+      working-directory: NewLife.Cube.React/web
+      run: pnpm test:unit
+
     - name: Build web (wwwroot)
       working-directory: NewLife.Cube.React/web
-      run: |
-        pnpm install --frozen-lockfile
-        pnpm build
+      run: pnpm build
 
     - name: Setup dotNET
       uses: actions/setup-dotnet@v6

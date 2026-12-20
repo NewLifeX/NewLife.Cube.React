@@ -20,6 +20,7 @@ permissions:
 jobs:
   build-publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
     - name: Checkout
@@ -39,11 +40,25 @@ jobs:
         cache: pnpm
         cache-dependency-path: NewLife.Cube.React/web/pnpm-lock.yaml
 
+    - name: Install web dependencies
+      working-directory: NewLife.Cube.React/web
+      run: pnpm install --frozen-lockfile
+
+    - name: Type check
+      working-directory: NewLife.Cube.React/web
+      run: pnpm type-check
+
+    - name: Lint
+      working-directory: NewLife.Cube.React/web
+      run: pnpm lint
+
+    - name: Unit test
+      working-directory: NewLife.Cube.React/web
+      run: pnpm test:unit
+
     - name: Build web (wwwroot)
       working-directory: NewLife.Cube.React/web
-      run: |
-        pnpm install --frozen-lockfile
-        pnpm build
+      run: pnpm build
 
     - name: Setup dotNET
       uses: actions/setup-dotnet@v6
@@ -64,11 +79,13 @@ jobs:
       run: dotnet pack --no-build --version-suffix ${{ env.VERSION }} -c Release -o out NewLife.Cube.React/NewLife.Cube.React.csproj
 
     - name: NuGet login (OIDC)
+      if: github.event_name != 'pull_request'
       id: nuget-login
       uses: NuGet/login@v1
       with:
         user: BigStone
     - name: Publish
+      if: github.event_name != 'pull_request'
       run: |
         dotnet nuget push ./out/*.nupkg --skip-duplicate --source https://nuget.pkg.github.com/NewLifeX/index.json --api-key ${{ github.token }}
         dotnet nuget push ./out/*.nupkg --skip-duplicate --source https://api.nuget.org/v3/index.json --api-key ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
