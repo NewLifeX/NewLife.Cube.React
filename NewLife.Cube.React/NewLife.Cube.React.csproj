@@ -32,7 +32,7 @@
     <RepositoryUrl>https://github.com/NewLifeX/NewLife.Cube</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageTags>新生命团队;X组件;NewLife;$(AssemblyName);React;AntDesign</PackageTags>
-    <PackageReleaseNotes>新增用户详情页与关联维度 Tab，关联数据直接嵌入原列表并支持深链；新增值集管理页，维护枚举名值对与外部列表数据源；字段读取兼容服务端大小写变化，同义键并存时精确匹配优先；ItemType 全量对齐（映射字段/时长/TimeSpan/GMK/percent 精度）；列表支持主键降序、行内跳转与内嵌模式；菜单搜索支持拼音首字母与多关键字；语言链路消费站点白名单与锁定，站点名称/Logo 同步标题与图标；修复主键降序、?userId 误判表单页、空日期显示与地区级联首屏失败；依赖升级到 NewLife.Cube 6.17.2026.1202 等最新正式版</PackageReleaseNotes>
+    <PackageReleaseNotes>对齐最新 Vue 皮肤：六套主题×明暗与舒适/紧凑密度、外观抽屉、统一壳层与 Ctrl/⌘+K 搜索；列表表单默认右侧抽屉、可切居中弹窗，详情回源、失败草稿、必填统一与跨页签错误定位；查询区间参数与 URL 固定范围、页签 query 身份；角色权限工作区、设置草稿与全局表单打开方式；通知共享已读、设备令牌、SSE 断线兜底；工作台失败/监控/布局草稿；验证码登录、MFA 新契约、注册密码策略、401/403/404/加载页与令牌自动续期；CI 增加正式版依赖门禁并禁止 PR 发布。依赖升级到核查时最新 NewLife 测试版。</PackageReleaseNotes>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
