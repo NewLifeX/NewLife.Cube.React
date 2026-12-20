@@ -13,6 +13,7 @@ import {
   AppstoreOutlined,
   BugOutlined,
   ClockCircleOutlined,
+  CloseOutlined,
   DragOutlined,
   EyeInvisibleOutlined,
   FileTextOutlined,
@@ -21,23 +22,21 @@ import {
   ReloadOutlined,
   RiseOutlined,
   RobotOutlined,
+  SaveOutlined,
   TeamOutlined,
   UndoOutlined,
   UserOutlined,
 } from '@ant-design/icons';
-import { App, Button, Card, Dropdown, Empty, Popover } from 'antd';
+import { Alert, App, Button, Card, Dropdown, Empty, Popover, Skeleton, Tag } from 'antd';
 import * as echarts from 'echarts';
 import { useNavigate } from 'react-router-dom';
 import {
-  appendMonitorPoint,
   createWidgetLayoutLoader,
   MONITOR_POLL_INTERVAL,
   normalizeCols,
   normalizeKpiColor,
   normalizeRoles,
-  type MonitorPoint,
   type WidgetLayout,
-  type WidgetLayoutMap,
 } from '@newlifex/cube';
 import { api } from '@/api';
 import { useUserStore } from '@/stores/user';
@@ -45,16 +44,40 @@ import { useSiteStore } from '@/stores/site';
 import { getConfig } from '@/configure';
 import { getCurrentLanguage, t } from '@/i18n';
 import {
+  formatMonitorMemory,
+  formatMonitorPercent,
   useDashboard,
+  useMonitorPolling,
   type DashboardKpi,
   type DashboardLoginLog,
   type DashboardProfile,
   type DashboardQuickLinkData,
   type DashboardWidget,
 } from '@/hooks/useDashboard';
+import { useWorkbenchLayout } from '@/hooks/useWorkbenchLayout';
 import { resolveIcon } from '@/utils/icon';
 import AiDiagnose from '@/components/ai/AiDiagnose';
 import PageHeader from '@/components/PageHeader';
+import { resolveQuickLink } from './workbench';
+
+export { resolveQuickLink } from './workbench';
+
+/** 本次新增的本地文案（不改 i18n 词表，新增 key 在交付说明中列出） */
+const HOME_TEXT = {
+  loading: '正在加载工作台数据…',
+  loadFailed: '工作台加载失败',
+  refreshFailed: '刷新失败，已保留上次加载的工作台数据。',
+  layoutDirty: '有未保存的修改',
+  saveLayout: '保存布局',
+  cancelLayout: '取消修改',
+  resetLayout: '恢复默认布局',
+  monitorAutoRefresh: `每 ${Math.round(MONITOR_POLL_INTERVAL / 1000)} 秒自动刷新`,
+  sampleMonitor: '立即采样',
+  memoryUsageLabel: '已用内存',
+};
+
+/** 无用户自定义排序时的默认部件节奏（对齐 Vue 新版）；未知业务部件保持后端顺序排在后面 */
+export const DESIGN_WIDGET_ORDER = ['Monitor', 'SysInfo', 'LoginLog', 'Profile', 'QuickLink'];
 
 /** KPI 语义名 → 图标（MVC Widget 部件名优先，兼容旧语义名降级数据） */
 const KPI_ICONS: Record<string, ReactNode> = {
@@ -165,7 +188,17 @@ export const sortHomeItems = (items: HomeItem[], layout: Record<string, WidgetLa
   const idx = new Map(vis.map((it, i) => [it.key, i]));
   const kpis = vis.filter((it) => it.kind === 'kpi');
   const widgets = vis.filter((it) => it.kind === 'widget');
-  return [...sortGroup(kpis, layout, idx), ...sortGroup(widgets, layout, idx)];
+  // 内容部件无用户排序时按设计默认节奏排；用户拖拽过的排序仍由 sortGroup 优先采用
+  const widgetOrder = widgets
+    .map((it, i) => ({ it, i, rank: DESIGN_WIDGET_ORDER.indexOf(it.widget?.name ?? '') }))
+    .sort(
+      (a, b) =>
+        (a.rank < 0 ? DESIGN_WIDGET_ORDER.length : a.rank) - (b.rank < 0 ? DESIGN_WIDGET_ORDER.length : b.rank) ||
+        a.i - b.i,
+    )
+    .map((entry) => entry.it);
+  const widgetIdx = new Map(widgetOrder.map((it, i) => [it.key, i]));
+  return [...sortGroup(kpis, layout, idx), ...sortGroup(widgetOrder, layout, widgetIdx)];
 };
 
 /** 用户已隐藏的项（恢复面板用） */
@@ -181,11 +214,10 @@ export default function HomePage() {
   // AI 诊断抽屉（E-03）：仅系统管理员可用；站点 AI 能力明确关闭时隐藏入口
   const [diagnoseOpen, setDiagnoseOpen] = useState(false);
   const canDiagnose = userInfo?.isSystemAdmin === true && siteAiEnabled !== false;
-  const { data: wb, reload: reloadWb, pollMonitor } = useDashboard();
+  const { data: wb, loading: wbLoading, error: wbError, reload: reloadWb, pollMonitor } = useDashboard();
   const [now, setNow] = useState(new Date());
   const chartRef = useRef<HTMLDivElement>(null);
   const chartInstRef = useRef<echarts.ECharts | null>(null);
-  const [monitorPoints, setMonitorPoints] = useState<MonitorPoint[]>([]);
 
   // 时钟
   useEffect(() => {
@@ -193,167 +225,158 @@ export default function HomePage() {
     return () => clearInterval(t);
   }, []);
 
-  // 监控数据轮询（共享 loader 解析 MonitorData 契约，前端累计点数受 MAX_MONITOR_POINTS 限制）
-  useEffect(() => {
-    let cancelled = false;
-    const poll = async () => {
-      try {
-        const point = await pollMonitor();
-        if (!point || cancelled) return;
-        setMonitorPoints((prev) => appendMonitorPoint(prev, point));
-      } catch {
-        /* 接口不可用静默 */
-      }
-    };
-    void poll();
-    const t = setInterval(() => void poll(), MONITOR_POLL_INTERVAL);
-    return () => {
-      cancelled = true;
-      clearInterval(t);
-    };
-  }, [pollMonitor]);
-
-  // 性能曲线渲染（文字/边框色取主题 CSS 变量，明暗两套自适应）
-  useEffect(() => {
-    if (!chartRef.current || monitorPoints.length < 2) return;
-    // 卡片隐藏后重新显示时，旧实例已挂在已卸载节点上，先释放再重建
-    chartInstRef.current?.dispose();
-    const textColor =
-      getComputedStyle(document.body).getPropertyValue('--cube-text-muted').trim() || '#94a3b8';
-    const borderColor =
-      getComputedStyle(document.body).getPropertyValue('--cube-border-soft').trim() || 'rgba(148,163,184,.4)';
-    const chart = echarts.init(chartRef.current);
-    chartInstRef.current = chart;
-    chart.setOption({
-      tooltip: { trigger: 'axis' },
-      legend: { data: ['CPU', t('内存')], top: 0, right: 0, textStyle: { color: textColor } },
-      grid: { left: 8, right: 8, top: 32, bottom: 0, containLabel: true },
-      xAxis: {
-        type: 'category',
-        data: monitorPoints.map((p) => p.label),
-        boundaryGap: false,
-        axisLine: { lineStyle: { color: borderColor } },
-        axisLabel: { color: textColor },
-      },
-      yAxis: {
-        type: 'value',
-        min: 0,
-        max: 100,
-        splitLine: { lineStyle: { color: borderColor } },
-        axisLabel: { color: textColor, formatter: '{value}%' },
-      },
-      series: [
-        { name: 'CPU', type: 'line', smooth: true, showSymbol: false, data: monitorPoints.map((p) => p.cpu), lineStyle: { width: 2 }, areaStyle: { opacity: 0.1 } },
-        { name: t('内存'), type: 'line', smooth: true, showSymbol: false, data: monitorPoints.map((p) => p.memory), lineStyle: { width: 2 }, areaStyle: { opacity: 0.1 } },
-      ],
-    });
-    const onResize = () => chart.resize();
-    window.addEventListener('resize', onResize);
-    return () => {
-      window.removeEventListener('resize', onResize);
-      chart.dispose();
-      if (chartInstRef.current === chart) chartInstRef.current = null;
-    };
-  }, [monitorPoints]);
-
-  // ── 工作台布局（卡片三能力：拖动排序 / 即时保存 / 隐藏，统一扁平列表）──
-  const [layout, setLayout] = useState<Record<string, WidgetLayoutItem>>({});
-  // 布局实时镜像，供提交使用（避免 setLayout 异步导致的闭包过期）
-  const layoutRef = useRef(layout);
-  // 用户是否已手动改过布局：置位后忽略迟到的 GetWidgetLayout 响应，避免回滚刚做的操作
-  const layoutDirtyRef = useRef(false);
-  useEffect(() => {
-    layoutRef.current = layout;
-  }, [layout]);
-
   // 拖拽状态（MVC 式实时占位：mousedown 拿起卡片浮层跟随鼠标，mousemove 实时计算
   // 目标位置虚线占位框并腾出位置，mouseup 按占位位置重排；对齐 MVC jQuery sortable placeholder）
   const [dragKey, setDragKey] = useState<string | null>(null);
   const [dragPos, setDragPos] = useState<{ x: number; y: number; w: number; h: number; ox: number; oy: number } | null>(null);
   const [placeholderIndex, setPlaceholderIndex] = useState(-1);
 
-  // 布局读写由共享 loader 承载（GetWidgetLayout / SaveWidgetLayout / ResetWidgetLayout）
-  const layoutLoader = useMemo(() => createWidgetLayoutLoader(api), []);
+  // 布局读写由共享 loader 承载（GetWidgetLayout / SaveWidgetLayout / ResetWidgetLayout）。
+  // 草稿、保存、取消、恢复默认与失败重试统一交给 useWorkbenchLayout，读取时统一 key 为 camelCase。
+  const rawLayoutLoader = useMemo(() => createWidgetLayoutLoader(api), []);
+  const layoutLoader = useMemo(
+    () => ({
+      load: async () => normalizeLayout(await rawLayoutLoader.load()),
+      save: (next: Record<string, WidgetLayoutItem>) => rawLayoutLoader.save(next),
+      reset: () => rawLayoutLoader.reset(),
+    }),
+    [rawLayoutLoader],
+  );
+  const {
+    layout,
+    dirty: layoutDirty,
+    saving: layoutSaving,
+    pendingAction: layoutPendingAction,
+    ready: layoutReady,
+    error: layoutError,
+    setLayout: setDraftLayout,
+    save: saveLayoutDraft,
+    cancel: cancelLayoutDraft,
+    reset: resetLayoutDraft,
+    retry: retryLayoutDraft,
+  } = useWorkbenchLayout(layoutLoader);
 
-  // 读取用户布局（后端 Parameter 持久化，key 统一归一化为 camelCase）
-  useEffect(() => {
-    let cancelled = false;
-    void layoutLoader
-      .load()
-      .then((raw) => {
-        // 用户已在本页操作过布局（隐藏/排序/重置）时不覆盖本地状态，
-        // 否则慢网络下初始 GET 返回会把刚做的操作回滚（E2E 偶发：隐藏后卡片又出现）
-        if (cancelled || layoutDirtyRef.current) return;
-        if (raw && Object.keys(raw).length) setLayout(normalizeLayout(raw));
-      })
-      .catch(() => {
-        /* 布局接口不可用静默 */
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [layoutLoader]);
-
-  // 提交布局：更新状态 + 即时保存服务端（对齐 MVC HideWidget/SaveOrder 即时持久化）
-  const commitLayout = (next: WidgetLayoutMap) => {
-    layoutDirtyRef.current = true;
-    layoutRef.current = next;
-    setLayout(next);
-    void layoutLoader.save(next).catch(() => {
-      /* 保存失败静默，下次操作重试 */
-    });
-  };
-
-  const handleResetLayout = () => {
-    layoutDirtyRef.current = true;
-    setLayout({});
-    layoutRef.current = {};
-    void layoutLoader
-      .reset()
-      .then((ok) => (ok ? message.success(t('布局已重置')) : message.error(t('重置失败'))))
-      .catch(() => message.error(t('重置失败')));
-  };
-
-  // 隐藏 / 恢复（KPI 卡与内容部件共用布局 key，即时保存服务端）
-  const handleHide = (key: string) =>
-    commitLayout({ ...layoutRef.current, [key]: { ...(layoutRef.current[key] ?? {}), hide: true } });
-
-  const handleUnhide = (key: string) => {
-    const next = { ...layoutRef.current };
-    next[key] = { ...(next[key] ?? {}), hide: false };
-    commitLayout(next);
-  };
-
-  // KPI：接口部件数据（可见 + 已隐藏）优先，缺失时降级个人统计
+  // KPI：只认真实后端数据（含已隐藏 KPI）；首次加载失败或后端返回空数组时保持为空，不伪造统计卡
   const allKpis = useMemo<DashboardKpi[]>(() => {
-    if (wb?.kpis?.length || wb?.hiddenKpis?.length) return [...(wb.kpis ?? []), ...(wb.hiddenKpis ?? [])];
-    return [
-      { name: 'online', label: t('在线状态'), value: t('在线'), color: 'cyan', trend: t('当前账号状态') },
-      { name: 'users', label: t('我的角色'), value: userInfo?.roleName || '—', color: 'purple', trend: t('当前角色') },
-    ];
-  }, [wb, userInfo]);
+    if (!wb) return [];
+    return [...(wb.kpis ?? []), ...(wb.hiddenKpis ?? [])];
+  }, [wb]);
 
-  // 内容部件：后端 widgets 优先；旧后端（无 widgets 字段）降级硬编码清单，数据取自旧聚合字段
+  // 内容部件：后端 widgets 优先；仅在旧后端完全缺少 widgets 字段时按旧聚合字段降级；
+  // 后端明确返回空数组时保持为空（不再降级出卡片）
   const allWidgets = useMemo<DashboardWidget[]>(() => {
-    if (wb?.widgets?.length || wb?.hiddenWidgets?.length) return [...(wb.widgets ?? []), ...(wb.hiddenWidgets ?? [])];
+    if (!wb) return [];
+    if (Array.isArray(wb.widgets) || Array.isArray(wb.hiddenWidgets)) {
+      return [...(wb.widgets ?? []), ...(wb.hiddenWidgets ?? [])];
+    }
     const rs: DashboardWidget[] = [
       { name: 'Monitor', title: t('性能监控'), icon: 'fa-line-chart', cols: 8, category: t('系统'), widgetType: 'Chart', data: null },
-      { name: 'QuickLink', title: t('快捷入口'), icon: 'fa-th-large', cols: 4, category: t('通用'), widgetType: 'Content', data: { links: wb?.quickLinks ?? [] } },
-      { name: 'Profile', title: t('个人信息'), icon: 'fa-user-circle', cols: 4, category: t('个人'), widgetType: 'Content', data: wb?.profile },
+      { name: 'QuickLink', title: t('快捷入口'), icon: 'fa-th-large', cols: 4, category: t('通用'), widgetType: 'Content', data: { links: wb.quickLinks ?? [] } },
+      { name: 'Profile', title: t('个人信息'), icon: 'fa-user-circle', cols: 4, category: t('个人'), widgetType: 'Content', data: wb.profile },
     ];
-    if (wb?.sysInfo && Object.keys(wb.sysInfo).length)
+    if (wb.sysInfo && Object.keys(wb.sysInfo).length)
       rs.push({ name: 'SysInfo', title: t('系统信息'), icon: 'fa-server', cols: 4, category: t('系统'), widgetType: 'Kv', data: wb.sysInfo });
     return rs;
   }, [wb]);
 
-  // 统一布局项：KPI 卡（span 2）+ 内容部件（span=cols），隐藏/排序共用 layout map
+  // 统一布局项：KPI 卡（span 2）+ 内容部件（span=cols），隐藏/排序共用 layout 草稿
   const allItems = useMemo(() => buildHomeItems(allKpis, allWidgets), [allKpis, allWidgets]);
   const visibleItems = useMemo(() => sortHomeItems(allItems, layout), [allItems, layout]);
   const hiddenItems = useMemo(() => filterHiddenItems(allItems, layout), [allItems, layout]);
   const hiddenKpis = hiddenItems.filter((it) => it.kind === 'kpi');
   const hiddenWidgets = hiddenItems.filter((it) => it.kind === 'widget');
 
-  // 拖拽落点：按占位索引在组内重排并即时保存（占位索引 = 同组可见卡中的插入位置）
+  // 监控轮询只在「存在且可见 Monitor 卡」且布局读取完成后启用；隐藏/卸载自动清定时器
+  const monitorVisible = useMemo(
+    () => visibleItems.some((it) => it.kind === 'widget' && it.widget?.name === 'Monitor'),
+    [visibleItems],
+  );
+  const {
+    points: monitorPoints,
+    latest: latestMonitor,
+    refreshing: monitorRefreshing,
+    error: monitorError,
+    refresh: refreshMonitor,
+  } = useMonitorPolling(pollMonitor, layoutReady && monitorVisible);
+
+  // 性能曲线渲染（文字/边框色取主题 CSS 变量，明暗两套自适应）。
+  // 点数变化只更新 option，不销毁重建；Monitor 卡隐藏/卸载时释放实例。
+  useEffect(() => {
+    if (!monitorVisible || monitorPoints.length === 0 || !chartRef.current) return;
+    let chart = chartInstRef.current;
+    if (!chart) {
+      chart = echarts.init(chartRef.current);
+      chartInstRef.current = chart;
+    }
+    const textColor =
+      getComputedStyle(document.body).getPropertyValue('--cube-text-muted').trim() || '#94a3b8';
+    const borderColor =
+      getComputedStyle(document.body).getPropertyValue('--cube-border-soft').trim() || 'rgba(148,163,184,.4)';
+    chart.setOption(
+      {
+        tooltip: { trigger: 'axis' },
+        legend: { data: ['CPU', t('内存')], top: 0, right: 0, textStyle: { color: textColor } },
+        grid: { left: 8, right: 8, top: 32, bottom: 0, containLabel: true },
+        xAxis: {
+          type: 'category',
+          data: monitorPoints.map((p) => p.label),
+          boundaryGap: false,
+          axisLine: { lineStyle: { color: borderColor } },
+          axisLabel: { color: textColor },
+        },
+        yAxis: {
+          type: 'value',
+          min: 0,
+          max: 100,
+          splitLine: { lineStyle: { color: borderColor } },
+          axisLabel: { color: textColor, formatter: '{value}%' },
+        },
+        series: [
+          {
+            name: 'CPU',
+            type: 'line',
+            smooth: true,
+            showSymbol: monitorPoints.length === 1,
+            data: monitorPoints.map((p) => p.cpu),
+            lineStyle: { width: 2 },
+            areaStyle: { opacity: 0.1 },
+          },
+          {
+            name: t('内存'),
+            type: 'line',
+            smooth: true,
+            showSymbol: monitorPoints.length === 1,
+            data: monitorPoints.map((p) => p.memory),
+            lineStyle: { width: 2 },
+            areaStyle: { opacity: 0.1 },
+          },
+        ],
+      },
+      { notMerge: true },
+    );
+    const onResize = () => chart?.resize();
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+    };
+  }, [monitorPoints, monitorVisible]);
+
+  // Monitor 卡隐藏（或布局把它藏起来）时释放已挂在旧节点上的实例；重新显示后按已保留的点重建
+  useEffect(() => {
+    if (monitorVisible) return;
+    chartInstRef.current?.dispose();
+    chartInstRef.current = null;
+  }, [monitorVisible]);
+
+  useEffect(
+    () => () => {
+      chartInstRef.current?.dispose();
+      chartInstRef.current = null;
+    },
+    [],
+  );
+
+  // 拖拽落点：按占位索引在组内重排并写入布局草稿（占位索引 = 同组可见卡中的插入位置）
   const handleDrop = () => {
     const key = dragKey;
     if (!key) {
@@ -368,15 +391,15 @@ export default function HomePage() {
       return;
     }
     const kind = dragItem.kind;
-    const rest = allItems.filter((it) => !layoutRef.current[it.key]?.hide && it.key !== key && it.kind === kind);
-    const order = sortHomeItems(rest, layoutRef.current).map((it) => it.key);
+    const rest = allItems.filter((it) => !layout[it.key]?.hide && it.key !== key && it.kind === kind);
+    const order = sortHomeItems(rest, layout).map((it) => it.key);
     const idx = Math.min(Math.max(placeholderIndex, 0), order.length);
     order.splice(idx, 0, key);
-    const next = { ...layoutRef.current };
+    const next = { ...layout };
     order.forEach((it, i) => {
       next[it] = { ...(next[it] ?? {}), sort: i };
     });
-    commitLayout(next);
+    setDraftLayout(next);
     setDragKey(null);
     setDragPos(null);
     setPlaceholderIndex(-1);
@@ -437,6 +460,7 @@ export default function HomePage() {
 
   // 拖拽手柄：mousedown 拿起卡片（记录浮层几何 + 初始占位），preventDefault 抑制点击跳转
   const startDrag = (key: string) => (e: React.MouseEvent) => {
+    if (layoutSaving) return;
     e.preventDefault();
     e.stopPropagation();
     const card = (e.currentTarget as HTMLElement).closest<HTMLElement>('.cube-home-widget, .cube-home-kpi-card');
@@ -449,6 +473,39 @@ export default function HomePage() {
     const kind = dragItem?.kind;
     const orderAll = visibleItems.filter((it) => it.kind === kind);
     setPlaceholderIndex(orderAll.findIndex((it) => it.key === key));
+  };
+
+  // ── 布局草稿操作：拖动/隐藏/恢复只改草稿，保存成功才更新已保存快照 ──
+  const handleHide = (key: string) => {
+    if (layoutSaving) return;
+    setDraftLayout({ ...layout, [key]: { ...(layout[key] ?? {}), hide: true } });
+  };
+
+  const handleUnhide = (key: string) => {
+    if (layoutSaving) return;
+    setDraftLayout({ ...layout, [key]: { ...(layout[key] ?? {}), hide: false } });
+  };
+
+  const handleSaveLayout = async () => {
+    const ok = await saveLayoutDraft();
+    if (ok) message.success(t('保存成功'));
+    else message.error(t('保存失败'));
+  };
+
+  const handleResetLayout = async () => {
+    const ok = await resetLayoutDraft();
+    if (ok) message.success(t('布局已重置'));
+    else message.error(t('重置失败'));
+  };
+
+  const handleRetryLayout = async () => {
+    const action = layoutError?.action;
+    const ok = await retryLayoutDraft();
+    if (ok) {
+      message.success(action === 'reset' ? t('布局已重置') : t('保存成功'));
+    } else if (action) {
+      message.error(action === 'reset' ? t('重置失败') : t('保存失败'));
+    }
   };
 
   const userCard = wb?.user;
@@ -479,15 +536,52 @@ export default function HomePage() {
       : `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   };
 
-  /** 快捷入口部件正文：最近访问在前、系统最新菜单补足，紧凑链接（对齐 MVC QuickLink.cshtml quicklink-item） */
+  /**
+   * 快捷入口部件正文：真实链接（对齐 Vue router-link），先归一化历史 `~/`、`/~/` 前缀。
+   * 站内地址交给 SPA 路由（Ctrl/⌘/Shift/Alt 或中键点击保留浏览器新标签行为）；
+   * 站外 http(s) 地址新窗口 + noopener noreferrer；其它协议或非法地址不生成可点击链接。
+   */
   const renderQuickLinkBody = (data?: DashboardQuickLinkData): ReactNode => (
     <div className="cube-home-quick-grid">
-      {(data?.links ?? []).map((link) => (
-        <div key={link.url} className="cube-home-quick-link" title={link.url} onClick={() => link.url && navigate(link.url)}>
-          {resolveIcon(link.icon)}
-          <span className="cube-home-quick-name">{link.name}</span>
-        </div>
-      ))}
+      {(data?.links ?? []).map((link, index) => {
+        const target = resolveQuickLink(link.url);
+        const content = (
+          <>
+            {resolveIcon(link.icon)}
+            <span className="cube-home-quick-name">{link.name}</span>
+          </>
+        );
+        if (!target) {
+          return (
+            <span
+              key={`${link.url}-${index}`}
+              className="cube-home-quick-link is-disabled"
+              title={link.url}
+              aria-disabled="true"
+            >
+              {content}
+            </span>
+          );
+        }
+        return (
+          <a
+            key={`${link.url}-${index}`}
+            className="cube-home-quick-link"
+            href={target.href}
+            title={target.href}
+            {...(target.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+            onClick={(e) => {
+              if (target.external) return;
+              // 其余按键组合保留浏览器默认行为（新标签/新窗口打开归一化后的 href）
+              if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+              e.preventDefault();
+              navigate(target.href);
+            }}
+          >
+            {content}
+          </a>
+        );
+      })}
       {!data?.links?.length && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('暂无快捷入口')} />}
     </div>
   );
@@ -633,12 +727,45 @@ export default function HomePage() {
     switch (w.name) {
       case 'Monitor':
         return (
-          <>
-            <div ref={chartRef} className="cube-home-monitor-chart" />
-            {monitorPoints.length < 2 && (
-              <div style={{ textAlign: 'center', color: 'var(--cube-text-muted)', padding: '20px 0' }}>{t('等待监控数据…')}</div>
+          <div className="cube-home-monitor">
+            <div className="cube-home-monitor-meta">
+              <div className="cube-home-monitor-stats">
+                <span className="cube-home-monitor-stat">
+                  <i className="cube-home-monitor-dot cpu" aria-hidden="true" />
+                  CPU <b>{latestMonitor ? formatMonitorPercent(latestMonitor.cpu) : '—'}</b>
+                </span>
+                <span className="cube-home-monitor-stat">
+                  <i className="cube-home-monitor-dot mem" aria-hidden="true" />
+                  {t('内存')} <b>{latestMonitor ? formatMonitorPercent(latestMonitor.memory) : '—'}</b>
+                </span>
+                <span className="cube-home-monitor-memory">
+                  {HOME_TEXT.memoryUsageLabel} {formatMonitorMemory(latestMonitor?.memUsed, latestMonitor?.memTotal)}
+                </span>
+              </div>
+              <div className="cube-home-monitor-actions">
+                <span className="cube-home-monitor-auto">{HOME_TEXT.monitorAutoRefresh}</span>
+                <Button
+                  type="link"
+                  size="small"
+                  icon={<ReloadOutlined />}
+                  loading={monitorRefreshing}
+                  onClick={() => void refreshMonitor()}
+                >
+                  {HOME_TEXT.sampleMonitor}
+                </Button>
+              </div>
+            </div>
+            {monitorError && (
+              <div className="cube-home-monitor-error" role="status">
+                {monitorError}
+              </div>
             )}
-          </>
+            {monitorPoints.length > 0 ? (
+              <div ref={chartRef} className="cube-home-monitor-chart" role="img" aria-label={t('性能监控')} />
+            ) : (
+              <div className="cube-home-monitor-waiting">{t('等待监控数据…')}</div>
+            )}
+          </div>
         );
       case 'SysInfo':
         return renderSysInfoBody(data);
@@ -835,6 +962,7 @@ export default function HomePage() {
             icon={<ReloadOutlined />}
             title={t('刷新工作台数据')}
             aria-label={t('刷新工作台数据')}
+            loading={wbLoading}
             onClick={() => void reloadWb()}
           />
           {/* 已隐藏 N：仅当有隐藏卡片时显示，点击弹出恢复面板（对齐 MVC btn-widget-hidden + wb-hidden-pop） */}
@@ -874,7 +1002,13 @@ export default function HomePage() {
                     ))}
                   </ul>
                   <div className="cube-hidden-pop-foot">
-                    <a role="button" onClick={handleResetLayout}>
+                    <a
+                      role="button"
+                      aria-disabled={layoutSaving || undefined}
+                      onClick={() => {
+                        if (!layoutSaving) void handleResetLayout();
+                      }}
+                    >
                       <UndoOutlined /> {t('恢复默认布局')}
                     </a>
                   </div>
@@ -892,8 +1026,101 @@ export default function HomePage() {
         </div>
       </div>
 
-      {/* 12 列部件栅格：KPI 卡直接排布（span 2）+ 内容部件（span=cols），MVC 式实时占位拖动排序 / 隐藏 */}
-      <div className="cube-home-grid">{renderGrid()}</div>
+      {/* 布局草稿工具条：恢复默认始终可用（不依赖隐藏列表）；拖动/隐藏/恢复只改草稿，保存或取消由用户决定 */}
+      <div className="cube-home-toolbar">
+        <div className="cube-home-toolbar-status">
+          {layoutDirty && (
+            <Tag color="orange" className="cube-home-dirty-tag">
+              {HOME_TEXT.layoutDirty}
+            </Tag>
+          )}
+        </div>
+        <div className="cube-home-layout-actions">
+          <Button
+            icon={<UndoOutlined />}
+            loading={layoutPendingAction === 'reset'}
+            disabled={layoutSaving}
+            onClick={() => void handleResetLayout()}
+          >
+            {HOME_TEXT.resetLayout}
+          </Button>
+          <Button icon={<CloseOutlined />} disabled={!layoutDirty || layoutSaving} onClick={cancelLayoutDraft}>
+            {HOME_TEXT.cancelLayout}
+          </Button>
+          <Button
+            type="primary"
+            icon={<SaveOutlined />}
+            loading={layoutPendingAction === 'save'}
+            disabled={!layoutDirty || layoutSaving}
+            onClick={() => void handleSaveLayout()}
+          >
+            {HOME_TEXT.saveLayout}
+          </Button>
+        </div>
+      </div>
+
+      {/* 保存/恢复默认失败的可见提示：保留草稿，可直接重试，也可取消修改回滚到已保存快照 */}
+      {layoutError && (
+        <Alert
+          type="error"
+          showIcon
+          message={layoutError.action === 'reset' ? t('重置失败') : t('保存失败')}
+          description={layoutError.message}
+          action={
+            <Button size="small" loading={layoutSaving} onClick={() => void handleRetryLayout()}>
+              {t('重试')}
+            </Button>
+          }
+        />
+      )}
+
+      {!wb && wbLoading && (
+        <div className="cube-home-skeleton" role="status" aria-busy="true" aria-label={HOME_TEXT.loading}>
+          {Array.from({ length: 6 }).map((_, i) => (
+            <Card key={i} className="cube-home-skeleton-card" size="small">
+              <Skeleton active title paragraph={{ rows: 2 }} />
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {!wb && !wbLoading && wbError && (
+        <div className="cube-home-error" role="alert">
+          <Alert
+            type="error"
+            showIcon
+            message={HOME_TEXT.loadFailed}
+            description={wbError}
+            action={
+              <Button type="primary" icon={<ReloadOutlined />} loading={wbLoading} onClick={() => void reloadWb()}>
+                {t('重试')}
+              </Button>
+            }
+          />
+        </div>
+      )}
+
+      {wb && wbError && (
+        <Alert
+          className="cube-home-stale-warning"
+          type="warning"
+          showIcon
+          message={HOME_TEXT.refreshFailed}
+          description={wbError}
+          action={
+            <Button size="small" icon={<ReloadOutlined />} loading={wbLoading} onClick={() => void reloadWb()}>
+              {t('重试')}
+            </Button>
+          }
+        />
+      )}
+
+      {/* 12 列部件栅格：KPI 卡直接排布（span 2）+ 内容部件（span=cols），实时占位拖动排序 / 隐藏均为草稿操作 */}
+      {wb && (
+        <div className="cube-home-grid" aria-busy={wbLoading || undefined}>
+          {renderGrid()}
+        </div>
+      )}
 
       {/* 拖拽浮层：拿起跟随鼠标（pointer-events none 不拦截交互），目标位置已由占位框腾出 */}
       {dragKey && dragPos && dragItem && (

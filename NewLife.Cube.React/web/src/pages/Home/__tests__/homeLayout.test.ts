@@ -166,6 +166,45 @@ describe('工作台布局排序与隐藏', () => {
     expect(sortHomeItems(items, {}).map((it) => it.key)).toEqual(['onlineCount', 'sysInfo']);
   });
 
+  it('sortHomeItems：无用户排序时内置部件按设计默认节奏（Monitor/SysInfo/LoginLog/Profile/QuickLink），未知部件保持后端顺序排后', () => {
+    const items = buildHomeItems(
+      [{ name: 'UserCount', label: '用户总数', value: '1' }],
+      [
+        widget('Profile', 4),
+        widget('QuickLink', 4),
+        widget('BizBeta', 4),
+        widget('Monitor', 8),
+        widget('SysInfo', 4),
+        widget('BizAlpha', 4),
+        widget('LoginLog', 6),
+      ],
+    );
+    expect(sortHomeItems(items, {}).map((it) => it.key)).toEqual([
+      'userCount',
+      'monitor',
+      'sysInfo',
+      'loginLog',
+      'profile',
+      'quickLink',
+      'bizBeta',
+      'bizAlpha',
+    ]);
+  });
+
+  it('sortHomeItems：用户已有排序时不被默认节奏覆盖', () => {
+    const items = buildHomeItems(
+      [],
+      [widget('Monitor', 8), widget('SysInfo', 4), widget('QuickLink', 4), widget('Profile', 4)],
+    );
+    const layout: Record<string, LayoutItem> = {
+      quickLink: { sort: 0 },
+      sysInfo: { sort: 1 },
+      monitor: { sort: 2 },
+      profile: { sort: 3 },
+    };
+    expect(sortHomeItems(items, layout).map((it) => it.key)).toEqual(['quickLink', 'sysInfo', 'monitor', 'profile']);
+  });
+
   it('filterHiddenItems：提取已隐藏项（KPI + 部件混合）', () => {
     const items = buildHomeItems(
       [{ name: 'UserCount', label: '用户总数', value: '1' }],

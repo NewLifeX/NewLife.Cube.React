@@ -244,6 +244,43 @@
   gap: 20px;
 }
 
+/* 布局草稿工具条：状态标签在左，恢复默认 / 取消修改 / 保存布局在右 */
+.cube-home-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.cube-home-toolbar-status {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+}
+
+.cube-home-dirty-tag {
+  margin-inline-end: 0;
+}
+
+.cube-home-layout-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* 首次加载骨架：与工作台 12 列栅格同宽，避免加载完成时布局跳动 */
+.cube-home-skeleton {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.cube-home-skeleton-card {
+  grid-column: span 4;
+}
+
 .cube-home-col-8 { grid-column: span 8; }
 .cube-home-col-7 { grid-column: span 7; }
 .cube-home-col-6 { grid-column: span 6; }
@@ -440,12 +477,27 @@
   transition: all 0.2s ease;
   font-size: 13px;
   min-width: 0;
+  text-decoration: none;
 }
 
 .cube-home-quick-link:hover {
   border-color: var(--cube-primary);
   background: var(--cube-primary-soft);
   color: var(--cube-primary);
+}
+
+.cube-home-quick-link:focus-visible {
+  outline: 2px solid var(--cube-primary);
+  outline-offset: 2px;
+}
+
+.cube-home-quick-link.is-disabled,
+.cube-home-quick-link.is-disabled:hover {
+  opacity: 0.55;
+  cursor: not-allowed;
+  border-color: var(--cube-border-soft);
+  background: var(--cube-surface-muted);
+  color: inherit;
 }
 
 .cube-home-quick-link .anticon {
@@ -464,7 +516,82 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.cube-home-monitor-stats {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  color: var(--cube-text-secondary);
+  font-size: 13px;
+  min-width: 0;
+}
+
+.cube-home-monitor-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.cube-home-monitor-stat b {
+  color: var(--cube-text);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cube-home-monitor-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.cube-home-monitor-dot.cpu {
+  background: var(--cube-primary);
+}
+
+.cube-home-monitor-dot.mem {
+  background: var(--cube-success);
+}
+
+.cube-home-monitor-memory {
+  color: var(--cube-text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.cube-home-monitor-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cube-home-monitor-auto {
+  color: var(--cube-text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.cube-home-monitor-error {
+  color: var(--cube-danger, #ef4444);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.cube-home-monitor-waiting {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 160px;
+  color: var(--cube-text-muted);
 }
 
 .cube-home-monitor-chart {
@@ -713,6 +840,10 @@
     grid-column: span 4;
   }
 
+  .cube-home-skeleton-card {
+    grid-column: span 6;
+  }
+
   /* 内容部件窄屏全宽（覆盖内联 gridColumn） */
   .cube-home-widget {
     grid-column: span 12 !important;
@@ -739,6 +870,10 @@
 
   .cube-home-banner-sub {
     white-space: normal;
+  }
+
+  .cube-home-skeleton-card {
+    grid-column: span 12;
   }
 
   .cube-home-kpi-card {
