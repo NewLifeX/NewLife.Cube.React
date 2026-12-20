@@ -94,11 +94,13 @@ pnpm test:e2e
 
 **多租户用例（独立宿主）**：租户切换用例需要 `EnableTenant=true`，而开启后匿名注册必须携带租户信息，会影响普通注册流程，因此由 `e2e/tenant-host.ps1` 复制一份**可丢弃**的宿主与数据库副本（`Bin/Tenant/`）在 5051 启动，只跑 `tenant.spec.ts`。主宿主保持多租户关闭，其余 spec 不受影响。
 
-**隔离 mock 用例**：`profile-tenants.mock.spec.ts`、`special-pages.mock.spec.ts`、`tenant-members.mock.spec.ts` 使用各自硬编码的 Vite 预览地址（4173/5183）与 `page.route` 全量 mock，不在默认 `playwright.config.ts` 的 chromium project 中运行。需要时按脚本头注释分别执行 `pnpm exec playwright test --config playwright.tenants.config.ts` 或 `playwright.tenant-members.config.ts`（先构建到对应 `../../.tmp/...-web-dist`）。默认 `pnpm test:e2e` 跑真实宿主 + 多租户宿主（`tenant.spec.ts`、`user-nav-tenant.spec.ts`）以及 session/journey 用例。
+**隔离 mock 用例**：`profile-tenants.mock.spec.ts`、`special-pages.mock.spec.ts`、`tenant-members.mock.spec.ts` 使用各自硬编码的 Vite 预览地址（4173/5183）与 `page.route` 全量 mock，不在默认 `playwright.config.ts` 的 chromium project 中运行。需要时按脚本头注释分别执行 `pnpm exec playwright test --config playwright.tenants.config.ts` 或 `playwright.tenant-members.config.ts`（先构建到对应 `../../.tmp/...-web-dist`）。默认 `pnpm test:e2e` 跑真实宿主 + 多租户宿主（`tenant.spec.ts`、`user-nav-tenant.spec.ts`）以及 session/login/journey 用例。5183 被其它预览占用时，可设 `$env:E2E_MOCK_PORT=5184` 为 `playwright.tenant-members.config.ts` 及两条 mock spec 统一换端口。
 
 **不再有环境跳过**：AI 助手按 `Site.features.ai.enabled`（演示库 `AISwitch=true`）确定性执行；原 ViewTrace 用例已删除——API 版没有 `ViewTraceController`，《皮肤功能清单》§5.5 明确视图解析诊断属 Razor 专属、SPA 不实现。
 
 **并发说明（已自动串行）**：`config` / `react-setting` / `user-area`（账号级 `ReactSetting`）与 `home` / `widget`（账号级工作台布局 `Parameter`）这五条 spec 会读写同一份账号状态，并行 worker 会互相覆盖。它们已从 `e2e/utils/accountLock.ts` 导入 `test`，**用例级跨 worker 文件锁自动串行**，无需再手动 `--workers=1`；其余 spec 仍按 `workers: 4` 并行。
+
+**重登用例隔离**：`login.spec.ts` 在 `session` 套件之后的独立 `login` project 用空 `storageState` 运行；`logout` / `close-account` / `role-permission-api` 同属 `session` 项目并从 `utils/accountLock` 取锁串行，`close-account` 用例自行登录，不再依赖共享 admin 令牌。`journey` 依赖 `login` 最后执行。
 
 **多套 E2E 并行**：同一账号不能并发登录（单会话策略会互相吊销令牌）。并行跑多套链路时，用 `$env:E2E_AUTH_FILE` 指定各自的会话缓存文件（如 `.auth/mine.json`），并给每套配置独立管理员账号，避免共享 `.auth/admin.json` 与令牌互踢。
 
