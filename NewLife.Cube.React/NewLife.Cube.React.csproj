@@ -103,13 +103,13 @@
     -->
     <ProjectReference Include="..\..\NewLife.Cube\NewLife.Cube\NewLife.Cube.csproj"
                       Condition="Exists('..\..\NewLife.Cube\NewLife.Cube\NewLife.Cube.csproj')" />
-    <PackageReference Include="NewLife.Cube" Version="6.17.2026.1219-beta1647"
+    <PackageReference Include="NewLife.Cube" Version="6.17.2026.1220-beta1609"
                       Condition="!Exists('..\..\NewLife.Cube\NewLife.Cube\NewLife.Cube.csproj')" />
     <!-- 直接引用 Core：导入 build/NewLife.Core.props，使本包 Locales/*.yml 自动编译进词表 -->
     <!-- 版本须与所引 NewLife.Cube 源码一致，否则项目引用下会出现包降级（NU1605） -->
     <PackageReference Include="NewLife.Core" Version="12.1.2026.1209-beta0232" />
     <!-- Cube 6.17 起实体统一 Id 命名（Roles/Menus/Users 等），依赖 XCode 12.4+ 的 I*Id 契约；三者须同批升级 -->
-    <PackageReference Include="NewLife.XCode" Version="12.4.2026.1219-beta0356" />
+    <PackageReference Include="NewLife.XCode" Version="12.4.2026.1220-beta1614" />
   </ItemGroup>
 
 </Project>
