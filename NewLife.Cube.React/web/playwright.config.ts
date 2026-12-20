@@ -19,6 +19,8 @@ const authFile = process.env.E2E_AUTH_FILE || '.auth/admin.json';
 const tenantAuthFile = process.env.E2E_TENANT_AUTH_FILE || '.auth/tenant.json';
 /** 会重新登录/登出、从而吊销共享令牌的用例（放到最后执行） */
 const SESSION_SPECS = /(logout|close-account|role-permission-api)\.spec\.ts/;
+/** 登录页含真实 admin 重登用例（含保存密码/SSO 回调）：必须排在会话套件之后，避免吊销 chromium 的共享令牌 */
+const LOGIN_SPEC = /login\.spec\.ts/;
 /** 多租户专用用例（含多租户宿主上的用户导航验证） */
 const TENANT_SPECS = /(tenant|user-nav-tenant)\.spec\.ts/;
 /** 独立 Vite 预览的 mock 用例：各有固定 ORIGIN 与专用 config，不在默认后端宿主上跑 */
@@ -72,7 +74,7 @@ export default defineConfig({
       dependencies: ['setup'],
       // 多租户用例走独立宿主；重新登录/登出的用例放到最后的 session project；
       // 全链路冒烟含真实登录与退出，放到 session 之后的 journey project
-      testIgnore: [SESSION_SPECS, TENANT_SPECS, JOURNEY_SPEC, MOCK_SPECS],
+      testIgnore: [SESSION_SPECS, LOGIN_SPEC, TENANT_SPECS, JOURNEY_SPEC, MOCK_SPECS],
     },
     {
       name: 'tenant-setup',
@@ -93,12 +95,19 @@ export default defineConfig({
       testMatch: SESSION_SPECS,
     },
     {
+      // 登录页（真实重登）放在所有共享会话用例之后；使用干净上下文，不影响前面套件
+      name: 'login',
+      use: { ...devices['Desktop Chrome'], storageState: { cookies: [], origins: [] } },
+      dependencies: ['session'],
+      testMatch: LOGIN_SPEC,
+    },
+    {
       // 全链路手工冒烟：真实登录 admin/admin，走完产品主路径后退出登录。
       // 不继承 storageState，避免复用会话导致「登录」步骤失真；排在 session 之后执行，
       // 因此退出登录吊销的只是本用例自己的令牌，不影响其它用例。
       name: 'journey',
       use: { ...devices['Desktop Chrome'] },
-      dependencies: ['session'],
+      dependencies: ['login'],
       testMatch: JOURNEY_SPEC,
     },
   ],

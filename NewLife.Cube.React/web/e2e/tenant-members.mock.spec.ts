@@ -11,7 +11,7 @@
  */
 import { expect, test, type Page, type Route } from '@playwright/test';
 
-const ORIGIN = 'http://localhost:5183';
+const ORIGIN = `http://localhost:${process.env.E2E_MOCK_PORT || '5183'}`;
 
 interface MockState {
   tenantListRequests: string[];

@@ -6,7 +6,8 @@
  *
  * 测试角色 e2e-api-{ts}-role 用完即删，数据隔离。
  */
-import { expect, test, type APIRequestContext } from '@playwright/test';
+import type { APIRequestContext } from '@playwright/test';
+import { expect, test } from './utils/accountLock';
 import { ALT_PASS, ALT_USER } from './utils/env';
 
 const PREFIX = `e2e-api-${Date.now()}`;
@@ -39,6 +40,33 @@ function findNode(nodes: PermissionNode[] | undefined, id: number): PermissionNo
   return null;
 }
 
+/** 按显示名/名称查找节点：菜单编号随数据库环境变化，测试不硬编码 */
+function findNamed(nodes: Array<Record<string, unknown>> | undefined, name: string): PermissionNode | null {
+  if (!nodes) return null;
+  for (const raw of nodes) {
+    if (raw.name === name || raw.displayName === name) return raw as unknown as PermissionNode;
+    const hit = findNamed(raw.children as Array<Record<string, unknown>> | undefined, name);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+/** 读取权限树并按名称取三个稳定菜单节点 */
+async function resolvePermissionNodes(request: APIRequestContext, headers: Record<string, string>, roleId: number) {
+  const tree = await request.get('/api/Admin/Role/PermissionTree', { headers, params: { roleId } });
+  expect(tree.ok()).toBeTruthy();
+  const body = await tree.json();
+  expect(body.code).toBe(0);
+  const nodes = body.data.tree as Array<Record<string, unknown>>;
+  const admin = findNamed(nodes, '系统管理');
+  const home = findNamed(nodes, '首页');
+  const user = findNamed(nodes, '用户');
+  expect(admin, '系统管理不在权限树').not.toBeNull();
+  expect(home, '首页不在权限树').not.toBeNull();
+  expect(user, '用户不在权限树').not.toBeNull();
+  return { tree: nodes as PermissionNode[], adminId: admin!.id, homeId: home!.id, userId: user!.id };
+}
+
 test.describe('角色权限 API 集成（/Admin/Role）', () => {
   test('SavePermission 写入数据库后 PermissionTree 重新读取 granted 一致', async ({ request }) => {
     const headers = await loginHeaders(request);
@@ -53,9 +81,10 @@ test.describe('角色权限 API 集成（/Admin/Role）', () => {
     expect(roleId, '创建角色未返回 id').toBeTruthy();
 
     try {
+      const { adminId, homeId, userId } = await resolvePermissionNodes(request, headers, roleId);
       // 2. 保存权限串：系统管理(25)=全部(-1)、首页(32)=查看+释放内存(17)、用户(47)=查看(1)
       // 模拟前端「全部」级联（-1）与额外权限位场景
-      const perm = '25#-1,32#17,47#1';
+      const perm = `${adminId}#-1,${homeId}#17,${userId}#1`;
       const save = await request.post('/api/Admin/Role/SavePermission', { headers, data: { roleId, permission: perm } });
       expect(save.ok(), `保存权限失败: ${await save.text()}`).toBeTruthy();
       const saveBody = await save.json();
@@ -67,9 +96,9 @@ test.describe('角色权限 API 集成（/Admin/Role）', () => {
       const treeBody = await tree.json();
       expect(treeBody.code).toBe(0);
 
-      const n25 = findNode(treeBody.data.tree, 25);
-      const n32 = findNode(treeBody.data.tree, 32);
-      const n47 = findNode(treeBody.data.tree, 47);
+      const n25 = findNode(treeBody.data.tree, adminId);
+      const n32 = findNode(treeBody.data.tree, homeId);
+      const n47 = findNode(treeBody.data.tree, userId);
       expect(n25, '系统管理(25) 不在权限树').not.toBeNull();
       expect(n32, '首页(32) 不在权限树').not.toBeNull();
       expect(n47, '用户(47) 不在权限树').not.toBeNull();
@@ -95,8 +124,12 @@ test.describe('角色权限 API 集成（/Admin/Role）', () => {
     const roleId = createBody.data?.id ?? createBody.data?.Id;
 
     try {
+      const { adminId, homeId } = await resolvePermissionNodes(request, headers, roleId);
       // 先授予，再清空
-      await request.post('/api/Admin/Role/SavePermission', { headers, data: { roleId, permission: '25#-1,32#17' } });
+      await request.post('/api/Admin/Role/SavePermission', {
+        headers,
+        data: { roleId, permission: `${adminId}#-1,${homeId}#17` },
+      });
       const clear = await request.post('/api/Admin/Role/SavePermission', { headers, data: { roleId, permission: '' } });
       expect(clear.ok()).toBeTruthy();
       const clearBody = await clear.json();
@@ -105,8 +138,8 @@ test.describe('角色权限 API 集成（/Admin/Role）', () => {
       const tree = await request.get('/api/Admin/Role/PermissionTree', { headers, params: { roleId } });
       const treeBody = await tree.json();
       expect(treeBody.code).toBe(0);
-      const n25 = findNode(treeBody.data.tree, 25);
-      const n32 = findNode(treeBody.data.tree, 32);
+      const n25 = findNode(treeBody.data.tree, adminId);
+      const n32 = findNode(treeBody.data.tree, homeId);
       expect(n25!.granted).toBe(0);
       expect(n32!.granted).toBe(0);
     } finally {

@@ -8,10 +8,19 @@
  * 注销为不可逆操作，破坏性用例使用一次性注册用户 + 独立匿名上下文，避免影响 admin 共享会话。
  * 前置：被测站点包含 POST /Auth/CloseAccount 端点（NewLife.Cube API 版）。
  */
-import { expect, test } from '@playwright/test';
+import { ALT_PASS, ALT_USER } from './utils/env';
+import { expect, test } from './utils/accountLock';
 
 test.describe('注销账号：安全中心入口（页面加载）', () => {
+  // 会话套件会重登/登出而吊销 admin 共享令牌：本用例自行登录，不依赖其它用例留下的会话
+  test.use({ storageState: { cookies: [], origins: [] } });
+
   test('注销卡与警示文案可见', async ({ page }) => {
+    await page.goto('/login');
+    await page.getByPlaceholder('用户名 / 邮箱 / 手机号').fill(ALT_USER);
+    await page.getByPlaceholder('请输入密码').fill(ALT_PASS);
+    await page.getByRole('button', { name: '登 录' }).click();
+    await page.waitForURL('**/');
     await page.goto('/profile/security');
     await expect(page.getByText('注销后账号将被禁用', { exact: false })).toBeVisible({ timeout: 10000 });
     await expect(page.getByRole('button', { name: '注销账号' })).toBeVisible();

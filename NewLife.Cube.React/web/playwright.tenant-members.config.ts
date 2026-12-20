@@ -1,5 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
+/** 隔离预览端口：平行运行多仓 E2E 时可用 E2E_MOCK_PORT 临时避开占用 */
+const mockPort = process.env.E2E_MOCK_PORT || '5183';
+
 /**
  * 租户列表成员入口隔离浏览器测试配置
  *
@@ -17,13 +20,13 @@ export default defineConfig({
   fullyParallel: false,
   reporter: [['list']],
   webServer: {
-    command: 'pnpm exec vite preview --host 127.0.0.1 --port 5183 --strictPort --outDir ../../.tmp/tenant-members-web-dist',
-    url: 'http://localhost:5183',
+    command: `pnpm exec vite preview --host 127.0.0.1 --port ${mockPort} --strictPort --outDir ../../.tmp/tenant-members-web-dist`,
+    url: `http://localhost:${mockPort}`,
     reuseExistingServer: false,
     timeout: 120_000,
   },
   use: {
-    baseURL: 'http://localhost:5183',
+    baseURL: `http://localhost:${mockPort}`,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     locale: 'zh-CN',

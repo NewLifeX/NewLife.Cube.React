@@ -24,11 +24,11 @@ export const ALT_USER = process.env.E2E_ALT_USER || ADMIN_USER;
 /** 副账号口令 */
 export const ALT_PASS = process.env.E2E_ALT_PASS || ADMIN_PASS;
 
-// 副账号默认回退主账号：playwright.config.ts 已把「重新登录/登出」的 spec 放到最后的 session project，
+// 副账号默认回退主账号：playwright.config.ts 已把「重新登录/登出」的 spec 放到最后的 session/login project，
 // 因此默认单机回归可稳定通过；如需与其它套件并行共用同一宿主，请配置独立副账号。
 if (ALT_USER === ADMIN_USER) {
   console.info(
-    '[e2e] 副账号回退主账号（E2E_ALT_USER 未配置）：重新登录的用例已隔离到 session project 最后执行；' +
+    '[e2e] 副账号回退主账号（E2E_ALT_USER 未配置）：重新登录的用例已隔离到 session/login project 最后执行；' +
       '若要与其它套件并行共用同一宿主，请配置 E2E_ALT_USER/E2E_ALT_PASS（见 web/README.md 测试说明）。',
   );
 }
