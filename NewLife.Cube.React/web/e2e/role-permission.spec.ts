@@ -1,212 +1,183 @@
 /**
- * 角色权限配置 E2E（操作列「权限」弹窗，对齐 MVC 角色授权）
+ * 角色权限工作区 E2E（/Admin/Role 静态路由接管后的新界面）
  *
  * 验证：
- * - 操作列权限按钮位置（编辑左侧）
- * - 弹窗默认仅显示一级菜单（折叠），展开后子菜单可见
- * - 单列动态「操作权限」：叶子行渲染全部权限位（含额外位，如 首页=查看+释放内存、数据库=查看+添加）
- * - 一级菜单 只读/全部/无权限 级联到当前+所有子孙，保存后重开保持（后端落库）
+ * - 左侧角色列表/搜索/新建，右侧权限矩阵（列头为所有菜单 flags 并集，缺位显示 –）
+ * - 整树与父级快捷授权（全部/只读/清空）、全部展开/收起
+ * - 保存后刷新页面、重新选择角色仍保持（后端落库）
+ * - 不再出现普通列表操作列「权限」弹窗按钮（旧弹窗仍保留给兼容入口，由单测覆盖）
  *
- * 测试角色 e2e-{ts}-perm 用完即删，保证数据隔离。
+ * 测试角色 e2e-{ts}-perm* 用完即删，保证数据隔离。
  */
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 const PREFIX = `e2e-${Date.now()}`;
-const ROW = '.ant-table-tbody tr.ant-table-row';
-const MODAL = '.ant-modal';
+const ROLE_ITEM = '[data-testid^="role-item-"]';
+const MATRIX = '[data-testid="role-permission-matrix"]';
+const FORM_SURFACE = '.ant-modal:visible, .ant-drawer:visible';
 const TABLE_TIMEOUT = 15000;
 
-// ── 通用辅助 ─────────────────────────────────────────
-
-/** 新增测试角色（页头新增 → 填名称 → 保存；工具栏不再重复主按钮） */
+/** 新增测试角色：左侧新建 → 填名称 → 保存并等待列表出现 */
 async function createRole(page: Page, name: string) {
   await page.goto('/Admin/Role');
-  await page.waitForSelector(ROW, { timeout: TABLE_TIMEOUT });
-  await page.locator('.cube-page-head').getByRole('button', { name: /新\s*增/ }).click();
-  await expect(page.locator(MODAL)).toBeVisible({ timeout: 8000 });
-  await page.locator(`${MODAL} input`).first().fill(name);
-  await page.getByRole('button', { name: /保\s*存/ }).click();
+  await page.waitForSelector(ROLE_ITEM, { timeout: TABLE_TIMEOUT });
+  await page.getByTestId('role-create').click();
+  const form = page.locator(FORM_SURFACE).first();
+  await expect(form).toBeVisible({ timeout: 8000 });
+  await form.locator('input').first().fill(name);
+  await form.getByRole('button', { name: /保\s*存/ }).click();
   await expect(page.locator('.ant-message')).toBeVisible({ timeout: 8000 });
-  await page.waitForTimeout(1200);
+  const created = page.locator(ROLE_ITEM, { hasText: name }).first();
+  await expect(created).toBeVisible({ timeout: TABLE_TIMEOUT });
+  await page.waitForTimeout(600);
 }
 
-/** 打开指定角色的权限弹窗，返回弹窗容器 */
-async function openPermDialog(page: Page, name: string): Promise<Locator> {
-  const row = page.locator(ROW, { hasText: name }).first();
-  await expect(row).toBeVisible({ timeout: TABLE_TIMEOUT });
-  await row.locator('.cube-op-btn-op-perm').click();
-  const modal = page.locator(MODAL);
-  await expect(modal).toBeVisible({ timeout: 8000 });
-  return modal;
+/** 选择指定角色并等待该角色的权限矩阵加载完成 */
+async function selectRole(page: Page, name: string) {
+  const item = page.locator(ROLE_ITEM, { hasText: name }).first();
+  await expect(item).toBeVisible({ timeout: TABLE_TIMEOUT });
+  await item.click();
+  await expect(page.getByTestId('role-panel-title')).toContainText(name);
+  await expect(page.locator(MATRIX)).toBeVisible({ timeout: TABLE_TIMEOUT });
+  // 权限树加载中会先显示 loading；等核心菜单行出现
+  await expect(matrixRow(page, '系统管理')).toBeVisible({ timeout: TABLE_TIMEOUT });
+  // 新选中的角色会从折叠状态恢复，展开整棵树后再断言子菜单行的权限（展开操作幂等）
+  await page.getByTestId('role-expand-all').click();
+  await page.waitForTimeout(300);
 }
 
-/** 删除测试角色（Popconfirm 确认），不存在则跳过 */
-async function deleteRole(page: Page, name: string) {
-  const row = page.locator(ROW, { hasText: name }).first();
-  if ((await row.count()) === 0) return;
-  await row.locator('.cube-op-btn-op-delete').click();
-  await page.waitForSelector('.ant-popconfirm:not([style*="display: none"])', { timeout: 8000 });
-  await page.locator('.ant-popconfirm button').filter({ hasText: /删\s*除/ }).first().click();
-  await page.waitForTimeout(1200);
-  await expect(page.locator(ROW, { hasText: name })).toHaveCount(0);
-}
+/** 矩阵中按菜单显示名定位行（先序铺平后的 tr） */
+const matrixRow = (page: Page, displayName: string) => page.locator(`${MATRIX} tbody tr`, { hasText: displayName }).first();
 
-/** 按菜单显示名定位权限弹窗内的树形行（displayName 唯一：首页/数据库/系统管理/应用日志） */
-const rowByMenu = (modal: Locator, displayName: string) => modal.locator('tbody tr', { hasText: displayName });
+/** 某菜单行的权限位复选框（行按显示名前缀匹配，复选框按 aria-label 的权限位结尾匹配，兼容“数据库 / 数据库管理”） */
+const flagBox = (page: Page, displayName: string, flagName: string) =>
+  matrixRow(page, displayName).getByRole('checkbox', { name: new RegExp(`·\\s*${flagName}$`) });
 
-/** 点击树形行展开箭头 */
-async function expandRow(modal: Locator, displayName: string) {
-  await rowByMenu(modal, displayName).locator('.ant-table-row-expand-icon').click();
-}
+/** 某菜单行的整组快捷按钮（父级行才有） */
+const branchQuick = (page: Page, displayName: string, label: '全部权限' | '只读权限' | '清空权限') =>
+  matrixRow(page, displayName).getByRole('button', { name: label });
 
-/** 点击某菜单行的快捷授权（只读/全部/无权限） */
-async function quickAction(modal: Locator, displayName: string, action: '只读' | '全部' | '无权限') {
-  await rowByMenu(modal, displayName).locator('td').nth(1).getByText(action, { exact: true }).click();
-}
-
-/** 某菜单行的指定权限位复选框（按 label 定位） */
-const checkbox = (modal: Locator, displayName: string, label: string) =>
-  rowByMenu(modal, displayName).locator('.ant-checkbox-wrapper', { hasText: label }).locator('input[type=checkbox]');
-
-/** 保存并等待成功提示 */
-async function savePerm(page: Page, modal: Locator) {
-  await modal.locator('button', { hasText: /保\s*存/ }).first().click();
+/** 保存并等待成功提示，再等状态变为「已保存」 */
+async function savePermission(page: Page) {
+  await page.getByTestId('role-save-permission').click();
   await expect(page.locator('.ant-message').getByText('权限保存成功')).toBeVisible({ timeout: 8000 });
+  await expect(page.getByTestId('role-permission-status')).toHaveText('已保存', { timeout: 8000 });
+  await page.waitForTimeout(500);
 }
 
-test.describe('角色权限（/Admin/Role）', () => {
-  test('操作列含「权限」按钮且位于编辑左侧', async ({ page }) => {
+/** 删除测试角色（选择了才出现删除按钮；Popconfirm 确认） */
+async function deleteRole(page: Page, name: string) {
+  const item = page.locator(ROLE_ITEM, { hasText: name }).first();
+  if ((await item.count()) === 0) return;
+  await item.click();
+  await page.getByTestId('role-delete').click();
+  const confirm = page.locator('.ant-popconfirm:visible').first();
+  await expect(confirm).toBeVisible({ timeout: 8000 });
+  await confirm.getByRole('button', { name: /删\s*除/ }).click();
+  await expect(page.locator(ROLE_ITEM, { hasText: name })).toHaveCount(0, { timeout: 10000 });
+}
+
+test.describe('角色权限工作区（/Admin/Role）', () => {
+  test('左右分栏：左侧角色列表/搜索/新建，右侧矩阵按 flags 并集渲染列头，缺位为 –', async ({ page }) => {
     await page.goto('/Admin/Role');
-    await page.waitForSelector(ROW, { timeout: TABLE_TIMEOUT });
+    await page.waitForSelector(ROLE_ITEM, { timeout: TABLE_TIMEOUT });
+    await expect(page.getByTestId('role-search-input')).toBeVisible();
+    await expect(page.getByTestId('role-create')).toBeVisible();
+    await expect(page.getByTestId('role-grant-read')).toBeVisible();
 
-    const row = page.locator(ROW).first();
-    const opBtns = row.locator('td:last-child button');
-    await expect(opBtns.first()).toHaveText('权限');
-    await expect(opBtns.nth(1)).toHaveText('编辑');
-    await expect(opBtns.nth(2)).toHaveText('删除');
-  });
-
-  test('权限弹窗：默认仅显示一级菜单，叶子行动态渲染全部权限位（含额外位）', async ({ page }) => {
-    const errors: string[] = [];
-    page.on('console', (m) => {
-      if (m.type() === 'error') errors.push(m.text());
-    });
-    page.on('pageerror', (e) => errors.push(e.message));
-
-    const name = `${PREFIX}-perm1`;
+    const name = `${PREFIX}-matrix`;
     await createRole(page, name);
-    const modal = await openPermDialog(page, name);
+    await selectRole(page, name);
 
-    // 表头：菜单 + 操作权限（单列动态，无 4 列权限列头）
-    const headers = await modal.locator('th').allInnerTexts();
-    expect(headers.join(',')).toContain('菜单');
-    expect(headers.join(',')).toContain('操作权限');
-    expect(headers.join(',').replace(/\s/g, '')).not.toContain('查看');
-    expect(headers.join(',').replace(/\s/g, '')).not.toContain('删除');
+    const headers = (await page.locator(`${MATRIX} thead th`).allInnerTexts()).map((text) => text.trim());
+    expect(headers[0]).toBe('功能模块');
+    // 列是所有节点 flags 的并集：标准四权限位一定存在，且不再是旧弹窗的单列「操作权限」
+    expect(headers).toEqual(expect.arrayContaining(['查看', '添加', '修改', '删除']));
+    expect(headers).toContain('整组授权');
 
-    // 默认折叠：一级菜单可见，深层子菜单（应用日志）不可见
-    await expect(rowByMenu(modal, '系统管理')).toBeVisible();
-    await expect(rowByMenu(modal, '应用日志')).toHaveCount(0);
+    // 新角色未授权：首页 查看/释放内存 均未勾选；释放内存列（额外位 16）来自权限树并集
+    await expect(flagBox(page, '首页', '查看')).not.toBeChecked();
+    await expect(flagBox(page, '首页', '释放内存')).not.toBeChecked();
+    await expect(page.getByTestId('role-permission-summary')).toContainText('已选功能权限 0 /');
 
-    // 展开系统管理：子菜单出现
-    await expandRow(modal, '系统管理');
-    await expect(rowByMenu(modal, '首页')).toBeVisible();
+    // 全部收起后首页行隐藏，再全部展开恢复
+    await page.getByTestId('role-collapse-all').click();
+    await expect(matrixRow(page, '首页')).toHaveCount(0);
+    await page.getByTestId('role-expand-all').click();
+    await expect(matrixRow(page, '首页')).toBeVisible();
 
-    // 动态权限列：首页 flags=1+16（查看+释放内存），数据库 flags=1+2（查看+添加）
-    await expect(checkbox(modal, '首页', '查看')).toBeVisible();
-    await expect(checkbox(modal, '首页', '释放内存')).toBeVisible();
-    await expect(checkbox(modal, '数据库', '查看')).toBeVisible();
-    await expect(checkbox(modal, '数据库', '添加')).toBeVisible();
-    // 新角色未授权：全部未勾选
-    await expect(checkbox(modal, '首页', '查看')).not.toBeChecked();
-    await expect(checkbox(modal, '首页', '释放内存')).not.toBeChecked();
-
-    expect(errors.filter((e) => !e.includes('favicon')), `控制台错误: ${errors.join('; ')}`).toEqual([]);
-
-    // 清理
-    await modal.locator('button', { hasText: /取\s*消/ }).first().click();
     await deleteRole(page, name);
   });
 
-  test('一级菜单「只读」级联：子孙仅查看（含额外位不授予），保存后重开保持', async ({ page }) => {
-    const name = `${PREFIX}-perm2`;
+  test('整树「只读权限」：全部菜单仅勾查看，保存后刷新并重选仍保持', async ({ page }) => {
+    const name = `${PREFIX}-read`;
     await createRole(page, name);
-    let modal = await openPermDialog(page, name);
+    await selectRole(page, name);
 
-    // 系统管理「只读」→ 当前+所有子孙授予查看(1)
-    await quickAction(modal, '系统管理', '只读');
-    await expandRow(modal, '系统管理');
+    await page.getByTestId('role-grant-read').click();
+    await expect(flagBox(page, '首页', '查看')).toBeChecked();
+    await expect(flagBox(page, '首页', '释放内存')).not.toBeChecked();
+    await expect(flagBox(page, '数据库', '查看')).toBeChecked();
+    await expect(flagBox(page, '数据库', '添加')).not.toBeChecked();
+    await expect(page.getByTestId('role-permission-status')).toHaveText('有未保存的修改');
+    await savePermission(page);
 
-    // 用户行：查看勾选、添加未勾选
-    await expect(checkbox(modal, '首页', '查看')).toBeChecked();
-    await expect(checkbox(modal, '首页', '释放内存')).not.toBeChecked();
-    await expect(checkbox(modal, '数据库', '查看')).toBeChecked();
-    await expect(checkbox(modal, '数据库', '添加')).not.toBeChecked();
+    // 整页刷新后重新进入并选择角色，验证后端落库而非前端内存
+    await page.reload();
+    await page.waitForSelector(ROLE_ITEM, { timeout: TABLE_TIMEOUT });
+    await selectRole(page, name);
+    await expect(flagBox(page, '首页', '查看')).toBeChecked();
+    await expect(flagBox(page, '首页', '释放内存')).not.toBeChecked();
+    await expect(flagBox(page, '数据库', '查看')).toBeChecked();
+    await expect(flagBox(page, '数据库', '添加')).not.toBeChecked();
 
-    // 保存 → 后端落库
-    await savePerm(page, modal);
-
-    // 重开验证持久化（重新进入，非前端内存态）
-    modal = await openPermDialog(page, name);
-    await expandRow(modal, '系统管理');
-    await expect(checkbox(modal, '首页', '查看')).toBeChecked();
-    await expect(checkbox(modal, '首页', '释放内存')).not.toBeChecked();
-
-    await modal.locator('button', { hasText: /取\s*消/ }).first().click();
     await deleteRole(page, name);
   });
 
-  test('一级菜单「全部」级联：子孙全部权限位（含额外位），保存后重开保持', async ({ page }) => {
-    const name = `${PREFIX}-perm3`;
+  test('父级「全部权限」级联到所有子孙（含额外权限位），保存后重选保持', async ({ page }) => {
+    const name = `${PREFIX}-all`;
     await createRole(page, name);
-    let modal = await openPermDialog(page, name);
+    await selectRole(page, name);
 
-    // 系统管理「全部」→ 当前+所有子孙授予全部权限位（0xFFFFFFFF）
-    await quickAction(modal, '系统管理', '全部');
-    await expandRow(modal, '系统管理');
+    await branchQuick(page, '系统管理', '全部权限').click();
+    await expect(flagBox(page, '首页', '查看')).toBeChecked();
+    await expect(flagBox(page, '首页', '释放内存')).toBeChecked();
+    await expect(flagBox(page, '数据库', '查看')).toBeChecked();
+    await expect(flagBox(page, '数据库', '添加')).toBeChecked();
+    await savePermission(page);
 
-    // 用户行 4 权限位全勾选；首页含额外位（释放内存）也勾选；数据库 查看+添加 勾选
-    await expect(checkbox(modal, '首页', '查看')).toBeChecked();
-    await expect(checkbox(modal, '首页', '释放内存')).toBeChecked();
-    await expect(checkbox(modal, '数据库', '查看')).toBeChecked();
-    await expect(checkbox(modal, '数据库', '添加')).toBeChecked();
+    await page.reload();
+    await page.waitForSelector(ROLE_ITEM, { timeout: TABLE_TIMEOUT });
+    await selectRole(page, name);
+    await expect(flagBox(page, '首页', '查看')).toBeChecked();
+    await expect(flagBox(page, '首页', '释放内存')).toBeChecked();
+    await expect(flagBox(page, '数据库', '添加')).toBeChecked();
 
-    await savePerm(page, modal);
-
-    // 重开验证持久化
-    modal = await openPermDialog(page, name);
-    await expandRow(modal, '系统管理');
-    await expect(checkbox(modal, '首页', '查看')).toBeChecked();
-    await expect(checkbox(modal, '首页', '释放内存')).toBeChecked();
-    await expect(checkbox(modal, '数据库', '添加')).toBeChecked();
-
-    await modal.locator('button', { hasText: /取\s*消/ }).first().click();
     await deleteRole(page, name);
   });
 
-  test('一级菜单「无权限」级联：子孙权限清空，保存后重开保持', async ({ page }) => {
-    const name = `${PREFIX}-perm4`;
+  test('整树「清空权限」并保存：权限串清空，重选后全部未勾选', async ({ page }) => {
+    const name = `${PREFIX}-none`;
     await createRole(page, name);
-    let modal = await openPermDialog(page, name);
+    await selectRole(page, name);
 
-    // 先「全部」再「无权限」→ 验证级联清空（新角色本身无权限，需先授予再清空才可观测）
-    await quickAction(modal, '系统管理', '全部');
-    await quickAction(modal, '系统管理', '无权限');
-    await expandRow(modal, '系统管理');
+    // 先授予只读并保存（形成与初始空权限不同的基线），再整树清空并保存
+    await page.getByTestId('role-grant-read').click();
+    await expect(page.getByTestId('role-permission-status')).toHaveText('有未保存的修改');
+    await savePermission(page);
+    await page.getByTestId('role-grant-none').click();
+    await expect(flagBox(page, '首页', '查看')).not.toBeChecked();
+    await expect(flagBox(page, '数据库', '查看')).not.toBeChecked();
+    await expect(page.getByTestId('role-permission-summary')).toContainText('已选功能权限 0 /');
+    await savePermission(page);
 
-    await expect(checkbox(modal, '首页', '查看')).not.toBeChecked();
-    await expect(checkbox(modal, '首页', '释放内存')).not.toBeChecked();
-    await expect(checkbox(modal, '数据库', '添加')).not.toBeChecked();
+    await page.reload();
+    await page.waitForSelector(ROLE_ITEM, { timeout: TABLE_TIMEOUT });
+    await selectRole(page, name);
+    await expect(flagBox(page, '首页', '查看')).not.toBeChecked();
+    await expect(flagBox(page, '数据库', '添加')).not.toBeChecked();
+    await expect(page.getByTestId('role-permission-summary')).toContainText('已选功能权限 0 /');
 
-    await savePerm(page, modal);
-
-    // 重开验证持久化
-    modal = await openPermDialog(page, name);
-    await expandRow(modal, '系统管理');
-    await expect(checkbox(modal, '首页', '查看')).not.toBeChecked();
-    await expect(checkbox(modal, '数据库', '添加')).not.toBeChecked();
-
-    await modal.locator('button', { hasText: /取\s*消/ }).first().click();
     await deleteRole(page, name);
   });
 });

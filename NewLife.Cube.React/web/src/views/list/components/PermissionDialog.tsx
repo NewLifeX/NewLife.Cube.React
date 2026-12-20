@@ -18,9 +18,8 @@ import { Alert, App, Button, Checkbox, Modal, Space, Table, Typography } from 'a
 import { api } from '@/api';
 import { t } from '@/i18n';
 import {
-  PERMISSION_ALL,
-  applyRestrictedGrant,
-  buildQuickGranted,
+  applyQuickGrantToAll,
+  applyQuickGrantToBranch,
   collectSubtreeIds,
   flattenPermissionTree,
   isRestrictedFlag,
@@ -96,35 +95,10 @@ export default function PermissionDialog({ open, roleId, roleName, onClose, onSa
     });
   };
 
-  /**
-   * 将一次快捷操作的「目标授权位」应用到一个菜单条目
-   *
-   * 统一口径：受限模式只改 flags 内的位，flags 外的位原样保留；非受限模式整体覆盖。
-   *
-   * @param current 当前已授权位
-   * @param target 目标位（受限模式已按基线合并）
-   * @param emptyAsDelete 目标为 0 时是否删除条目
-   * @returns 新授权位（0 表示删除）
-   */
-  const mergeEntry = (current: number, target: number, emptyAsDelete: boolean): number => {
-    if (restricted) return target;
-    return emptyAsDelete && !target ? 0 : target;
-  };
-
   /** 快捷设置：只读=查看(1)、全部=全部权限位(0xFFFFFFFF)、无权限=0。父级级联到当前+所有子孙，叶子仅自身 */
   const handleQuick = (row: PermissionNode, mode: QuickMode) => {
-    setGrantedMap((prev) => {
-      const copy = { ...prev };
-      const granted = buildQuickGranted(tree, row.id, mode, restricted, prev);
-      for (const id of collectSubtreeIds(tree, row.id)) {
-        // 未出现在结果里 = 该菜单无可授予位（受限）或非受限清空 → 保持原值/删除
-        const target = granted[id] ?? (restricted ? (prev[id] ?? 0) : 0);
-        const next = mergeEntry(prev[id] ?? 0, target, mode === 'none');
-        if (next) copy[id] = next;
-        else delete copy[id];
-      }
-      return copy;
-    });
+    // 与角色工作区共用 permission.ts 的受限合并口径：只改 flags 内的位，越权位原样保留
+    setGrantedMap((prev) => applyQuickGrantToBranch(tree, prev, row.id, mode, restricted));
   };
 
   /**
@@ -136,22 +110,7 @@ export default function PermissionDialog({ open, roleId, roleName, onClose, onSa
    * @param mode 快捷模式
    */
   const handleGlobal = (mode: QuickMode) => {
-    setGrantedMap((prev) => {
-      const next: Record<number, number> = { ...prev };
-      for (const node of flattenPermissionTree(tree)) {
-        const current = prev[node.id] ?? 0;
-        if (restricted) {
-          const merged = applyRestrictedGrant(node, current, mode);
-          if (merged) next[node.id] = merged;
-          else delete next[node.id];
-          continue;
-        }
-        if (mode === 'all') next[node.id] = PERMISSION_ALL;
-        else if (mode === 'readonly') next[node.id] = 1;
-        else delete next[node.id];
-      }
-      return next;
-    });
+    setGrantedMap((prev) => applyQuickGrantToAll(tree, prev, mode, restricted));
   };
 
   const handleSave = async () => {

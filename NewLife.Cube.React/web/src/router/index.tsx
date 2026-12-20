@@ -14,6 +14,7 @@ import ForgotPasswordPage from '@/pages/ForgotPassword';
 import ProfileSecurityPage from '@/pages/ProfileSecurity';
 import ProfileTenantsPage from '@/pages/ProfileTenants';
 import TenantMemberPage from '@/views/tenant/TenantMemberPage';
+import RolePage from '@/views/role/RolePage';
 import ProfilePage from '@/pages/Profile';
 import UserDetailPage from '@/views/user/UserDetailPage';
 import NotifyCenterPage from '@/views/notify/NotifyCenterPage';
@@ -157,6 +158,13 @@ export const router = createBrowserRouter([
         path: 'Admin/TenantUser',
         element: <TenantMemberPage />,
         handle: { title: t('租户成员'), titleKey: '租户成员', auth: true, tab: true } as RouteMeta,
+      },
+      {
+        // 角色权限工作区：独立左右分栏页（左角色列表/CRUD，右权限矩阵）；比 catch-all 更具体。
+        // 角色编辑弹窗仍复用 FormDialog，其他实体的列表页保持走 DefaultEntity。
+        path: 'Admin/Role',
+        element: <RolePage />,
+        handle: { title: t('角色权限'), titleKey: '角色权限', auth: true, tab: true } as RouteMeta,
       },
       {
         path: '*',

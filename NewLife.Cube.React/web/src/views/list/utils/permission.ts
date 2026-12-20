@@ -176,6 +176,76 @@ export function buildQuickGranted(
 }
 
 /**
+ * 把一次快捷操作应用到指定菜单及其所有子孙菜单（弹窗与角色工作区共用）。
+ *
+ * - 非受限：all=0xFFFFFFFF、readonly=1、none=从字典删除；
+ * - 受限：只改动后端预过滤 `flags` 内的权限位，`flags` 之外的已授权位原样保留。
+ *   与 `applyRestrictedGrant` 同口径，结果清零时才删除条目。
+ *
+ * @param nodes 权限树（顶层数组）
+ * @param grantedMap 当前菜单编号 → 已授权位
+ * @param id 目标菜单编号
+ * @param mode 快捷模式
+ * @param restrict 是否受限模式（租户管理员）
+ * @returns 新的授权位字典（不修改入参）
+ */
+export function applyQuickGrantToBranch(
+  nodes: PermissionNode[],
+  grantedMap: Record<number, number>,
+  id: number,
+  mode: QuickMode,
+  restrict = false,
+): Record<number, number> {
+  const next: Record<number, number> = { ...grantedMap };
+  const ids = collectSubtreeIds(nodes, id);
+  if (!ids.length) return next;
+  const byId = new Map(flattenPermissionTree(nodes).map((node) => [node.id, node]));
+  for (const menuId of ids) {
+    if (restrict) {
+      const node = byId.get(menuId) ?? { id: menuId, name: '', displayName: '', flags: [] };
+      const merged = applyRestrictedGrant(node, grantedMap[menuId] ?? 0, mode);
+      if (merged) next[menuId] = merged;
+      else delete next[menuId];
+      continue;
+    }
+    if (mode === 'readonly') next[menuId] = PERMISSION_READ;
+    else if (mode === 'all') next[menuId] = PERMISSION_ALL;
+    else delete next[menuId];
+  }
+  return next;
+}
+
+/**
+ * 把一次快捷操作应用到整棵权限树（弹窗与角色工作区共用）。
+ *
+ * @param nodes 权限树（顶层数组）
+ * @param grantedMap 当前菜单编号 → 已授权位
+ * @param mode 快捷模式
+ * @param restrict 是否受限模式（租户管理员）
+ * @returns 新的授权位字典（不修改入参）
+ */
+export function applyQuickGrantToAll(
+  nodes: PermissionNode[],
+  grantedMap: Record<number, number>,
+  mode: QuickMode,
+  restrict = false,
+): Record<number, number> {
+  const next: Record<number, number> = { ...grantedMap };
+  for (const node of flattenPermissionTree(nodes)) {
+    if (restrict) {
+      const merged = applyRestrictedGrant(node, grantedMap[node.id] ?? 0, mode);
+      if (merged) next[node.id] = merged;
+      else delete next[node.id];
+      continue;
+    }
+    if (mode === 'all') next[node.id] = PERMISSION_ALL;
+    else if (mode === 'readonly') next[node.id] = PERMISSION_READ;
+    else delete next[node.id];
+  }
+  return next;
+}
+
+/**
  * 序列化权限字典为 "id#flag,id#flag"（按 id 升序，过滤 0）
  *
  * ⚠️ PermissionFlags 为 UInt32，后端 Role.SavePermission 用 (Int32) 序列化、RolePermissionHelper.Apply 用

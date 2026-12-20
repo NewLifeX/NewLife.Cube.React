@@ -6,7 +6,7 @@
  * 节点**没有 `owned`**，所以这里一律不塞该字段——否则会掩盖「受限时全禁用 / 点只读清空」的缺陷。
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { App } from 'antd';
 import PermissionDialog from '../PermissionDialog';
 import type { PermissionNode } from '@/views/list/utils/permission';
@@ -174,5 +174,21 @@ describe('PermissionDialog 受限模式（restricted，真实形状无 owned）'
     mockTree('true');
     renderDialog();
     await waitFor(() => expect(screen.getByTestId('perm-restricted')).toBeInTheDocument());
+  });
+
+  it('受限父级「无权限」只剔除 flags 内的位，保留越权位且不误删其它分支', async () => {
+    mockTree(true);
+    renderDialog();
+    await waitFor(() => expect(screen.getByText('系统管理')).toBeInTheDocument());
+    // 展开一级菜单，点父级行的「无权限」（与角色工作区共用 applyQuickGrantToBranch）
+    fireEvent.click(screen.getByText('系统管理').closest('tr')!.querySelector('.ant-table-row-expand-icon')!);
+    const parentCell = screen.getByText('系统管理').closest('tr')!.querySelectorAll('td')[1];
+    fireEvent.click(within(parentCell as HTMLElement).getByText('无权限'));
+    const permission = await saveAndGetPermission();
+    const map = Object.fromEntries(permission.split(',').filter(Boolean).map((part) => part.split('#')));
+    // 11 的位全在 flags 内 → 清空；12 的 8 在 flags 外 → 保留；1 号 flags 为空 → 保留 All
+    expect(map['11']).toBeUndefined();
+    expect(map['12']).toBe('8');
+    expect(map['1']).toBe('-1');
   });
 });
