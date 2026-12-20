@@ -30,6 +30,8 @@ export interface NotifyItem {
   link?: string;
   read?: boolean;
   readTime?: string;
+  /** 已读渠道（InApp/Mail/Sms/AppPush） */
+  readChannel?: string;
   handled?: boolean;
   handledBy?: string;
   handledTime?: string;

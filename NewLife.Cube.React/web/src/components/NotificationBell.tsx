@@ -29,7 +29,7 @@ export interface NotificationBellProps {
 
 /** 仅站内相对地址允许跳转（防 open redirect） */
 function isInternalUrl(url?: string): boolean {
-  return !!url && (url.startsWith('/') || url.startsWith('#'));
+  return !!url && ((url.startsWith('/') && !url.startsWith('//') && !url.includes('\\')) || url.startsWith('#'));
 }
 
 export default function NotificationBell({
@@ -44,6 +44,7 @@ export default function NotificationBell({
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
   const mounted = useRef(true);
+  const readingRef = useRef<Set<number>>(new Set());
   const navigate = useNavigate();
 
   const load = useCallback(async () => {
@@ -74,6 +75,10 @@ export default function NotificationBell({
       // 新消息到达时刷新最近未读（下拉已展开时立即可见）
       if (mounted.current && open) void load();
     },
+    onRefresh: () => {
+      // SSE 断线降级轮询 / 其它终端已读导致计数变化时，刷新最近未读消息本身（而非只改角标）
+      if (mounted.current && (open || pollInterval > 0)) void load();
+    },
   });
 
   useEffect(() => {
@@ -92,11 +97,16 @@ export default function NotificationBell({
   }, [load, pollInterval]);
 
   const markRead = async (item: NoticeItem) => {
+    if (readingRef.current.has(item.id)) return;
+    readingRef.current.add(item.id);
     const source = provider ?? getNoticeProvider();
     try {
-      await source.read(item.id);
+      // 第二个参数带上 bizId/readChannel，默认数据源才能正确同步团队共享消息
+      await source.read(item.id, item);
     } catch {
       // 标记失败不阻断跳转
+    } finally {
+      readingRef.current.delete(item.id);
     }
     setOpen(false);
     if (isInternalUrl(item.url)) navigate(item.url!);

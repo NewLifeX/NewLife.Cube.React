@@ -54,7 +54,27 @@ describe('NotificationBell 通知铃铛', () => {
     await waitFor(() => expect(screen.getByText('有新审批')).toBeInTheDocument());
 
     fireEvent.click(screen.getByText('有新审批'));
-    await waitFor(() => expect(provider.read).toHaveBeenCalledWith(7));
+    await waitFor(() =>
+      expect(provider.read).toHaveBeenCalledWith(7, expect.objectContaining({ id: 7, title: '有新审批' })),
+    );
+  });
+
+  it('点击团队共享消息：把 bizId/readChannel 随条目传给数据源，只读一次', async () => {
+    const provider = fakeProvider(1, [
+      { id: 11, bizId: 'TEAM-7', shared: true, title: '团队审批', readChannel: 'InApp', url: '//evil.example.com' },
+    ]);
+    render(<MemoryRouter><NotificationBell provider={provider} pollInterval={60_000} /></MemoryRouter>);
+    await waitFor(() => expect(screen.getByText('1')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole('button', { name: /通知/ }));
+    await waitFor(() => expect(screen.getByText('团队审批')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('团队审批'));
+
+    await waitFor(() => expect(provider.read).toHaveBeenCalledTimes(1));
+    expect(provider.read).toHaveBeenCalledWith(
+      11,
+      expect.objectContaining({ id: 11, bizId: 'TEAM-7', shared: true, readChannel: 'InApp' }),
+    );
   });
 
   it('「全部已读」调用 readAll', async () => {

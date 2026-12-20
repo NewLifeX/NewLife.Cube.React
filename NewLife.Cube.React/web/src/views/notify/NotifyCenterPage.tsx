@@ -10,7 +10,7 @@
  *
  * 端点全部来自 `/Notify/*`（见 api/notify.ts），不新增后端契约。
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   App,
@@ -72,23 +72,74 @@ const CHANNEL_LABEL: Record<string, string> = {
 
 /** 本地推送设备令牌存储键 */
 const PUSH_TOKEN_KEY = 'cube-push-token';
+/** 上次成功注册的移动推送平台存储键 */
+const PUSH_PLATFORM_KEY = 'cube-push-platform';
+/** 可选推送平台（手工填写对应平台设备令牌） */
+const PUSH_PLATFORMS = ['Android', 'iOS', 'Web'] as const;
+type PushPlatform = (typeof PUSH_PLATFORMS)[number];
 
-/** 读取或生成浏览器端推送设备标识（仅作设备标识，不代表真实 APNs/FCM 令牌） */
-function ensurePushToken(): string {
-  let token = localStorage.getItem(PUSH_TOKEN_KEY);
-  if (!token) {
-    token = `web-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-    localStorage.setItem(PUSH_TOKEN_KEY, token);
-  }
-  return token;
+/** 本次新增的本地文案（不改 i18n 词表，新增 key 在交付说明中列出） */
+const NOTIFY_TEXT = {
+  pushTokenLabel: '推送设备令牌',
+  pushTokenPlaceholder: '请输入 Android / iOS / Web 推送设备令牌',
+  pushPlatformLabel: '推送设备平台',
+};
+
+/** 平台值归一化：只接受 Android / iOS / Web */
+function normalizePushPlatform(value?: string | null): PushPlatform | null {
+  const matched = PUSH_PLATFORMS.find((p) => p.toLowerCase() === (value ?? '').trim().toLowerCase());
+  return matched ?? null;
 }
 
-/** 平台识别 */
-function detectPlatform(): string {
+/** 读取上次成功注册的推送令牌（仅成功注册后才写入） */
+function readStoredPushToken(): string {
+  try {
+    return localStorage.getItem(PUSH_TOKEN_KEY)?.trim() ?? '';
+  } catch {
+    return '';
+  }
+}
+
+/** 读取上次成功注册的推送平台 */
+function readStoredPushPlatform(): PushPlatform | null {
+  try {
+    return normalizePushPlatform(localStorage.getItem(PUSH_PLATFORM_KEY));
+  } catch {
+    return null;
+  }
+}
+
+/** 注册成功才持久化设备状态 */
+function persistPushDevice(token: string, platform: PushPlatform): void {
+  try {
+    localStorage.setItem(PUSH_TOKEN_KEY, token);
+    localStorage.setItem(PUSH_PLATFORM_KEY, platform);
+  } catch {
+    // 隐私模式等禁用存储时仅保留本次会话内存状态
+  }
+}
+
+/** 注销成功清空持久化的设备状态 */
+function clearStoredPushDevice(): void {
+  try {
+    localStorage.removeItem(PUSH_TOKEN_KEY);
+    localStorage.removeItem(PUSH_PLATFORM_KEY);
+  } catch {
+    // 忽略存储异常
+  }
+}
+
+/** 平台识别（仅作为未保存过平台时的默认选项） */
+function detectPlatform(): PushPlatform {
   const ua = navigator.userAgent;
   if (/Android/i.test(ua)) return 'Android';
   if (/iPhone|iPad|iPod/i.test(ua)) return 'iOS';
   return 'Web';
+}
+
+/** 已注册令牌展示：过长时截断，避免撑破卡片 */
+function maskPushToken(token: string): string {
+  return token.length > 18 ? `${token.slice(0, 18)}…` : token;
 }
 
 /** 时间显示（后端原样字符串，只做轻量格式化） */
@@ -139,8 +190,15 @@ export default function NotifyCenterPage() {
   const [prefs, setPrefs] = useState<NotifyPreference[]>([]);
   const [prefLoading, setPrefLoading] = useState(false);
   const [prefSaving, setPrefSaving] = useState(false);
-  const [pushToken, setPushToken] = useState(() => localStorage.getItem(PUSH_TOKEN_KEY) ?? '');
-  const [pushBusy, setPushBusy] = useState(false);
+  const [pushToken, setPushToken] = useState(() => readStoredPushToken());
+  // 最近一次成功注册（并持久化）的令牌；注册失败或仅修改输入不影响它
+  const [registeredToken, setRegisteredToken] = useState(() => readStoredPushToken());
+  const [pushPlatform, setPushPlatform] = useState<PushPlatform>(
+    () => readStoredPushPlatform() ?? detectPlatform(),
+  );
+  const [pushAction, setPushAction] = useState<'register' | 'unregister' | null>(null);
+  const pushBusy = pushAction !== null;
+  const trimmedPushToken = pushToken.trim();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -193,30 +251,70 @@ export default function NotifyCenterPage() {
     void loadCounts();
   }, [loadCounts]);
 
-  // 实时通道：新消息到达时刷新列表与计数（服务端 3s 间隔推送）
-  const streamStatus = useNotifyStream({
-    onCount: (n) => setUnread(n),
-    onNotification: () => {
-      void load();
-      void loadCounts();
-    },
-  });
-
-  const refreshAll = () => {
+  const refreshAll = useCallback(() => {
     void load();
     void loadCounts();
-  };
+  }, [load, loadCounts]);
+
+  // 实时通道：新消息/降级轮询/未读数变化可能在同一轮里触发多个回调，
+  // 合并到一次微任务中刷新，避免列表和计数被重复并发请求覆盖。
+  const mountedRef = useRef(true);
+  const refreshQueuedRef = useRef(false);
+  const refreshAllRef = useRef<() => void>(() => undefined);
+  refreshAllRef.current = refreshAll;
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+  const scheduleRefresh = useCallback(() => {
+    if (refreshQueuedRef.current) return;
+    refreshQueuedRef.current = true;
+    queueMicrotask(() => {
+      refreshQueuedRef.current = false;
+      if (mountedRef.current) refreshAllRef.current();
+    });
+  }, []);
+
+  const streamStatus = useNotifyStream({
+    onCount: (n) => {
+      if (mountedRef.current) setUnread(n);
+    },
+    onNotification: () => scheduleRefresh(),
+    // SSE 降级轮询即使没有新消息也刷新列表/最近已读状态，而不是只改角标
+    onRefresh: () => scheduleRefresh(),
+  });
 
   const marks = useMemo(() => items.filter((i) => selected.includes(i.id)), [items, selected]);
+  const removableMarks = useMemo(() => marks.filter((item) => !item.shared), [marks]);
 
-  const markRead = async (item: NotifyItem) => {
-    const res = await notifyApi.read({ id: item.id, bizId: item.bizId, channel: 'InApp' });
-    if (res.code === 0) {
-      message.success(t('操作成功'));
-      refreshAll();
-    } else {
+  const markRead = async (item: NotifyItem): Promise<boolean> => {
+    try {
+      const res = await notifyApi.read({ id: item.id, bizId: item.bizId, channel: 'InApp' });
+      if (res.code === 0) {
+        message.success(t('操作成功'));
+        refreshAll();
+        return true;
+      }
       message.error(res.message || t('操作失败'));
+      return false;
+    } catch (err) {
+      message.error((err as Error)?.message || t('操作失败'));
+      return false;
     }
+  };
+
+  /** 查看：先标已读（未读时），标读失败也继续跳转；再交给安全链接导航 */
+  const viewItem = async (row: NotifyItem) => {
+    if (!row.read) {
+      try {
+        await markRead(row);
+      } catch {
+        // markRead 内部已提示，失败不阻断查看
+      }
+    }
+    if (row.link) safeNavigate(row.link);
   };
 
   const markSelectedRead = async () => {
@@ -281,16 +379,18 @@ export default function NotifyCenterPage() {
   };
 
   const removeItems = (list: NotifyItem[]) => {
-    if (!list.length) return;
+    // 团队共享消息需要管理员处理，通知中心不提供删除入口（单条与批量都过滤）
+    const targets = list.filter((item) => !item.shared);
+    if (!targets.length) return;
     modal.confirm({
       title: t('删除通知'),
-      content: t('确定删除选中的 {{count}} 条通知吗？', { count: list.length }),
+      content: t('确定删除选中的 {{count}} 条通知吗？', { count: targets.length }),
       okText: t('删除'),
       okButtonProps: { danger: true },
       cancelText: t('取消'),
       onOk: async () => {
         try {
-          await Promise.all(list.map((item) => notifyApi.remove(item.id)));
+          await Promise.all(targets.map((item) => notifyApi.remove(item.id)));
           message.success(t('删除成功'));
           setSelected([]);
           refreshAll();
@@ -355,12 +455,16 @@ export default function NotifyCenterPage() {
   };
 
   const registerDevice = async () => {
-    setPushBusy(true);
+    const token = trimmedPushToken;
+    if (!token || pushBusy) return;
+    setPushAction('register');
     try {
-      const token = ensurePushToken();
-      const res = await notifyApi.registerDevice(token, detectPlatform());
+      const res = await notifyApi.registerDevice(token, pushPlatform);
       if (res.code === 0) {
+        // 只有注册成功才写入已注册状态与本地存储；失败保留输入且不改状态
         setPushToken(token);
+        setRegisteredToken(token);
+        persistPushDevice(token, pushPlatform);
         message.success(t('设备注册成功'));
       } else {
         message.error(res.message || t('设备注册失败'));
@@ -368,16 +472,21 @@ export default function NotifyCenterPage() {
     } catch (err) {
       message.error((err as Error)?.message || t('设备注册失败'));
     } finally {
-      setPushBusy(false);
+      setPushAction(null);
     }
   };
 
   const unregisterDevice = async () => {
-    if (!pushToken) return;
-    setPushBusy(true);
+    const token = trimmedPushToken;
+    if (!token || pushBusy) return;
+    setPushAction('unregister');
     try {
-      const res = await notifyApi.unregisterDevice(pushToken);
+      const res = await notifyApi.unregisterDevice(token);
       if (res.code === 0) {
+        // 只有注销成功才清空输入与已注册状态；失败保留输入与已保存状态
+        setPushToken('');
+        setRegisteredToken('');
+        clearStoredPushDevice();
         message.success(t('设备已注销'));
       } else {
         message.error(res.message || t('设备注销失败'));
@@ -385,7 +494,7 @@ export default function NotifyCenterPage() {
     } catch (err) {
       message.error((err as Error)?.message || t('设备注销失败'));
     } finally {
-      setPushBusy(false);
+      setPushAction(null);
     }
   };
 
@@ -400,6 +509,9 @@ export default function NotifyCenterPage() {
             {!row.read && <span className="cube-notice-dot" aria-hidden="true" />}
             <span className={row.read ? '' : 'is-unread'}>{row.title || t('通知')}</span>
             {row.handled && <Tag color="success">{t('已处理')}</Tag>}
+            {row.read && row.readChannel && (
+              <Tag>{CHANNEL_LABEL[row.readChannel] ? t(CHANNEL_LABEL[row.readChannel]) : row.readChannel}</Tag>
+            )}
           </div>
           {row.content && <div className="cube-notify-message-desc">{notifyPreview(row.content)}</div>}
         </div>
@@ -435,7 +547,7 @@ export default function NotifyCenterPage() {
             </Button>
           )}
           {row.link && (
-            <Button type="link" size="small" onClick={() => safeNavigate(row.link)}>
+            <Button type="link" size="small" onClick={() => void viewItem(row)}>
               {t('查看')}
             </Button>
           )}
@@ -444,9 +556,11 @@ export default function NotifyCenterPage() {
               {t('处理')}
             </Button>
           )}
-          <Button type="link" size="small" danger onClick={() => removeItems([row])}>
-            {t('删除')}
-          </Button>
+          {!row.shared && (
+            <Button type="link" size="small" danger onClick={() => removeItems([row])}>
+              {t('删除')}
+            </Button>
+          )}
         </Space>
       ),
     },
@@ -547,7 +661,13 @@ export default function NotifyCenterPage() {
                   <Button size="small" icon={<CheckOutlined />} onClick={() => void markSelectedRead()}>
                     {t('标为已读')}
                   </Button>
-                  <Button size="small" danger icon={<DeleteOutlined />} onClick={() => removeItems(marks)}>
+                  <Button
+                    size="small"
+                    danger
+                    icon={<DeleteOutlined />}
+                    disabled={!removableMarks.length}
+                    onClick={() => removeItems(removableMarks)}
+                  >
                     {t('批量删除')}
                   </Button>
                   <Button size="small" type="link" onClick={() => setSelected([])}>
@@ -606,6 +726,52 @@ export default function NotifyCenterPage() {
             </div>
           </div>
         </div>
+
+        {/* 移动推送设备：常驻可见（不藏在偏好弹窗里），平台可选 Android/iOS/Web，令牌手工填写 */}
+        <div className="cube-notify-device">
+          <div className="cube-notify-pref-title">
+            <MobileOutlined /> {t('移动推送设备')}
+          </div>
+          <div className="cube-notify-muted">
+            {registeredToken
+              ? t('当前设备已注册：{{token}}', { token: maskPushToken(registeredToken) })
+              : t('当前设备尚未注册推送')}
+          </div>
+          <Space wrap>
+            <Segmented
+              aria-label={NOTIFY_TEXT.pushPlatformLabel}
+              value={pushPlatform}
+              onChange={(v) => setPushPlatform(normalizePushPlatform(String(v)) ?? 'Web')}
+              options={PUSH_PLATFORMS.map((p) => ({ label: p, value: p }))}
+            />
+            <Input
+              aria-label={NOTIFY_TEXT.pushTokenLabel}
+              placeholder={NOTIFY_TEXT.pushTokenPlaceholder}
+              value={pushToken}
+              allowClear
+              onChange={(e) => setPushToken(e.target.value)}
+              style={{ width: 280, maxWidth: '100%' }}
+            />
+            <Button
+              size="small"
+              type="primary"
+              disabled={!trimmedPushToken || pushBusy}
+              loading={pushAction === 'register'}
+              onClick={() => void registerDevice()}
+            >
+              {t('注册推送设备')}
+            </Button>
+            <Button
+              size="small"
+              danger
+              disabled={!trimmedPushToken || pushBusy}
+              loading={pushAction === 'unregister'}
+              onClick={() => void unregisterDevice()}
+            >
+              {t('注销推送设备')}
+            </Button>
+          </Space>
+        </div>
       </Card>
 
       <Modal
@@ -649,24 +815,6 @@ export default function NotifyCenterPage() {
                 </List.Item>
               )}
             />
-            <div className="cube-notify-device">
-              <div className="cube-notify-pref-title">
-                <MobileOutlined /> {t('移动推送设备')}
-              </div>
-              <div className="cube-notify-muted">
-                {pushToken
-                  ? t('当前设备已注册：{{token}}', { token: `${pushToken.slice(0, 18)}…` })
-                  : t('当前设备尚未注册推送')}
-              </div>
-              <Space>
-                <Button size="small" type="primary" loading={pushBusy} onClick={() => void registerDevice()}>
-                  {t('注册推送设备')}
-                </Button>
-                <Button size="small" danger disabled={!pushToken} loading={pushBusy} onClick={() => void unregisterDevice()}>
-                  {t('注销推送设备')}
-                </Button>
-              </Space>
-            </div>
           </div>
         )}
       </Modal>
