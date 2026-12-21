@@ -11,10 +11,23 @@
 import { useRef } from 'react';
 import { Button, Dropdown, Tooltip } from 'antd';
 import type { MenuProps } from 'antd';
-import { DownOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
+import {
+  ClearOutlined,
+  CloudDownloadOutlined,
+  CloudUploadOutlined,
+  ControlOutlined,
+  DeleteOutlined,
+  DownOutlined,
+  HistoryOutlined,
+  PlusOutlined,
+  ReloadOutlined,
+  ShareAltOutlined,
+  UploadOutlined,
+} from '@ant-design/icons';
 import { EXPORT_FORMATS, type ToolbarItem } from '@newlifex/cube';
 import { getToolbarRenderer } from './toolbarRenderers';
 import { t } from '@/i18n';
+import FileTypeIcon from './FileTypeIcon';
 
 export interface ToolbarProps {
   canAdd?: boolean;
@@ -200,19 +213,31 @@ export default function Toolbar({
     advItems.push(
       ...EXPORT_FORMATS.map((f) => ({
         key: `export-${f.key}`,
+        icon: <FileTypeIcon format={f.key} />,
         label: f.label,
         onClick: () => onExport?.(f.key),
       })),
     );
-    advItems.push({ key: 'share', label: t('分享当前查询'), onClick: () => onShare?.() });
+    advItems.push({
+      key: 'share',
+      icon: <ShareAltOutlined />,
+      label: t('分享当前查询'),
+      onClick: () => onShare?.(),
+    });
   }
   if (canImport) {
-    advItems.push({ key: 'import', label: t('导入 Excel/Json/Zip'), onClick: () => onImport?.() });
+    advItems.push({
+      key: 'import',
+      icon: <UploadOutlined />,
+      label: t('导入 Excel/Json/Zip'),
+      onClick: () => onImport?.(),
+    });
   }
   if (canDelete) {
     advItems.push({ type: 'divider' });
     advItems.push({
       key: 'deleteAll',
+      icon: <DeleteOutlined />,
       label: t('删除全部'),
       danger: true,
       // C-08：删除全部按当前查询条件执行，无条件时禁用
@@ -223,13 +248,39 @@ export default function Toolbar({
   }
   if (canDevelop) {
     advItems.push({ type: 'divider' });
-    advItems.push({ key: 'customize', label: t('页面定制'), onClick: () => onCustomize?.() });
-    advItems.push({ key: 'backup', label: t('备份'), onClick: () => onBackup?.() });
-    advItems.push({ key: 'restore', label: t('还原'), onClick: () => onRestore?.() });
-    advItems.push({ key: 'backupExport', label: t('备份导出'), onClick: () => onBackupExport?.() });
+    advItems.push({
+      key: 'customize',
+      icon: <ControlOutlined />,
+      label: t('页面定制'),
+      onClick: () => onCustomize?.(),
+    });
+    advItems.push({
+      key: 'backup',
+      icon: <CloudUploadOutlined />,
+      label: t('备份'),
+      onClick: () => onBackup?.(),
+    });
+    advItems.push({
+      key: 'restore',
+      icon: <HistoryOutlined />,
+      label: t('还原'),
+      onClick: () => onRestore?.(),
+    });
+    advItems.push({
+      key: 'backupExport',
+      icon: <CloudDownloadOutlined />,
+      label: t('备份导出'),
+      onClick: () => onBackupExport?.(),
+    });
     if (!hasSearch) {
       advItems.push({ type: 'divider' });
-      advItems.push({ key: 'clear', label: t('清空数据表'), danger: true, onClick: () => onClear?.() });
+      advItems.push({
+        key: 'clear',
+        icon: <ClearOutlined />,
+        label: t('清空数据表'),
+        danger: true,
+        onClick: () => onClear?.(),
+      });
     }
   }
 
@@ -237,7 +288,7 @@ export default function Toolbar({
     <div className="cube-toolbar">
       <div className="cube-toolbar-main">
         {canAdd && (
-          <Button type="primary" icon={<PlusOutlined />} onClick={onNew}>
+          <Button type="primary" icon={<PlusOutlined />} onClick={onNew} data-testid="list-add">
             {t('新增')}
           </Button>
         )}

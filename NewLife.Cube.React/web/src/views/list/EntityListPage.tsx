@@ -51,7 +51,6 @@ import DetailDialog from '@/views/form/DetailDialog';
 import { t } from '@/i18n';
 import PageHeader from '@/components/PageHeader';
 import { resolveMenuRemark, resolveMenuTitle, useMenuStore } from '@/stores/menu';
-import { PlusOutlined } from '@ant-design/icons';
 import PermissionDialog from './components/PermissionDialog';
 import CustomizeDrawer from './components/CustomizeDrawer';
 import { buildShareUrl, copyText } from '@/utils/shareLink';
@@ -939,8 +938,8 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
       />
       {enableToolbar && (
         <Toolbar
-          // 新增统一放页面标题栏（设计稿 page-actions），工具栏不再重复；嵌入模式两处都没有
-          canAdd={false}
+          // 新增只保留表格工具栏最左侧的主入口，页面标题栏不重复；嵌入模式不提供新增
+          canAdd={canAdd && !embedded}
           canDelete={canDelete && !embedded}
           canExport={canExport}
           canImport={canImport && !embedded}
@@ -1209,13 +1208,6 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
         title={pageTitle}
         remark={pageRemark}
         description={pagination.totalCount > 0 ? t('共 {{count}} 条', { count: pagination.totalCount }) : undefined}
-        extra={
-          canAdd ? (
-            <Button type="primary" icon={<PlusOutlined />} onClick={handleNew}>
-              {t('新增')}
-            </Button>
-          ) : undefined
-        }
       />
       {/* 列表上方：指标卡 + 常驻图表，声明来自 meta.cards / meta.charts。
           卡片绑定 chart 时点卡片打开对应图表（与 Vue 侧一致） */}

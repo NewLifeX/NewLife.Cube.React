@@ -182,6 +182,22 @@ describe('Toolbar 工具栏', () => {
     });
   });
 
+  it('高级菜单每项都有图标，五种导出格式使用可区分的文件类型图标', async () => {
+    render(<Toolbar canDevelop />);
+    fireEvent.mouseEnter(screen.getByRole('button', { name: /高\s*级/ }));
+    await waitFor(() => {
+      expect(screen.getByText('备份')).toBeInTheDocument();
+    });
+
+    const items = Array.from(document.querySelectorAll('.ant-dropdown-menu-item'));
+    expect(items.length).toBeGreaterThan(0);
+    expect(items.every((item) => item.querySelector('svg'))).toBe(true);
+    const formatIcons = Array.from(document.querySelectorAll('[data-format-icon]')).map((el) =>
+      el.getAttribute('data-format-icon'),
+    );
+    expect(formatIcons).toEqual(['xlsx', 'csv', 'json', 'xml', 'zip']);
+  });
+
   it('高级菜单导入触发 onImport', async () => {
     const onImport = vi.fn();
     render(<Toolbar onImport={onImport} />);

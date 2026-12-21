@@ -503,6 +503,53 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* 高级菜单导出格式图标：统一文件轮廓，按格式着色并保留文字标识 */
+.cube-file-type-icon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--cube-text-secondary);
+}
+
+.cube-file-type-icon svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.cube-file-type-icon__badge {
+  position: relative;
+  z-index: 1;
+  margin-top: 5px;
+  font-size: 5.8px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.3px;
+}
+
+.cube-file-type-icon--xlsx {
+  color: var(--cube-success);
+}
+
+.cube-file-type-icon--csv {
+  color: var(--cube-primary);
+}
+
+.cube-file-type-icon--zip {
+  color: var(--cube-warning);
+}
+
+.cube-file-type-icon--xlsx .cube-file-type-icon__badge,
+.cube-file-type-icon--json .cube-file-type-icon__badge,
+.cube-file-type-icon--xml .cube-file-type-icon__badge {
+  font-size: 7px;
+}
+
 .cube-user-detail-header {
   display: flex;
   align-items: center;
