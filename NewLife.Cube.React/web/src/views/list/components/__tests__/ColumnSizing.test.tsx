@@ -114,7 +114,7 @@ describe('列宽区间渲染（SPA-21s）', () => {
     const remark = cellStyle(container, 1).style;
     expect(remark.width).toBe('100%');
     expect(remark.minWidth).toBe('320px');
-    expect(remark.maxWidth).toBe('none');
+    expect(remark.maxWidth).toBe('640px');
     // 非详情列不跟着改成 100%
     expect(cellStyle(container, 0).style.width).toBe('120px');
     expect(cellStyle(container, 2).style.width).toBe('80px');
@@ -147,9 +147,10 @@ describe('列宽区间渲染（SPA-21s）', () => {
     expect(trigger.style.width).toBe('100%');
     expect(preview.style.textOverflow).toBe('ellipsis');
     expect(preview.style.maxWidth).toBe('100%');
+    expect(trigger.style.contain).toBe('inline-size');
     // 不再被 200px 预览上限或 640px 列上限提前截断
     expect(preview.style.maxWidth).not.toBe('200px');
     expect(cellStyle(container, 0).style.width).toBe('100%');
-    expect(cellStyle(container, 0).style.maxWidth).toBe('none');
+    expect(cellStyle(container, 0).style.maxWidth).toBe('640px');
   });
 });

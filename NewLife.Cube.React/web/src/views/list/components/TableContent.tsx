@@ -555,7 +555,10 @@ function ExpandableCell({ kind, raw, fill = false }: { kind: 'json' | 'html'; ra
           display: 'inline-flex',
           alignItems: 'center',
           maxWidth: '100%',
-          ...(fill ? { width: '100%', minWidth: 0 } : {}),
+          // 超长异常文本没有断点：只给 width:100% 时，auto 布局会用整段文本的 max-content
+          // 把详细内容列撑到数千像素（rest 列被推到横向滚动区外）。inline-size containment
+          // 让按钮不参与列宽的内在尺寸计算，实际宽度交给表格的剩余空间；空间不够时由 span 省略。
+          ...(fill ? { width: '100%', minWidth: 0, contain: 'inline-size' } : {}),
           padding: 0,
           border: 0,
           background: 'transparent',
@@ -847,10 +850,11 @@ export default function TableContent({
           ? {
               style: {
                 // 审计日志的详细信息列是页面主体：用 100% 吸收剩余宽度，
-                // 避免像固定 width=320 那样把富余空间让给用户名等非主体列
+                // 避免像固定 width=320 那样把富余空间让给用户名等非主体列；
+                // maxWidth 仍取后端上限，内容区另用 inline-size containment 防止长文本撑破 auto 布局
                 width: detailFillsWidth ? '100%' : widthRange.min,
                 minWidth: widthRange.min,
-                maxWidth: detailFillsWidth ? 'none' : widthRange.max,
+                maxWidth: widthRange.max,
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
               },
