@@ -103,4 +103,20 @@ describe('列宽区间渲染（SPA-21s）', () => {
     const table = container.querySelector('table')!;
     expect(table.className).not.toContain('ant-table-layout-fixed');
   });
+
+  it('审计日志的详细信息列吸收剩余宽度，避免富余空间落进用户名等非主体列', () => {
+    const { container } = render(
+      <App>
+        <TableContent fields={FIELDS} data={DATA} selectable={false} auditMode />
+      </App>,
+    );
+
+    const remark = cellStyle(container, 1).style;
+    expect(remark.width).toBe('100%');
+    expect(remark.minWidth).toBe('320px');
+    expect(remark.maxWidth).toBe('640px');
+    // 非详情列不跟着改成 100%
+    expect(cellStyle(container, 0).style.width).toBe('120px');
+    expect(cellStyle(container, 2).style.width).toBe('80px');
+  });
 });

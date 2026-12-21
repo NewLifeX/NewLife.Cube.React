@@ -35,6 +35,7 @@ import LovCell from '@/components/field/LovCell';
 import { t } from '@/i18n';
 import { auditColumnKind, type AuditColumnKind } from '@/utils/audit';
 import { sanitizeRichHtml } from '@/utils/safeLink';
+import { hasLinkPlaceholder, linkTemplateHasValue } from '@/utils/linkTemplate';
 
 /** 单个行操作定义（内置动作与页面扩展动作共用） */
 export interface TableRowAction {
@@ -380,26 +381,6 @@ function getCellValue(row: Record<string, unknown>, names: string[]): unknown {
     if (v !== undefined && v !== null && v !== '') return v;
   }
   return undefined;
-}
-
-/** 链接模板是否声明了占位符（纯静态 URL 没有占位符） */
-function hasLinkPlaceholder(template: string): boolean {
-  return /\{(?:page:)?\w+\}/.test(template);
-}
-
-/**
- * 链接模板的行占位符是否全部有值。
- *
- * 无行占位符时返回 true；含 `{TraceId}`、`{Id}` 等多个行占位符时，任一缺失都返回 false，
- * 避免 resolveUrl 把缺失项替换成空串后生成错误链接（如 `?a=1&b=`）。
- * `{page:参数名}` 属于可选下钻上下文，不计入行值校验，仍由 resolveUrl 按原契约解析。
- */
-function linkTemplateHasValue(template: string, row: Record<string, unknown>): boolean {
-  const placeholders = Array.from(template.matchAll(/\{(?!page:)(\w+)\}/g), (m) => m[1]);
-  return placeholders.every((name) => {
-    const value = getValueByKey(row, name);
-    return value !== null && value !== undefined && value !== '';
-  });
 }
 
 /** 链接文字：text 模板 > 行值 > 列标签（header/displayName/name），缺原始值时用元数据文案兜底 */
@@ -814,8 +795,10 @@ export default function TableContent({
   // 存在列宽区间的列时切到 auto 表格布局：固定布局会把 width 当成硬约束，内容无法按区间撑开
   const hasWidthRange = presentations.some((p) => !!p.widthRange?.auto);
   const tableLayout = hasWidthRange ? 'auto' : undefined;
-  const fieldColumns: ColumnsType<Record<string, unknown>> = presentations.map(({ meta, control, width, align, label, widthRange }, i) => {
+  const fieldColumns: ColumnsType<Record<string, unknown>> = presentations.map(({ meta, control, width, align, label, widthRange, auditKind }, i) => {
     const field = fields[i];
+    // 审计日志只有正文详情列（Remark/Detail/Message 等）是页面主体；TraceId 也属详情角色，但保持窄列
+    const detailFillsWidth = auditMode && auditKind === 'detail' && meta.name.toLowerCase() !== 'traceid';
     // 行内跳转：仅对未自带链接的字段生效，避免 <a> 嵌套交互元素；JSON/HTML 自带展开按钮，不再套一层 role=button
     const expandable = control === 'json' || control === 'html';
     const activatable =
@@ -844,7 +827,9 @@ export default function TableContent({
         widthRange
           ? {
               style: {
-                width: widthRange.min,
+                // 审计日志的详细信息列是页面主体：用 100% 吸收剩余宽度，
+                // 避免像固定 width=320 那样把富余空间让给用户名等非主体列
+                width: detailFillsWidth ? '100%' : widthRange.min,
                 minWidth: widthRange.min,
                 maxWidth: widthRange.max,
                 overflow: 'hidden',

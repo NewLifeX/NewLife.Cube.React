@@ -7,6 +7,7 @@
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { Drawer, Layout } from 'antd';
+import { useLocation } from 'react-router-dom';
 import SiderMenu from './SiderMenu';
 import HeaderBar from './HeaderBar';
 import TabsView from '@/components/TabsView';
@@ -16,6 +17,7 @@ import AiAssistant from '@/components/ai/AiAssistant';
 import { getConfig } from '@/configure';
 import { useSiteStore } from '@/stores/site';
 import { readSidebarCollapsed, writeSidebarCollapsed } from '@/stores/layout';
+import { isAuditLogPage } from '@/utils/audit';
 
 const { Sider, Content, Footer } = Layout;
 
@@ -30,6 +32,9 @@ function isMobileViewport() {
 export default function MainLayout({ children }: { children: ReactNode }) {
   const cfg = getConfig().ui.layout;
   const base = getConfig().base;
+  const location = useLocation();
+  // 审计日志的主体是日志正文：去掉 1440px 居中上限，让详细信息列拿到更多空间
+  const widePage = isAuditLogPage(undefined, location.pathname);
   const siteConfig = useSiteStore((s) => s.config);
   const loadSite = useSiteStore((s) => s.load);
   const [collapsed, setCollapsed] = useState(() => readSidebarCollapsed(cfg.sider.defaultCollapsed));
@@ -112,7 +117,7 @@ export default function MainLayout({ children }: { children: ReactNode }) {
         )}
         <TabsView />
         <Content className="cube-shell-body">
-          <div className="cube-shell-page-container">
+          <div className={`cube-shell-page-container${widePage ? ' cube-shell-page-container--wide' : ''}`}>
             <UserNav />
             {children}
           </div>

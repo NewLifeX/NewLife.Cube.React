@@ -481,6 +481,11 @@ select {
   margin: 0 auto;
 }
 
+/* 审计日志等宽表页：主体是日志内容，去掉 1440px 上限，让详细信息列拿到更多宽度 */
+.cube-shell-page-container--wide {
+  width: 100%;
+}
+
 /* 页脚（默认隐藏，ui.layout.footer.show 开启时紧凑显示，不挤压内容区） */
 .cube-shell-footer.ant-layout-footer {
   padding: 0 24px 12px !important;
