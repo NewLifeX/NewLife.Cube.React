@@ -90,16 +90,16 @@ test('登录 → 工作台 → 列表/搜索/新增/导出 → 通知 → 个人
 
     // ── 3. 语言切换：英文侧栏/列头与 html lang 正确，再切回中文 ─────────────
     await page.goto('/Admin/User');
-    await expect(page.getByRole('columnheader', { name: '名称', exact: true })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('columnheader', { name: '用户', exact: true })).toBeVisible({ timeout: 15000 });
     await switchLanguage(page, /English/);
     await expect(page.locator('html')).toHaveAttribute('lang', 'en-US');
     // 后端中英文菜单翻译完整度随上游语言包变化，选一个当前确有英文译名的菜单断言
     await expect(page.locator('.cube-shell-menu')).toContainText('User online');
-    await expect(page.getByRole('columnheader', { name: 'Name', exact: true })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('columnheader', { name: 'User', exact: true })).toBeVisible({ timeout: 15000 });
     await switchLanguage(page, /简体中文/);
     await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
     await expect(page.locator('.cube-shell-menu')).toContainText('用户在线');
-    await expect(page.getByRole('columnheader', { name: '名称', exact: true })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('columnheader', { name: '用户', exact: true })).toBeVisible({ timeout: 15000 });
 
     // ── 4. 实体列表：有数据行、分页与总数可见 ──────────────────────────────
     const listResponsePromise = page.waitForResponse(
