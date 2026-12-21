@@ -473,7 +473,7 @@ function EnableSwitch({
  * - JSON 展示格式化后的全文；HTML 展示前必须经 `sanitizeRichHtml` 净化再交给 DOM。
  * - 截断预览仍保留原生 `title`，鼠标悬浮即可看全文；空值不弹层。
  */
-function ExpandableCell({ kind, raw }: { kind: 'json' | 'html'; raw: unknown }) {
+function ExpandableCell({ kind, raw, fill = false }: { kind: 'json' | 'html'; raw: unknown; fill?: boolean }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   if (raw === null || raw === undefined || raw === '') return <span>-</span>;
@@ -481,7 +481,10 @@ function ExpandableCell({ kind, raw }: { kind: 'json' | 'html'; raw: unknown }) 
   const text = String(raw);
   const fullText = kind === 'json' ? formatJsonText(raw) : text;
   const plainText = kind === 'json' ? fullText : text.replace(/<[^>]+>/g, '');
-  const preview = kind === 'json' ? jsonPreview(raw, 60) : plainText.slice(0, 60);
+  // 审计日志正文列按列宽显示全文，交给 CSS 在空间不足时才省略；其余页面保留 60 字摘要
+  const preview = kind === 'json'
+    ? (fill ? fullText.slice(0, 2000) : jsonPreview(raw, 60))
+    : (fill ? plainText.slice(0, 2000) : plainText.slice(0, 60));
   const titleText = kind === 'json' ? fullText : plainText;
   const close = () => {
     setOpen(false);
@@ -538,7 +541,7 @@ function ExpandableCell({ kind, raw }: { kind: 'json' | 'html'; raw: unknown }) 
         className="cube-cell-expand"
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={`${t('展开')}: ${preview}`}
+        aria-label={`${t('展开')}: ${fill ? preview.slice(0, 200) : preview}`}
         title={titleText}
         onClick={(e) => e.stopPropagation()}
         onDoubleClick={(e) => e.stopPropagation()}
@@ -552,6 +555,7 @@ function ExpandableCell({ kind, raw }: { kind: 'json' | 'html'; raw: unknown }) 
           display: 'inline-flex',
           alignItems: 'center',
           maxWidth: '100%',
+          ...(fill ? { width: '100%', minWidth: 0 } : {}),
           padding: 0,
           border: 0,
           background: 'transparent',
@@ -568,7 +572,12 @@ function ExpandableCell({ kind, raw }: { kind: 'json' | 'html'; raw: unknown }) 
             overflow: 'hidden',
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
-            ...(kind === 'json' ? { fontFamily: 'monospace', fontSize: 12 } : { maxWidth: 200 }),
+            ...(fill
+              ? { flex: '1 1 auto', minWidth: 0, maxWidth: '100%' }
+              : kind === 'json'
+                ? {}
+                : { maxWidth: 200 }),
+            ...(kind === 'json' ? { fontFamily: 'monospace', fontSize: 12 } : {}),
           }}
         >
           {preview}
@@ -590,6 +599,7 @@ function CellRenderer({
   canEdit,
   readOnly,
   onToggled,
+  fillPreview = false,
 }: {
   field: FieldMapping;
   row: Record<string, unknown>;
@@ -600,6 +610,8 @@ function CellRenderer({
   canEdit?: boolean;
   readOnly?: boolean;
   onToggled?: () => void;
+  /** 审计日志正文列：预览按列宽铺满，不截 60 字、不设 200px 预览上限 */
+  fillPreview?: boolean;
 }) {
   const meta = toFieldMeta(field.field);
   const control = resolveListControl(meta);
@@ -689,9 +701,9 @@ function CellRenderer({
     case 'image':
       return raw ? <img src={String(raw)} alt="" style={{ width: 40, height: 40, objectFit: 'cover', borderRadius: 4 }} /> : '-';
     case 'json':
-      return <ExpandableCell kind="json" raw={raw} />;
+      return <ExpandableCell kind="json" raw={raw} fill={fillPreview} />;
     case 'html':
-      return <ExpandableCell kind="html" raw={raw} />;
+      return <ExpandableCell kind="html" raw={raw} fill={fillPreview} />;
     case 'lov':
       return <LovCell value={raw} lovCode={meta.lovCode} dataSource={meta.dataSource} />;
     case 'file':
@@ -831,7 +843,7 @@ export default function TableContent({
                 // 避免像固定 width=320 那样把富余空间让给用户名等非主体列
                 width: detailFillsWidth ? '100%' : widthRange.min,
                 minWidth: widthRange.min,
-                maxWidth: widthRange.max,
+                maxWidth: detailFillsWidth ? 'none' : widthRange.max,
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
               },
@@ -857,6 +869,7 @@ export default function TableContent({
             canEdit={canEdit}
             readOnly={readOnly}
             onToggled={onToggled}
+            fillPreview={detailFillsWidth}
           />
         );
         if (!activatable) return content;

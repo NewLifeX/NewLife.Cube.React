@@ -114,9 +114,42 @@ describe('列宽区间渲染（SPA-21s）', () => {
     const remark = cellStyle(container, 1).style;
     expect(remark.width).toBe('100%');
     expect(remark.minWidth).toBe('320px');
-    expect(remark.maxWidth).toBe('640px');
+    expect(remark.maxWidth).toBe('none');
     // 非详情列不跟着改成 100%
     expect(cellStyle(container, 0).style.width).toBe('120px');
     expect(cellStyle(container, 2).style.width).toBe('80px');
+  });
+
+  it('审计日志 HTML 正文列按列宽显示全文预览，空间不足时才省略', () => {
+    const remarkText = '甲'.repeat(120);
+    const fields: FieldMapping[] = [
+      {
+        widget: 'text',
+        field: {
+          name: 'Remark',
+          typeName: 'String',
+          displayName: '详细信息',
+          itemType: 'html',
+          minWidth: 320,
+          maxWidth: 640,
+        },
+      },
+    ];
+    const { container } = render(
+      <App>
+        <TableContent fields={fields} data={[{ Remark: remarkText }]} selectable={false} auditMode />
+      </App>,
+    );
+
+    const trigger = container.querySelector('.cube-cell-expand') as HTMLElement;
+    const preview = container.querySelector('.cube-cell-expand-preview') as HTMLElement;
+    expect(preview.textContent).toBe(remarkText);
+    expect(trigger.style.width).toBe('100%');
+    expect(preview.style.textOverflow).toBe('ellipsis');
+    expect(preview.style.maxWidth).toBe('100%');
+    // 不再被 200px 预览上限或 640px 列上限提前截断
+    expect(preview.style.maxWidth).not.toBe('200px');
+    expect(cellStyle(container, 0).style.width).toBe('100%');
+    expect(cellStyle(container, 0).style.maxWidth).toBe('none');
   });
 });
