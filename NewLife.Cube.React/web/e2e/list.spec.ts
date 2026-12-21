@@ -188,8 +188,9 @@ test.describe('通用列表页（/Admin/User）', () => {
     await firstRow.getByRole('button', { name: '查看' }).click();
     await page.waitForSelector('.ant-modal:not([style*="display: none"])', { timeout: 8000 });
     const modal = page.locator('.ant-modal:not([style*="display: none"])');
-    await expect(modal.locator('.ant-descriptions-item-label').first()).toBeVisible();
-    await expect(modal.locator('.ant-descriptions-item-content').first()).toBeVisible();
+    await expect(modal.locator('.cube-audit-detail')).toBeVisible();
+    await expect(modal.locator('.cube-audit-detail-article')).toBeVisible();
+    await expect(modal.locator('.cube-audit-detail-hero')).toBeVisible();
     // 关闭详情
     await modal.locator('.ant-modal-close').click();
     await expect(modal).toHaveCount(0, { timeout: 8000 });
@@ -200,8 +201,8 @@ test.describe('通用列表页（/Admin/User）', () => {
     await page.locator(ROW).first().getByRole('button', { name: '查看' }).click();
     await page.waitForSelector('.ant-modal:not([style*="display: none"])', { timeout: 8000 });
     const modal2 = page.locator('.ant-modal:not([style*="display: none"])');
-    await expect(modal2.locator('.ant-descriptions-item-label').first()).toBeVisible();
-    await expect(modal2.locator('.ant-descriptions-item-content').first()).toBeVisible();
+    await expect(modal2.locator('.cube-audit-detail')).toBeVisible();
+    await expect(modal2.locator('.cube-audit-detail-article')).toBeVisible();
     // 清理：关闭弹窗，避免影响后续用例
     await modal2.locator('.ant-modal-close').click().catch(() => undefined);
   });

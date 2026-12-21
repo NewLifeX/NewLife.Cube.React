@@ -12,7 +12,9 @@ import { t } from '@/i18n';
 import { getValueByKey } from '@/utils/url';
 import { groupByCategory, hasCategory } from '@/utils/fieldControl';
 import { toFieldMeta, type FieldMeta } from '@/types/field';
+import { isAuditLogPage } from '@/utils/audit';
 import { formatDetailValue } from './detailValue';
+import AuditLogDetailDialog from './AuditLogDetailDialog';
 import type { FieldMapping } from '@newlifex/cube';
 
 export interface DetailDialogProps {
@@ -25,10 +27,18 @@ export interface DetailDialogProps {
   fields: FieldMapping[];
   /** 回退行数据（详情接口失败时直接用列表行渲染） */
   row?: Record<string, unknown> | null;
+  /** 列表字段元数据。日志详情里的星尘调用链地址只在 list 字段下发，详情复用它的 url/text */
+  linkFields?: FieldMapping[];
   onClose: () => void;
 }
 
-export default function DetailDialog({ open, apiPrefix, id, fields, row, onClose }: DetailDialogProps) {
+export default function DetailDialog(props: DetailDialogProps) {
+  // 审计日志有专门的阅读版式：结论/动作置顶、正文优先、右侧调用链与上下文；其他实体保持通用描述列表
+  if (isAuditLogPage(undefined, props.apiPrefix)) return <AuditLogDetailDialog {...props} />;
+  return <EntityDetailDialog {...props} />;
+}
+
+function EntityDetailDialog({ open, apiPrefix, id, fields, row, onClose }: DetailDialogProps) {
   const [detail, setDetail] = useState<Record<string, unknown> | null>(null);
 
   // 打开时拉取详情，失败用行数据兜底

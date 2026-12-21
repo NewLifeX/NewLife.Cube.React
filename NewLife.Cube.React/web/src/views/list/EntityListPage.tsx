@@ -1178,6 +1178,7 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
             : null
         }
         fields={detailFields.length ? detailFields : listFields}
+        linkFields={listFields}
         row={detailDialog.row}
         onClose={() => setDetailDialog({ open: false, row: null })}
       />
