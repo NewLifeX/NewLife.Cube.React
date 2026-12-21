@@ -449,6 +449,60 @@
   box-shadow: 0 0 0 2px var(--cube-primary-soft);
 }
 
+/* 用户列表首列：头像 + 显示名 + @账号/脱敏联系方式 */
+.cube-user-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  width: 100%;
+}
+
+.cube-user-identity-link {
+  width: 100%;
+  color: inherit;
+  text-decoration: none;
+}
+
+.cube-user-identity-link:hover {
+  color: inherit;
+  text-decoration: none;
+}
+
+.cube-user-identity-link:hover .cube-user-identity__name {
+  color: var(--cube-primary);
+}
+
+.cube-user-identity__avatar {
+  flex: 0 0 auto;
+  font-weight: 600;
+}
+
+.cube-user-identity__copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.cube-user-identity__name,
+.cube-user-identity__meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cube-user-identity__name {
+  color: var(--cube-text);
+  font-weight: 500;
+}
+
+.cube-user-identity__meta {
+  color: var(--cube-text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
 .cube-user-detail-header {
   display: flex;
   align-items: center;

@@ -97,6 +97,8 @@ export interface PageExtension {
   rowLink?: RowLinkExtension;
   /** 追加自定义列（渲染在元数据列之后、操作列之前） */
   extraColumns?: (ctx: PageExtensionContext) => ColumnsType<Record<string, unknown>>;
+  /** 前置自定义列（渲染在元数据列之前，可用于把分散的身份字段合并为首列） */
+  leadingColumns?: (ctx: PageExtensionContext) => ColumnsType<Record<string, unknown>>;
   /** 搜索区追加区块（渲染在搜索按钮右侧，不替换默认搜索控件） */
   searchExtra?: (ctx: PageExtensionContext & { fields: FieldMeta[] }) => ReactNode;
   /** 工具栏追加区块（渲染在工具栏右侧） */

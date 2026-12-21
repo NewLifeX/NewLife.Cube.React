@@ -348,6 +348,31 @@ describe('TableContent 列呈现与数据动作（LIST-12/15/16）', () => {
     expect(screen.getAllByTestId('ext-cell')).toHaveLength(2);
   });
 
+  it('leadingColumns 渲染在元数据列之前，extraColumns 仍排在元数据列之后', () => {
+    render(
+      <TableContent
+        fields={FIELDS}
+        data={DATA}
+        selectable={false}
+        leadingColumns={[
+          {
+            title: '用户',
+            key: 'lead',
+            render: (_, row) => <span data-testid="lead-cell">{String(row.Name)}</span>,
+          },
+        ]}
+        extraColumns={[{ title: '扩展列', key: 'ext', render: () => <span>扩展内容</span> }]}
+      />,
+    );
+    const headers = Array.from(document.querySelectorAll('.ant-table-thead th')).map((th) =>
+      th.textContent?.replace(/\s+/g, ''),
+    );
+    expect(headers[0]).toBe('用户');
+    expect(headers[1]).toBe('名称');
+    expect(headers).toContain('扩展列');
+    expect(screen.getAllByTestId('lead-cell')).toHaveLength(2);
+  });
+
   it('rowActions 支持按行计算（META-6）', () => {
     const onRowAction = vi.fn();
     render(

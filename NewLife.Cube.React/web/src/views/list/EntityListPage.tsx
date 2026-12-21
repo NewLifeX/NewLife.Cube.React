@@ -924,6 +924,7 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
   );
   const toolbarExtraNode = useMemo(() => extension?.toolbarExtra?.(extensionCtx), [extension, extensionCtx]);
   const extraColumns = useMemo(() => extension?.extraColumns?.(extensionCtx), [extension, extensionCtx]);
+  const leadingColumns = useMemo(() => extension?.leadingColumns?.(extensionCtx), [extension, extensionCtx]);
   const closeDialog = () => setDialog({ open: false, mode: 'add', row: null });
 
   const content = (
@@ -1065,6 +1066,7 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
             loading={loading}
             pkField={pkField}
             treeField={treeField}
+            leadingColumns={leadingColumns}
             extraColumns={extraColumns}
             canView={canView}
             canEdit={canEdit}

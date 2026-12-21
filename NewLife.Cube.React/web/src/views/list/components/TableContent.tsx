@@ -130,6 +130,8 @@ export interface TableContentProps {
   onActivate?: (field: string, row: Record<string, unknown>, event: React.MouseEvent | React.KeyboardEvent) => void;
   /** 页面扩展追加的自定义列（META-6），渲染在元数据列之后、操作列之前 */
   extraColumns?: ColumnsType<Record<string, unknown>>;
+  /** 页面扩展追加的前置自定义列，渲染在元数据列之前 */
+  leadingColumns?: ColumnsType<Record<string, unknown>>;
   /** 页面是否只读（只读控制器：Enable 开关退化为只读） */
   readOnly?: boolean;
   /** 实体路径前缀，用于 Enable 开关 `PUT {type}/{id}`；缺省时开关禁用 */
@@ -792,6 +794,7 @@ export default function TableContent({
   activateFields,
   activateTitle,
   onActivate,
+  leadingColumns,
   extraColumns,
   statData,
   fixedFields,
@@ -811,7 +814,7 @@ export default function TableContent({
   // 存在列宽区间的列时切到 auto 表格布局：固定布局会把 width 当成硬约束，内容无法按区间撑开
   const hasWidthRange = presentations.some((p) => !!p.widthRange?.auto);
   const tableLayout = hasWidthRange ? 'auto' : undefined;
-  const columns: ColumnsType<Record<string, unknown>> = presentations.map(({ meta, control, width, align, label, widthRange }, i) => {
+  const fieldColumns: ColumnsType<Record<string, unknown>> = presentations.map(({ meta, control, width, align, label, widthRange }, i) => {
     const field = fields[i];
     // 行内跳转：仅对未自带链接的字段生效，避免 <a> 嵌套交互元素；JSON/HTML 自带展开按钮，不再套一层 role=button
     const expandable = control === 'json' || control === 'html';
@@ -899,6 +902,8 @@ export default function TableContent({
     };
   });
 
+  // 前置扩展列（如用户列表的复合身份列）排在元数据列之前、勾选列之后
+  const columns: ColumnsType<Record<string, unknown>> = [...(leadingColumns ?? []), ...fieldColumns];
   // 操作列：查看（只读/无编辑权限时）+ 编辑 + 删除（软删除行显示「恢复」）
   if (extraColumns?.length) columns.push(...extraColumns);
   const isSoftDeleted = (row: Record<string, unknown>) => {
@@ -1061,6 +1066,9 @@ export default function TableContent({
     let index = 0;
     if (treeField) cells.push(<Table.Summary.Cell key="__stat-expand" index={index++} />);
     if (selectable) cells.push(<Table.Summary.Cell key="__stat-select" index={index++} />);
+    for (let i = 0; i < (leadingColumns?.length ?? 0); i++) {
+      cells.push(<Table.Summary.Cell key={`__stat-leading-${i}`} index={index++} />);
+    }
     presentations.forEach((p) => {
       cells.push(
         <Table.Summary.Cell key={`__stat-${p.meta.name}`} index={index++} align={p.align} className={p.meta.class}>
