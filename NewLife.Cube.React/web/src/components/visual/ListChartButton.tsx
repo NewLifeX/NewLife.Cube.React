@@ -103,6 +103,9 @@ export interface ListChartButtonProps {
 
 type ChartResult = { ok: true; data: unknown } | { ok: false; error: unknown };
 
+/** 图表弹窗宽度：桌面双列时单张图仍有足够阅读宽度 */
+export const CHART_DIALOG_WIDTH = 1200;
+
 /** 从请求异常里提取可读原因（仅作加载失败提示的补充） */
 function failureReason(error: unknown): string {
   if (typeof error !== "object" || error === null) return "";
@@ -200,7 +203,7 @@ export default function ListChartButton({
       <Modal
         open={visible}
         title={t("图表")}
-        width={960}
+        width={CHART_DIALOG_WIDTH}
         footer={null}
         destroyOnHidden
         onCancel={() => setVisible(false)}

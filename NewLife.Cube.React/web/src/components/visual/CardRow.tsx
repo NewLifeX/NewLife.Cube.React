@@ -30,7 +30,7 @@ import {
 } from "@newlifex/cube";
 import { localizeChartData, translateChartDeclaration } from "@/utils/chartI18n";
 import { ChartPanel } from "@/views/list/components/ChartView";
-import { buildChartEntries, type ChartEntry } from "./ListChartButton";
+import { buildChartEntries, CHART_DIALOG_WIDTH, type ChartEntry } from "./ListChartButton";
 
 export interface CardRowProps {
   items?: CubeCardItem[];
@@ -511,7 +511,7 @@ export default function CardRow({
       <Modal
         open={Boolean(dialog)}
         title={dialog?.title ?? translate("图表")}
-        width={960}
+        width={CHART_DIALOG_WIDTH}
         footer={null}
         destroyOnHidden
         onCancel={closeDialog}
