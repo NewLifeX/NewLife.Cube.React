@@ -1,24 +1,27 @@
 /**
- * 壳层 Store：统一固定为左侧导航 + 顶栏 + 内容区。
+ * 布局 Store（B-07：左右 / 上下 / 混合三种布局，持久化到 localStorage）
  *
- * 旧版曾持久化 side/top/mix 三种布局；升级后不再提供切换，
- * 旧本地值（包括 top/mix）一律回落到统一壳层 side。
- * 侧栏折叠仅是本机可用性偏好，额外提供安全读写辅助。
+ * - side：左侧导航 + 顶栏（默认，对齐设计稿壳层）
+ * - top：顶部横向导航，无侧栏
+ * - mix：顶部一级导航 + 左侧二级导航
+ *
+ * 布局、主题与语言相互独立；侧栏折叠偏好使用单独的本地键。
  */
 import { create } from 'zustand';
 
-/** 固定壳层模式 */
-export type LayoutMode = 'side';
+/** 布局模式 */
+export type LayoutMode = 'side' | 'top' | 'mix';
 
 export const LAYOUT_KEY = 'cube-layout-mode';
 export const SIDEBAR_COLLAPSED_KEY = 'cube-sidebar-collapsed';
 
-/** 旧 top/mix 或其他值全部回落到统一壳层。 */
-export function resolveLayoutMode(_saved?: string | null): LayoutMode {
+/** 旧值或非法值回退左右布局。 */
+export function resolveLayoutMode(saved?: string | null): LayoutMode {
+  if (saved === 'top' || saved === 'mix') return saved;
   return 'side';
 }
 
-/** 读取旧布局值；仅用于兼容迁移，不再决定渲染分支。 */
+/** 读取持久化布局。 */
 export function readStoredLayoutMode(): LayoutMode {
   try {
     return resolveLayoutMode(localStorage.getItem(LAYOUT_KEY));
@@ -50,10 +53,20 @@ export function writeSidebarCollapsed(collapsed: boolean): void {
 
 interface LayoutState {
   mode: LayoutMode;
+  setMode: (mode: LayoutMode) => void;
 }
 
-export const useLayoutStore = create<LayoutState>(() => ({
+export const useLayoutStore = create<LayoutState>((set) => ({
   mode: readStoredLayoutMode(),
+  setMode: (mode) => {
+    const next = resolveLayoutMode(mode);
+    set({ mode: next });
+    try {
+      localStorage.setItem(LAYOUT_KEY, next);
+    } catch {
+      // 隐私模式/禁用存储：仅本次会话生效。
+    }
+  },
 }));
 
 export default useLayoutStore;

@@ -1,8 +1,8 @@
 /**
- * 主布局（统一固定壳层：Sider 动态菜单 + Header + 多标签 + Content + Footer）
+ * 主布局（Sider 动态菜单 + Header + 多标签 + Content + Footer）
  *
- * - 不再提供 side/top/mix 切换；旧本地值一律进入当前统一壳层
- * - 桌面端：左侧 Sider 可折叠并记住折叠偏好；移动端（<lg）使用 Drawer 导航
+ * - 布局模式（B-07）：side 左右 / top 顶部 / mix 混合（顶部一级 + 左侧二级），持久化
+ * - 桌面端：左侧 Sider 可折叠并记住折叠偏好；移动端（<lg）使用 Drawer 导航（B-10）
  * - Content 内容居中限制最大宽度，保证大屏观感
  */
 import { useEffect, useState, type ReactNode } from 'react';
@@ -16,7 +16,9 @@ import { t } from '@/i18n';
 import AiAssistant from '@/components/ai/AiAssistant';
 import { getConfig } from '@/configure';
 import { useSiteStore } from '@/stores/site';
-import { readSidebarCollapsed, writeSidebarCollapsed } from '@/stores/layout';
+import { readSidebarCollapsed, useLayoutStore, writeSidebarCollapsed } from '@/stores/layout';
+import { useMenuStore } from '@/stores/menu';
+import { findRootMenu } from '@/utils/menuNav';
 import { isAuditLogPage } from '@/utils/audit';
 
 const { Sider, Content, Footer } = Layout;
@@ -37,6 +39,8 @@ export default function MainLayout({ children }: { children: ReactNode }) {
   const widePage = isAuditLogPage(undefined, location.pathname);
   const siteConfig = useSiteStore((s) => s.config);
   const loadSite = useSiteStore((s) => s.load);
+  const layoutMode = useLayoutStore((s) => s.mode);
+  const flatMenus = useMenuStore((s) => s.flatMenus);
   const [collapsed, setCollapsed] = useState(() => readSidebarCollapsed(cfg.sider.defaultCollapsed));
   const [isMobile, setIsMobile] = useState(isMobileViewport);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -74,7 +78,9 @@ export default function MainLayout({ children }: { children: ReactNode }) {
     logo: siteConfig?.logo || base.logo,
   };
 
-  const showSider = cfg.sider.show;
+  // 混合布局：侧栏只显示当前一级菜单的子项
+  const mixRoot = layoutMode === 'mix' ? findRootMenu(flatMenus, location.pathname) : null;
+  const showSider = cfg.sider.show && layoutMode !== 'top';
 
   const siderPanel = (isDrawer: boolean) => (
     <div className="cube-shell-sider-panel">
@@ -88,7 +94,7 @@ export default function MainLayout({ children }: { children: ReactNode }) {
         </div>
       </div>
       <div className="cube-shell-menu-wrap">
-        <SiderMenu onNavigate={isDrawer ? () => setDrawerOpen(false) : undefined} />
+        <SiderMenu onNavigate={isDrawer ? () => setDrawerOpen(false) : undefined} root={isDrawer ? null : mixRoot} />
       </div>
       <div className="cube-shell-menu-footer">NewLife.Cube.React</div>
     </div>
@@ -113,7 +119,7 @@ export default function MainLayout({ children }: { children: ReactNode }) {
       )}
       <Layout className="cube-main-content">
         {cfg.header.show && (
-          <HeaderBar collapsed={collapsed} showToggle={isMobile || cfg.sider.show} onToggle={toggleNav} />
+          <HeaderBar collapsed={collapsed} showToggle={isMobile || layoutMode !== 'top'} onToggle={toggleNav} />
         )}
         <TabsView />
         <Content className="cube-shell-body">

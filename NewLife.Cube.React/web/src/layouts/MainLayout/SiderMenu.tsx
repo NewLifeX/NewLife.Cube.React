@@ -4,26 +4,32 @@
  * - 当前路径高亮（精确匹配优先、其次最长前缀）并展开父级
  * - 统一打开规则：newWindow > 站外整页跳转 > SPA 路由
  * - 菜单 key 与历史 `~/`、`/~/` 前缀统一归一
+ * - 支持按根菜单过滤（mix 布局下只显示当前一级菜单的子项）
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Menu } from 'antd';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useMenuStore } from '@/stores/menu';
-import { buildMenuTreeFromFlat, openMenuTarget, resolveMenuSelection } from '@/utils/menuNav';
+import { useMenuStore, type FlatMenuItem } from '@/stores/menu';
+import { buildMenuItemsFromFlat, buildMenuTreeFromFlat, openMenuTarget, resolveMenuSelection } from '@/utils/menuNav';
 import { getMenuRenderKey } from '@/utils/menuItems';
 
 export interface SiderMenuProps {
   /** 导航后回调（移动端关闭抽屉） */
   onNavigate?: () => void;
+  /** 仅显示指定根菜单的子项（mix 布局） */
+  root?: FlatMenuItem | null;
 }
 
-export default function SiderMenu({ onNavigate }: SiderMenuProps) {
+export default function SiderMenu({ onNavigate, root }: SiderMenuProps) {
   const flatMenus = useMenuStore((s) => s.flatMenus);
   const navigate = useNavigate();
   const location = useLocation();
 
-  // flatMenus 是含各级子项的全量扁平列表，只按根级渲染，子项由 children 展开。
-  const items = useMemo(() => buildMenuTreeFromFlat(flatMenus), [flatMenus]);
+  // flatMenus 是含各级子项的全量扁平列表；无 root 时只按根级渲染，子项由 children 展开。
+  const items = useMemo(
+    () => (root ? buildMenuItemsFromFlat(root.children ?? []) : buildMenuTreeFromFlat(flatMenus)),
+    [root, flatMenus],
+  );
   const { selected, openKeys: routeOpenKeys } = useMemo(
     () => resolveMenuSelection(flatMenus, location.pathname),
     [flatMenus, location.pathname],

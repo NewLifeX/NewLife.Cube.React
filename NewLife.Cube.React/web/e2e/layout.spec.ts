@@ -42,6 +42,32 @@ test.describe('面包屑（FND-7）', () => {
   });
 });
 
+test.describe('布局切换（B-07）', () => {
+  test('可在左右、顶部、混合布局间切换，刷新后保持', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('.cube-shell-sider')).toBeVisible({ timeout: 10000 });
+
+    const switcher = page.getByRole('button', { name: '切换布局' });
+    await switcher.click();
+    await page.getByRole('menuitem', { name: '顶部布局' }).click();
+    await expect(page.locator('.cube-shell-top-menu')).toBeVisible({ timeout: 8000 });
+    await expect(page.locator('.cube-shell-sider')).toHaveCount(0);
+
+    await page.reload();
+    await expect(page.locator('.cube-shell-top-menu')).toBeVisible({ timeout: 8000 });
+
+    await page.getByRole('button', { name: '切换布局' }).click();
+    await page.getByRole('menuitem', { name: '混合布局' }).click();
+    await expect(page.locator('.cube-shell-top-menu')).toBeVisible({ timeout: 8000 });
+    await expect(page.locator('.cube-shell-sider')).toBeVisible({ timeout: 8000 });
+
+    await page.getByRole('button', { name: '切换布局' }).click();
+    await page.getByRole('menuitem', { name: '左右布局' }).click();
+    await expect(page.locator('.cube-shell-top-menu')).toHaveCount(0);
+    await expect(page.locator('.cube-shell-sider')).toBeVisible({ timeout: 8000 });
+  });
+});
+
 test.describe('登录守卫回跳（FND-6）', () => {
   test('未登录访问受保护页 → 跳登录并携带回跳参数', async ({ browser }) => {
     // 显式清空登录态，避免继承 project 级 storageState
