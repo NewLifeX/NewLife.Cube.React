@@ -1,6 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <!-- 本地联调：在 VS 打开 魔方React.Local.slnx，或命令行传 -p:UseLocalNewLifeSource=true 时改引同级 NewLife.Cube 源码；主解决方案始终走 NuGet，避免方案还原因引用未加入方案的外部项目而报 NU1105 -->
+    <NewLifeSourceRoot Condition="'$(NewLifeSourceRoot)' == ''">$(MSBuildProjectDirectory)\..\..</NewLifeSourceRoot>
+    <UseLocalNewLifeSource Condition="'$(SolutionFileName)' == '魔方React.Local.slnx'">true</UseLocalNewLifeSource>
     <OutputType>Library</OutputType>
     <TargetFrameworks>net6.0;net7.0;net8.0;net9.0;net10.0;net11.0</TargetFrameworks>
     <AssemblyTitle>Cube React Skin</AssemblyTitle>
@@ -96,20 +99,21 @@
 
   <ItemGroup>
     <!--
-      开发阶段：本地联动本仓库源码。
-      同级目录存在 C:\X\NewLife.Cube 时走项目引用，直接吃未发布的契约改动（cards/charts/renderer）；
-      该目录不存在（CI、独立克隆、打包）时回落到 NuGet 正式版，保证外部使用者不受影响。
+      本地联调：打开 魔方React.Local.slnx，或在命令行传 -p:UseLocalNewLifeSource=true，改引同级 NewLife.Cube 源码，
+      直接吃未发布的契约改动（cards/charts/renderer）；默认主解决方案使用 NuGet 包，
+      保证独立克隆、CI 与 Visual Studio 方案还原不受外部项目影响。
       本库先发测试版后，本仓把版本号提到新版即可，无需再改这里。
     -->
-    <ProjectReference Include="..\..\NewLife.Cube\NewLife.Cube\NewLife.Cube.csproj"
-                      Condition="Exists('..\..\NewLife.Cube\NewLife.Cube\NewLife.Cube.csproj')" />
+    <ProjectReference Include="$(NewLifeSourceRoot)\NewLife.Cube\NewLife.Cube\NewLife.Cube.csproj"
+                      Condition="'$(UseLocalNewLifeSource)' == 'true'" />
     <PackageReference Include="NewLife.Cube" Version="6.17.2026.1220-beta1609"
-                      Condition="!Exists('..\..\NewLife.Cube\NewLife.Cube\NewLife.Cube.csproj')" />
+                      Condition="'$(UseLocalNewLifeSource)' != 'true'" />
     <!-- 直接引用 Core：导入 build/NewLife.Core.props，使本包 Locales/*.yml 自动编译进词表 -->
     <!-- 版本须与所引 NewLife.Cube 源码一致，否则项目引用下会出现包降级（NU1605） -->
     <PackageReference Include="NewLife.Core" Version="12.1.2026.1209-beta0232" />
-    <!-- Cube 6.17 起实体统一 Id 命名（Roles/Menus/Users 等），依赖 XCode 12.4+ 的 I*Id 契约；三者须同批升级 -->
-    <PackageReference Include="NewLife.XCode" Version="12.4.2026.1220-beta1614" />
+    <!-- Cube 6.17 起实体统一 Id 命名（Roles/Menus/Users 等），依赖 XCode 12.4+ 的 I*Id 契约；三者须同批升级。本地源码模式下由 Cube 的依赖或 XCode 源码提供，固定此包会与源码版本冲突（NU1605） -->
+    <PackageReference Include="NewLife.XCode" Version="12.4.2026.1220-beta1614"
+                      Condition="'$(UseLocalNewLifeSource)' != 'true'" />
   </ItemGroup>
 
 </Project>
