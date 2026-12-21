@@ -7,7 +7,13 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Dropdown, Menu, Tabs } from 'antd';
-import { CloseOutlined, DownOutlined, ReloadOutlined } from '@ant-design/icons';
+import {
+  CloseOutlined,
+  ColumnWidthOutlined,
+  DownOutlined,
+  LineOutlined,
+  ReloadOutlined,
+} from '@ant-design/icons';
 import { useLocation, useMatches, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { buildTabId, useTabsStore } from '@/stores/tabs';
@@ -169,10 +175,10 @@ export default function TabsView() {
 
   const moreMenu = {
     items: [
-      { key: 'refresh', icon: <ReloadOutlined />, label: t('刷新当前') },
+      { key: 'refresh', icon: <ReloadOutlined aria-hidden="true" />, label: t('刷新当前') },
       { type: 'divider' as const },
-      { key: 'others', label: t('关闭其他') },
-      { key: 'all', label: t('关闭全部') },
+      { key: 'others', icon: <ColumnWidthOutlined aria-hidden="true" />, label: t('关闭其他') },
+      { key: 'all', icon: <LineOutlined aria-hidden="true" />, label: t('关闭全部') },
     ],
     onClick: ({ key }: { key: string }) => {
       if (key === 'refresh') refreshTab(activeId);
@@ -263,19 +269,29 @@ export default function TabsView() {
             items={[
               {
                 key: 'refresh',
-                icon: <ReloadOutlined />,
+                icon: <ReloadOutlined aria-hidden="true" />,
                 label: t('刷新当前'),
                 disabled: !contextState.refresh,
               },
               { type: 'divider' as const },
               {
                 key: 'close',
-                icon: <CloseOutlined />,
+                icon: <CloseOutlined aria-hidden="true" />,
                 label: t('关闭当前'),
                 disabled: !contextState.close,
               },
-              { key: 'others', label: t('关闭其他'), disabled: !contextState.closeOthers },
-              { key: 'all', label: t('关闭全部'), disabled: !contextState.closeAll },
+              {
+                key: 'others',
+                icon: <ColumnWidthOutlined aria-hidden="true" />,
+                label: t('关闭其他'),
+                disabled: !contextState.closeOthers,
+              },
+              {
+                key: 'all',
+                icon: <LineOutlined aria-hidden="true" />,
+                label: t('关闭全部'),
+                disabled: !contextState.closeAll,
+              },
             ]}
           />
         </div>
