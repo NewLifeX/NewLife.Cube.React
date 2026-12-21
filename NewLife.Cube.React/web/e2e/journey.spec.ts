@@ -130,7 +130,7 @@ test('登录 → 工作台 → 列表/搜索/新增/导出 → 通知 → 个人
     await expect(page.locator('.ant-table-tbody .ant-empty-description', { hasText: '暂无数据' }).first()).toBeVisible();
 
     // ── 6. 新增（只填必填项）→ 列表可查 ───────────────────────────────────
-    await page.locator('.cube-page-actions').getByRole('button', { name: /新增/ }).click();
+    await page.getByTestId('list-add').click();
     const modal = page.locator('.ant-modal:visible');
     await expect(modal).toBeVisible({ timeout: 15000 });
     await modal.getByRole('textbox', { name: '名称' }).fill(name);

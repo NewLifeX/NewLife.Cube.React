@@ -13,7 +13,7 @@ test.describe('列表表单打开方式', () => {
     await page.reload();
     await page.waitForSelector(ROW, { timeout: 15000 });
 
-    await page.locator('.cube-page-actions').getByRole('button', { name: /新增/ }).click();
+    await page.getByTestId('list-add').click();
     await expect(page.locator('.ant-drawer:visible')).toBeVisible({ timeout: 10000 });
     await expect(page.locator('.ant-modal:visible')).toHaveCount(0);
     await page.locator('.ant-drawer:visible .ant-drawer-close').click();
@@ -34,7 +34,7 @@ test.describe('列表表单打开方式', () => {
 
     await page.goto('/Admin/User');
     await page.waitForSelector(ROW, { timeout: 15000 });
-    await page.locator('.cube-page-actions').getByRole('button', { name: /新增/ }).click();
+    await page.getByTestId('list-add').click();
     await expect(page.locator('.ant-modal:visible')).toBeVisible({ timeout: 10000 });
     await expect(page.locator('.ant-drawer:visible')).toHaveCount(0);
     await page.locator('.ant-modal:visible .ant-modal-close').click();
