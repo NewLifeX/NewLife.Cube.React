@@ -138,9 +138,12 @@
   border-radius: 10px;
   background: var(--cube-surface-bg);
   padding: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+}
+
+/* Spin 作为块级子项撑满面板，避免在 flex 布局中被收缩成内容宽度 */
+.cube-chart-panel > .ant-spin {
+  width: 100%;
+  min-width: 0;
 }
 
 .cube-chart-panel-full {

@@ -52,12 +52,21 @@ export function ChartPanel({
     if (!ref.current || !option || typeof option !== 'object') return;
     // series.type=map：注册随包发布的离线中国地图，按数量 visualMap 着色（SPA-30r，不引用在线地图服务）
     if (hasMapSeries(option)) ensureChinaMap((name, geo) => echarts.registerMap(name, geo as never));
-    const chart = echarts.init(ref.current);
+    const el = ref.current;
+    const chart = echarts.init(el);
     chart.setOption(buildMapOption(option as ChartOptionLike) as echarts.EChartsOption);
     const resize = () => chart.resize();
     window.addEventListener('resize', resize);
+    // 弹窗、侧栏等容器尺寸变化不一定触发 window.resize，直接观察画布容器；
+    // 避免图表沿用初始窄宽度，切开后留下大块空白。
+    let observer: ResizeObserver | undefined;
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(resize);
+      observer.observe(el);
+    }
     return () => {
       window.removeEventListener('resize', resize);
+      observer?.disconnect();
       chart.dispose();
     };
   }, [option]);
