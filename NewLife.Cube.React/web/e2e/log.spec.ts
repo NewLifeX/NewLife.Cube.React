@@ -1,5 +1,5 @@
 /**
- * 审计日志页 E2E（性能追踪 TraceId → 星尘调用链，以及日志详情阅读体验）
+ * 审计日志页 E2E（追踪 TraceId → 星尘调用链，以及日志详情阅读体验）
  *
  * 后端 LogController 的 TraceId 在请求期填入本地化文字（中文「追踪」/英文 Trace）、
  * StarWeb/trace?id={TraceId} 与 target=_blank；空 TraceId 行不生成链接。
@@ -23,11 +23,11 @@ test.describe('审计日志页（/Admin/Log）', () => {
     expect(errors.filter((e) => !e.includes('favicon')), `控制台错误: ${errors.join('; ')}`).toEqual([]);
   });
 
-  test('性能追踪列：表头保留性能追踪，TraceId 行显示「追踪」并新窗口打开星尘调用链', async ({ page }) => {
+  test('追踪列：表头为追踪，TraceId 行显示「追踪」并新窗口打开星尘调用链', async ({ page }) => {
     await page.goto('/Admin/Log');
     await page.waitForSelector(ROW, { timeout: TABLE_TIMEOUT });
 
-    await expect(page.locator('th', { hasText: /^(性能追踪|Trace)$/ }).first()).toBeVisible();
+    await expect(page.locator('th', { hasText: /^(追踪|Trace)$/ }).first()).toBeVisible();
 
     const traceLinks = page.locator(TRACE_LINK);
     await expect(traceLinks.first()).toBeVisible({ timeout: 8000 });
@@ -63,7 +63,7 @@ test.describe('审计日志页（/Admin/Log）', () => {
     await expect(page.locator('th', { hasText: /^Physical address$/ })).toBeVisible();
   });
 
-  test('审计日志主体放宽到全宽，详细信息获得更多空间且无页面级横向溢出', async ({ page }) => {
+  test('审计日志主体放宽到全宽，详细内容获得更多空间且无页面级横向溢出', async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.goto('/Admin/Log');
     await page.waitForSelector(ROW, { timeout: TABLE_TIMEOUT });
@@ -109,7 +109,7 @@ test.describe('审计日志页（/Admin/Log）', () => {
 
     const info = await page.evaluate(() => {
       const headers = Array.from(document.querySelectorAll('.ant-table-thead th'));
-      const remarkIndex = headers.findIndex((th) => th.textContent?.trim() === '详细信息');
+      const remarkIndex = headers.findIndex((th) => th.textContent?.trim() === '详细内容');
       const rows = Array.from(document.querySelectorAll('.ant-table-tbody tr.ant-table-row'));
       for (const row of rows) {
         const td = row.children[remarkIndex] as HTMLElement | undefined;
