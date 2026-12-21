@@ -988,5 +988,6 @@ export default {
   "查看调用链": "호출 체인 보기",
   "未配置星尘追踪地址": "Stardust 추적 URL이 구성되지 않았습니다",
   "其他信息": "기타 정보",
+  "追踪": "추적",
 ...lovTranslations['ko-KR'],
 };

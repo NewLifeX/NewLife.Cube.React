@@ -505,6 +505,33 @@ describe('TableContent 链接列（虚拟入口）', () => {
     expect(cells[1].textContent).toBe('');
   });
 
+  it('TraceId 链接在元数据缺 text 时显示本地化「追踪」而不是裸 TraceId', () => {
+    const fields: FieldMapping[] = [
+      {
+        widget: 'text',
+        field: {
+          name: 'TraceId',
+          typeName: 'String',
+          displayName: '追踪',
+          url: 'https://star.example/trace?id={TraceId}',
+          target: '_blank',
+        },
+      },
+    ];
+    render(
+      <TableContent
+        fields={fields}
+        data={[{ TraceId: '0a0000031797831297625000122e81' }]}
+        selectable={false}
+      />,
+    );
+
+    const link = screen.getByRole('link', { name: '追踪' }) as HTMLAnchorElement;
+    expect(link.getAttribute('href')).toBe('https://star.example/trace?id=0a0000031797831297625000122e81');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(screen.queryByRole('link', { name: '0a0000031797831297625000122e81' })).toBeNull();
+  });
+
   it('静态 URL 保持原行为：有原始值显示链接，空值显示占位', () => {
     const fields: FieldMapping[] = [
       { widget: 'text', field: { name: 'HomePage', typeName: 'String', displayName: '主页', url: 'https://example.com/docs' } },

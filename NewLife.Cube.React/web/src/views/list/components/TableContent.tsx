@@ -392,6 +392,9 @@ function resolveLinkText(
 ): string {
   const text = meta.text ? resolveUrl(meta.text, row, pageQuery) : '';
   if (text) return text;
+  // TraceId 是链接标识而不是给人看的文案：旧版后端 /meta 缺 text 时仍显示本地化的「追踪」，
+  // 不把长串 TraceId 直接作为链接文字（新版后端会下发 Text=Trace，优先使用）。
+  if (meta.name.toLowerCase() === 'traceid') return t('追踪');
   if (raw !== null && raw !== undefined && raw !== '') return String(raw);
   return meta.header || meta.displayName || meta.name;
 }

@@ -988,5 +988,6 @@ export default {
   "查看调用链": "Aufrufkette anzeigen",
   "未配置星尘追踪地址": "Stardust-Trace-URL ist nicht konfiguriert",
   "其他信息": "Weitere Informationen",
+  "追踪": "Ablaufverfolgung",
 ...lovTranslations['de-DE'],
 };
