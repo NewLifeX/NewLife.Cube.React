@@ -11,7 +11,7 @@ namespace NewLife.Cube.Areas.Admin.Controllers;
 /// <remarks>
 /// 与 Vue 看板共用同一套可视化契约与**同一批取数接口**（Doc/Api/图表模块.md §4.3）：
 /// 用户指标取 `Admin/User/stats/overview`，登录趋势取 `Admin/User/chart/logins`，
-/// 角色分布取 `Admin/User/chart/roles`，统计取 `Admin/UserStat/chart/trend`，
+/// 角色分布取 `Admin/User/chart/roles`，统计取 `Admin/UserStat/chart/logins`，
 /// 日志指标与图表取 `Admin/Log/...`。
 ///
 /// 差异只在**渲染器**：本皮肤把日志分类占比交给 Chart.js（热力/环形等轻量图），
@@ -46,8 +46,8 @@ public class ReactDashboardController : ControllerBaseX
             {
                 // 复用 Admin/User/chart/logins：30 天登录趋势（ECharts）
                 new() { Key = "login", Title = L.T("Login trend (30 days)"), Url = "/api/Admin/User/chart/logins", Mode = ChartModes.Card, Layout = new() { Span = 12, Height = 320 }, Refresh = 300 },
-                // 复用 Admin/UserStat/chart/trend：用户统计（ECharts）
-                new() { Key = "stat", Title = L.T("User statistics"), Url = "/api/Admin/UserStat/chart/trend", Mode = ChartModes.Card, Layout = new() { Span = 12, Height = 320 }, Refresh = 300 },
+                // 复用 Admin/UserStat/chart/logins：key 与其 GetChartItems 声明的 logins 一致，改名会返回 Chart [key] not found
+                new() { Key = "stat", Title = L.T("User statistics"), Url = "/api/Admin/UserStat/chart/logins", Mode = ChartModes.Card, Layout = new() { Span = 12, Height = 320 }, Refresh = 300 },
                 // 复用 Admin/User/chart/roles：角色分布（ECharts 环形）
                 new() { Key = "roles", Title = L.T("Users by role"), Url = "/api/Admin/User/chart/roles", Mode = ChartModes.Card, Layout = new() { Span = 8, Height = 300 }, Refresh = 300 },
                 // 复用 Admin/Log/chart/actions：操作 TOP10（AntV 柱，请求带 renderer=antv）
