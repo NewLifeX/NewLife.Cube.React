@@ -7,7 +7,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { App, Dropdown, Popover, Table, Tag, Tooltip, Button, Popconfirm, Switch } from 'antd';
 import type { MenuProps } from 'antd';
-import { ExpandAltOutlined } from '@ant-design/icons';
+import { CheckCircleFilled, CloseCircleFilled, ExpandAltOutlined } from '@ant-design/icons';
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
 import type { FieldMapping } from '@newlifex/cube';
 import { resolveWidthRange } from '@newlifex/cube';
@@ -645,10 +645,17 @@ function CellRenderer({
       {
         const kind = resolveOutcomeKind(meta);
         if (kind === 'result' || kind === 'passed' || kind === 'valid') {
+          const succeeded = isEnabledValue(raw);
           return (
-            <Tag color={isEnabledValue(raw) ? 'success' : 'error'} data-testid="cube-outcome">
-              {resolveOutcomeText(raw, kind)}
-            </Tag>
+            <span
+              className={`cube-outcome-badge cube-outcome-badge--${succeeded ? 'success' : 'error'}`}
+              data-testid="cube-outcome"
+            >
+              <span className="cube-outcome-badge-icon" aria-hidden="true">
+                {succeeded ? <CheckCircleFilled /> : <CloseCircleFilled />}
+              </span>
+              <span>{resolveOutcomeText(raw, kind)}</span>
+            </span>
           );
         }
       }

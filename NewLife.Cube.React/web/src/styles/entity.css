@@ -46,11 +46,38 @@
   border-bottom-color: var(--cube-border-soft);
 }
 
-/* 审计结论列（SPA-66r）：成功/失败是扫读第一落点，标签加粗并略放大 */
-.cube-outcome-cell .ant-tag {
+/* 审计结论列（SPA-66r）：柔和渐变胶囊 + 状态图标，成功/失败成为扫读第一落点 */
+.cube-outcome-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 68px;
+  padding: 3px 12px 3px 9px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 12px;
   font-weight: 600;
-  min-width: 48px;
-  text-align: center;
+  line-height: 20px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+.cube-outcome-badge-icon {
+  display: inline-flex;
+  font-size: 14px;
+}
+
+.cube-outcome-badge--success {
+  color: #047857;
+  border-color: #a7f3d0;
+  background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+}
+
+.cube-outcome-badge--error {
+  color: #b91c1c;
+  border-color: #fecaca;
+  background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
 }
 
 /* Cron 编辑器（SPA-34r）：六段分栏在窄屏退化为两列，避免输入框被挤到无法阅读 */
