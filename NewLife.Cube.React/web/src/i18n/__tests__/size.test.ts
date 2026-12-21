@@ -23,6 +23,7 @@
  * 2026-12-21 调整：对齐最新 Vue 的列表/表单/设置与错误态文案，新增 22 条 × 11 语言，
  * 实测 571.3 KB raw / 184.5 KB gzip。本次仅将 gzip 预算上调到 190 KB（raw 仍 580 KB）；
  * 下一次大块文案增长前必须先切换为按语言懒加载，不能继续放宽静态词典预算。
+ * 2026-12-21 地区页搜索新增 2 条 × 11 语言后实测 576.5 KB raw / 186.1 KB gzip（预算不变）。
  */
 import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';

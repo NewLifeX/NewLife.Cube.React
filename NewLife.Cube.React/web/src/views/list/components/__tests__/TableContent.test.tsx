@@ -6,7 +6,7 @@
  */
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { App } from 'antd';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, createEvent } from '@testing-library/react';
 import TableContent, { resolveTextAlign } from '../TableContent';
 import { clearFieldRenderers, registerFieldRenderer } from '@/rendering/fieldRenderers';
 import type { FieldMapping } from '@newlifex/cube';
@@ -585,6 +585,37 @@ describe('TableContent 链接列（虚拟入口）', () => {
       expect(row.querySelector('a')).toBeNull();
       expect(row.querySelector('td')?.textContent).toBe('-');
     }
+  });
+
+  it('同页筛选链接命中 onFilterLink 时阻止新开窗口', () => {
+    const fields: FieldMapping[] = [
+      {
+        widget: 'text',
+        field: {
+          name: 'sub',
+          typeName: 'String',
+          displayName: '下级',
+          text: '下级',
+          url: '/Cube/Area?parentId={Id}',
+        },
+      },
+    ];
+    const onFilterLink = vi.fn(() => true);
+    render(
+      <TableContent
+        fields={fields}
+        data={[{ Id: 110000 }]}
+        selectable={false}
+        onFilterLink={onFilterLink}
+      />,
+    );
+
+    const link = screen.getByRole('link', { name: '下级' }) as HTMLAnchorElement;
+    expect(link.getAttribute('target')).toBe('_blank');
+    const event = createEvent.click(link, { button: 0 });
+    fireEvent(link, event);
+    expect(onFilterLink).toHaveBeenCalledWith('/Cube/Area?parentId=110000');
+    expect(event.defaultPrevented).toBe(true);
   });
 });
 

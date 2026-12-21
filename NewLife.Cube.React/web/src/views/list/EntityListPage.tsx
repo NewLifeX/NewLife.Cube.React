@@ -39,7 +39,7 @@ import { resolveInitialSort } from './utils/sort';
 import { resolveVisualSlots } from './utils/visualSlots';
 import { subscribeMutations, readMutationSignal, externalMutationSignal, normalizeResourcePath, resolvedRowKey } from './utils/pendingChanges';
 import { useSyncExternalStore } from 'react';
-import { detectTreeField } from './utils/treeData';
+import { resolveTreeField } from './utils/treeData';
 import { getPageExtension } from '@/rendering/pageExtensions';
 import { clearAiListQuery, setAiListQuery } from '@/components/ai/aiContext';
 import ListPagination from './components/ListPagination';
@@ -179,18 +179,19 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
   // 启用状态字段（行内开关与批量启停共用）：仅布尔 Enable 字段可操作
   const enableField = useMemo(() => findEnableField(listFields), [listFields]);
 
-  // 树形列表父字段（LIST-17）：preset.treeBy 显式指定（false 关闭），否则按 ParentId 等命名自动识别
+  // 树形列表父字段（LIST-17）：只有后端 setting.tree=true 的树控制器，或 preset.treeBy 显式指定时才建树。
+  // 普通分页实体（如地区）即使有 ParentId，也不能拿当前页的局部行拼层级，否则会误显示缩进与上移/下移。
   const treeField = useMemo(() => {
-    const presetTreeBy = pagePreset?.treeBy;
-    if (presetTreeBy === false) return undefined;
-    if (typeof presetTreeBy === 'string' && presetTreeBy) return presetTreeBy;
-    return detectTreeField(listFields, pkField);
-  }, [pagePreset, listFields, pkField]);
+    const treeSetting = (pageSetting as { tree?: boolean } | null)?.tree;
+    return resolveTreeField(listFields, pkField, treeSetting, pagePreset?.treeBy);
+  }, [pagePreset, pageSetting, listFields, pkField]);
 
   // 页面扩展点（META-6 M2 混合页）：未注册时全部为 undefined，走默认渲染
   const extension = useMemo(() => getPageExtension(type), [type]);
 
   const [searchParams, setSearchParams] = useState<Record<string, unknown>>(() => ({ ...freeUrlQuery }));
+  // 同页筛选链接（如地区页「下级」）带回的搜索值：回填到搜索区但不锁定，可继续编辑或重置
+  const [linkSearchValues, setLinkSearchValues] = useState<Record<string, unknown> | null>(null);
   // 当前是否有搜索条件：有搜索时隐藏高级菜单「清空数据表」，防误删筛选后的数据（对齐 MVC page.Params.Count==0）
   const hasSearch = Object.keys(searchParams).length > 0;
   const [selectedKeys, setSelectedKeys] = useState<React.Key[]>([]);
@@ -264,6 +265,7 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
   useEffect(() => {
     searchRef.current = { ...freeUrlQuery };
     setSearchParams({ ...freeUrlQuery });
+    setLinkSearchValues(null);
     if (Object.keys(urlQuery).length) void refresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [urlSearch]);
@@ -385,6 +387,36 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
     setSortState({ desc: false });
     store.getState().setPagination(1);
     void store.getState().loadData(withFixed(params));
+  };
+
+  /**
+   * 点击列表里的同页筛选链接（如地区页「下级」→ /Cube/Area?parentId={Id}）：
+   * 不新开窗口，把链接上的查询参数转换成搜索区字段值并立即查询。
+   * 例如 parentId=110000 会回填「上级地区」并刷新列表。
+   *
+   * @param href 字段链接地址
+   * @returns 是否已在当前页处理；不能映射为当前页搜索条件时返回 false，保留链接原有行为
+   */
+  const handleFilterLink = (href: string): boolean => {
+    try {
+      const url = new URL(href, window.location.origin);
+      if (url.origin !== window.location.origin) return false;
+      const currentPath = location.pathname.replace(/\/+$/, '').toLowerCase();
+      const targetPath = url.pathname.replace(/\/+$/, '').toLowerCase();
+      if (currentPath !== targetPath) return false;
+
+      const values = mapUrlParamsToSearchValues(
+        parseUrlQuery(url.search),
+        searchFields.map((f) => toFieldMeta(f.field)),
+      );
+      if (Object.keys(values).length === 0) return false;
+
+      setLinkSearchValues(values);
+      handleSearch(values);
+      return true;
+    } catch {
+      return false;
+    }
   };
 
   const handleReset = () => {
@@ -909,8 +941,11 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
 
   // 外部 URL 查询参数 → 搜索控件值（回显到搜索区），如工作台指标卡跳转日志页 ?dtStart=...&success=false
   const searchInitialValues = useMemo(
-    () => mapUrlParamsToSearchValues(urlQuery, searchFields.map((f) => toFieldMeta(f.field))),
-    [urlQuery, searchFields],
+    () => ({
+      ...mapUrlParamsToSearchValues(urlQuery, searchFields.map((f) => toFieldMeta(f.field))),
+      ...(linkSearchValues ?? {}),
+    }),
+    [urlQuery, searchFields, linkSearchValues],
   );
 
   // 扩展点插槽内容（META-6）。未注册扩展时全部为 undefined
@@ -967,7 +1002,9 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
           }
           extra={
             <>
-              {visual.toolbarCharts.length > 0 && <ListChartButton api={type} items={visual.toolbarCharts} query={searchParams} />}
+              {visual.toolbarCharts.length > 0 && (
+                <ListChartButton api={type} items={visual.toolbarCharts} query={withFixed(searchParams)} />
+              )}
               {toolbarExtraNode}
             </>
           }
@@ -985,7 +1022,7 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
                 items={visual.toolbarCards}
                 charts={charts}
                 api={type}
-                query={searchParams}
+                query={withFixed(searchParams)}
               />
             ) : undefined
           }
@@ -1080,6 +1117,7 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
             activateTitle={extension?.rowLink?.title}
             onActivate={(_field, row, event) => openRowLink(row, event)}
             onDataAction={handleDataAction}
+            onFilterLink={handleFilterLink}
             confirmDelete={confirmDelete}
             doubleClickEdit={doubleClickEdit}
             selectedKeys={selectedKeys}
@@ -1216,15 +1254,15 @@ export default function EntityListPage({ type, baseQuery, embedded = false, onLo
         items={visual.boardCards}
         charts={charts}
         api={type}
-        query={searchParams}
+        query={withFixed(searchParams)}
       />
-      <ChartBoard items={visual.boardCharts} api={type} query={searchParams} />
+      <ChartBoard items={visual.boardCharts} api={type} query={withFixed(searchParams)} />
       <Card className="cube-entity-card" size="small" styles={{ body: { paddingTop: 8 } }}>
         {content}
       </Card>
       {/* 列表下方：次级摘要卡，如分类构成 */}
-      <CardRow items={visual.bottomCards} charts={charts} api={type} query={searchParams} />
-      <ChartBoard items={visual.chartsByZone.bottom} api={type} query={searchParams} />
+      <CardRow items={visual.bottomCards} charts={charts} api={type} query={withFixed(searchParams)} />
+      <ChartBoard items={visual.chartsByZone.bottom} api={type} query={withFixed(searchParams)} />
     </>
   );
 }

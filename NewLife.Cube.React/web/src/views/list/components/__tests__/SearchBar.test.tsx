@@ -213,3 +213,22 @@ describe('SearchBar URL 固定范围', () => {
     expect(screen.getByPlaceholderText(/请输入名称/)).toHaveValue('');
   });
 });
+
+describe('SearchBar 外部条件回填', () => {
+  it('initialValues 变为空时同步清空输入，旧条件不残留', async () => {
+    const fields = [textField('Name', '名称')];
+    const { rerender } = render(
+      <SearchBar
+        fields={fields}
+        initialValues={{ Name: 'abc' }}
+        onSearch={() => {}}
+        onReset={() => {}}
+      />,
+    );
+    const input = screen.getByPlaceholderText(/请输入名称/);
+    await waitFor(() => expect(input).toHaveValue('abc'));
+
+    rerender(<SearchBar fields={fields} initialValues={{}} onSearch={() => {}} onReset={() => {}} />);
+    await waitFor(() => expect(input).toHaveValue(''));
+  });
+});

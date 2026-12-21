@@ -115,6 +115,8 @@ export interface TableContentProps {
   pageQuery?: Record<string, unknown>;
   /** dataAction=action 的链接点击回调（由页面发请求后刷新列表） */
   onDataAction?: (url: string) => void;
+  /** 同页筛选链接点击：返回 true 表示已在本页应用查询条件，不新开窗口 */
+  onFilterLink?: (url: string) => boolean;
   /** 删除是否二次确认（pageSetting.doubleDelete !== false） */
   confirmDelete?: boolean;
   /** 将某行标为待处理，例如存在尚未提交的编辑草稿 */
@@ -600,6 +602,7 @@ function CellRenderer({
   row,
   pageQuery,
   onDataAction,
+  onFilterLink,
   type,
   pkField,
   canEdit,
@@ -611,6 +614,7 @@ function CellRenderer({
   row: Record<string, unknown>;
   pageQuery?: Record<string, unknown>;
   onDataAction?: (url: string) => void;
+  onFilterLink?: (url: string) => boolean;
   type?: string;
   pkField?: string;
   canEdit?: boolean;
@@ -758,7 +762,18 @@ function CellRenderer({
             );
           }
           return (
-            <a href={href} target={meta.target || '_blank'} title={title} rel="noreferrer">
+            <a
+              href={href}
+              target={meta.target || '_blank'}
+              title={title}
+              rel="noreferrer"
+              onClick={(e) => {
+                // 同页筛选链接（如地区页「下级」）：普通左键点击原地过滤；Ctrl/Cmd/中键仍保留新窗口打开
+                if (!meta.target && e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
+                  if (onFilterLink?.(href)) e.preventDefault();
+                }
+              }}
+            >
               {text}
             </a>
           );
@@ -794,6 +809,7 @@ export default function TableContent({
   sortDesc,
   pageQuery,
   onDataAction,
+  onFilterLink,
   confirmDelete = true,
   doubleClickEdit = true,
   treeField,
@@ -878,6 +894,7 @@ export default function TableContent({
             row={row}
             pageQuery={pageQuery}
             onDataAction={onDataAction}
+            onFilterLink={onFilterLink}
             type={type}
             pkField={pkFieldName}
             canEdit={canEdit}

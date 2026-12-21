@@ -83,3 +83,29 @@ export function detectTreeField(fields: FieldMapping[], keyField: string): strin
   }
   return undefined;
 }
+
+/**
+ * 解析页面启用的树形父字段。
+ *
+ * 后端 `/meta` 的 `setting.tree` 明确声明当前控制器是否树形（`EntityTreeController` → true）。
+ * 普通分页实体（如地区）虽然也有 `ParentId`，但一页只有部分行，按父字段拼树会把跨页节点当根节点，
+ * 还会错误显示树节点独有操作（上移/下移）。因此只有 `setting.tree=true` 才自动识别父字段；
+ * `preset.treeBy` 仍可显式指定父字段（或 false 关闭）。
+ *
+ * @param fields 列表字段（含元数据）
+ * @param keyField 主键字段名
+ * @param settingTree 后端 `/meta` 的 `setting.tree`；仅 true 时自动建树
+ * @param presetTreeBy 页面 preset 的 `treeBy`；字符串显式指定父字段，false 关闭
+ * @returns 父字段名；非树形页面返回 undefined
+ */
+export function resolveTreeField(
+  fields: FieldMapping[],
+  keyField: string,
+  settingTree?: boolean,
+  presetTreeBy?: string | false,
+): string | undefined {
+  if (presetTreeBy === false) return undefined;
+  if (typeof presetTreeBy === 'string' && presetTreeBy) return presetTreeBy;
+  if (settingTree !== true) return undefined;
+  return detectTreeField(fields, keyField);
+}

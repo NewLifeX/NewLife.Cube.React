@@ -2,6 +2,8 @@
 import { lovTranslations } from '@/i18n/lov';
 
 export default {
+  '上级地区': 'Parent region',
+  '层级': 'Level',
   '保存': 'Save',
   '取消': 'Cancel',
   '删除': 'Delete',

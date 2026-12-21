@@ -371,10 +371,10 @@ export default function SearchBar({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fields]);
 
-  // 外部 URL 查询参数变化（如工作台指标卡再次跳转）：回填表单值
+  // 外部查询条件变化（URL 跳转、列表内「下级」等同页筛选链接）：回填表单值；
+  // 条件清空（如重置后 URL 变化）时同步清空，避免旧条件残留在输入框里
   useEffect(() => {
-    if (!initialValues || Object.keys(initialValues).length === 0) return;
-    setFormData({ ...initialValues });
+    setFormData(initialValues ? { ...initialValues } : {});
   }, [initialValues]);
 
   // 折叠可见数：按容器宽度估算列数，折叠时最多显示 MAX_ROWS 行（区间控件占 2 格）
@@ -457,17 +457,26 @@ export default function SearchBar({
               </span>
               <div className="cube-search-control">
                 {locked ? (
-                  <Input
-                    disabled
-                    aria-label={meta.displayName || meta.name}
-                    value={
-                      Array.isArray(formData[meta.name])
-                        ? (formData[meta.name] as unknown[])
-                            .filter((item) => item !== null && item !== undefined)
-                            .join(' ~ ')
-                        : String(formData[meta.name] ?? '')
-                    }
-                  />
+                  control === 'areaCascader' ? (
+                    <AreaCascader
+                      disabled
+                      maxLevel={resolveAreaMaxLevel(meta)}
+                      value={toAreaId(formData[meta.name])}
+                      onChange={() => undefined}
+                    />
+                  ) : (
+                    <Input
+                      disabled
+                      aria-label={meta.displayName || meta.name}
+                      value={
+                        Array.isArray(formData[meta.name])
+                          ? (formData[meta.name] as unknown[])
+                              .filter((item) => item !== null && item !== undefined)
+                              .join(' ~ ')
+                          : String(formData[meta.name] ?? '')
+                      }
+                    />
+                  )
                 ) : (
                   <SearchControl
                     field={c.fm}
@@ -520,4 +529,11 @@ export default function SearchBar({
       </div>
     </div>
   );
+}
+
+/** URL/表单中的地区编号统一转成 AreaCascader 需要的数字；无效值返回 undefined */
+function toAreaId(value: unknown): number | undefined {
+  if (value === null || value === undefined || value === '') return undefined;
+  const id = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(id) && id > 0 ? id : undefined;
 }

@@ -2,7 +2,7 @@
  * 树形列表工具单元测试（LIST-17）
  */
 import { describe, expect, it } from 'vitest';
-import { buildTreeRows, detectTreeField } from '../treeData';
+import { buildTreeRows, detectTreeField, resolveTreeField } from '../treeData';
 import type { DataField, FieldMapping } from '@newlifex/cube';
 
 function mapping(name: string, partial: Partial<DataField> = {}): FieldMapping {
@@ -83,5 +83,26 @@ describe('detectTreeField', () => {
 
   it('候选字段与主键同名时跳过', () => {
     expect(detectTreeField([mapping('ParentId')], 'ParentId')).toBeUndefined();
+  });
+});
+
+describe('resolveTreeField', () => {
+  const fields = [mapping('Id'), mapping('ParentId')];
+
+  it('后端 setting.tree=true 且存在父字段时启用树', () => {
+    expect(resolveTreeField(fields, 'Id', true)).toBe('ParentId');
+  });
+
+  it('普通分页实体（setting.tree=false 或缺失）即使有 ParentId 也不建树', () => {
+    expect(resolveTreeField(fields, 'Id', false)).toBeUndefined();
+    expect(resolveTreeField(fields, 'Id')).toBeUndefined();
+  });
+
+  it('preset.treeBy 显式指定时优先于 setting.tree', () => {
+    expect(resolveTreeField(fields, 'Id', false, 'ParentId')).toBe('ParentId');
+  });
+
+  it('preset.treeBy=false 可以关闭已声明为树的页面', () => {
+    expect(resolveTreeField(fields, 'Id', true, false)).toBeUndefined();
   });
 });
