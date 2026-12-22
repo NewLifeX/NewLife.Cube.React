@@ -15,8 +15,8 @@ importers:
         specifier: ^2.4.35
         version: 2.4.35
       '@newlifex/cube':
-        specifier: 0.3.0-beta.20261219164719
-        version: 0.3.0-beta.20261219164719(zustand@5.1.0(@types/react@19.3.4)(immer@11.2.15)(react@19.3.1))
+        specifier: 0.3.0-beta.20261222043848
+        version: 0.3.0-beta.20261222043848(zustand@5.1.0(@types/react@19.3.4)(immer@11.2.15)(react@19.3.1))
       '@wangeditor/editor':
         specifier: ^5.1.23
         version: 5.1.23
@@ -579,8 +579,8 @@ packages:
     resolution: {integrity: sha512-ajBvlKpWucBB17FuQYUShqpqy8GRgYEpJW0vWJbUu1CV9lWyrDCapy0lScU8T8Z6qn49sSwJB3+M+evYIdGg+A==}
     engines: {node: '>= 0.4'}
 
-  '@newlifex/cube@0.3.0-beta.20261219164719':
-    resolution: {integrity: sha512-a5yW1S7KkpY2RG+54fwCTX5yoqN9r5GiGlO309nAGzHmjrg8azLmJJm+s1YB8fpygnTUZsp5j39NYdA5fGWYDQ==}
+  '@newlifex/cube@0.3.0-beta.20261222043848':
+    resolution: {integrity: sha512-CNhwdl5TYpk42GvEH1mtJQjktwGtQ+MASE9JjUJvO2xsdvCCvlyCEZW5MxSk8MaWeYJ8VwfshRYqj+thDt5ymQ==}
     peerDependencies:
       pinia: '>=2.0.0'
       vue: '>=3.0.0'
@@ -3455,7 +3455,7 @@ snapshots:
     dependencies:
       call-bind: 1.0.9
 
-  '@newlifex/cube@0.3.0-beta.20261219164719(zustand@5.1.0(@types/react@19.3.4)(immer@11.2.15)(react@19.3.1))':
+  '@newlifex/cube@0.3.0-beta.20261222043848(zustand@5.1.0(@types/react@19.3.4)(immer@11.2.15)(react@19.3.1))':
     dependencies:
       axios: 1.22.0
       qs: 6.17.2
